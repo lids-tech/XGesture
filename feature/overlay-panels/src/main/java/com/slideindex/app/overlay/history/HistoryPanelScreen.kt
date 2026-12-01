@@ -1646,7 +1646,13 @@ fun HistoryPanelScreen(
                                         StashPanelWidthMode.STANDARD.fraction -> hooks.setStashPanelWidthMode?.invoke(1)
                                         else -> hooks.setStashPanelCustomWidthFraction?.invoke(finalWidth)
                                     }
-                                    hooks.setStashPanelHeightFraction?.invoke(finalHeight)
+                                    // 高度：写自定义比例 + 切到 CUSTOM 档（上游 v1.87 方案，0=FULL 1=COMPACT 2=CUSTOM）。
+                                    hooks.setStashPanelCustomHeightFraction?.invoke(finalHeight)
+                                    if (finalHeight >= 0.995f) {
+                                        hooks.setStashPanelHeightMode?.invoke(0)
+                                    } else {
+                                        hooks.setStashPanelHeightMode?.invoke(2)
+                                    }
                                 }
                             },
                             onDragCancel = {

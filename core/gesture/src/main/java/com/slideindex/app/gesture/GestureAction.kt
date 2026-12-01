@@ -21,6 +21,31 @@ enum class LaunchWindowMode(val id: Int) {
     val followsGlobalPolicy: Boolean get() = this == FOLLOW_GLOBAL
 }
 
+/** 小米迷你小窗挂起位置：右上/左上/自适应。 */
+enum class XiaomiMiniWindowPosition(val id: Int) {
+    RIGHT_TOP(2),
+    LEFT_TOP(1),
+    AUTO(0),
+    ;
+
+    companion object {
+        fun fromId(id: Int): XiaomiMiniWindowPosition =
+            entries.firstOrNull { it.id == id } ?: RIGHT_TOP
+    }
+}
+
+/** 亮度滑杆响应曲线。 */
+enum class BrightnessCurve(val id: Int) {
+    LINEAR(0),
+    GAMMA(1),
+    ;
+
+    companion object {
+        fun fromId(id: Int): BrightnessCurve =
+            entries.firstOrNull { it.id == id } ?: LINEAR
+    }
+}
+
 enum class GestureActionType(val id: Int) {
     OPEN_INDEX(0),
     LAUNCH_APP(1),
@@ -299,6 +324,14 @@ enum class GestureActionType(val id: Int) {
      * 跟手选择态，松手落在哪个键上就执行哪个导航键。
      */
     FLOAT_NAV(130),
+    /** 小米私有迷你小窗（Shizuku）：挂起位置。 */
+    XIAOMI_MINI_WINDOW(141),
+    /** 组合动作里的等待步骤。 */
+    DELAY(142),
+    /** 智能长截图。 */
+    LONG_SCREENSHOT(143),
+    /** 「移动屏幕」：持续触发下抓一帧整屏截图，画面跟手平移，松手在准星落点模拟点击。 */
+    MOVE_SCREEN(144),
     ;
 
     companion object {
@@ -552,8 +585,30 @@ sealed class GestureAction {
         override val payload = ""
     }
 
-    data object FreeWindowCurrentApp : GestureAction() {
+    data class FreeWindowCurrentApp(
+        /** 检测到已有小窗时：先把旧小窗恢复全屏，再把当前前台转小窗。 */
+        val swapExisting: Boolean = false,
+    ) : GestureAction() {
         override val type = GestureActionType.FREE_WINDOW_CURRENT_APP
+        override val payload = if (swapExisting) "1" else ""
+    }
+
+    /** 小米私有迷你小窗（Shizuku）。 */
+    data class XiaomiMiniWindow(
+        val position: XiaomiMiniWindowPosition = XiaomiMiniWindowPosition.RIGHT_TOP,
+    ) : GestureAction() {
+        override val type = GestureActionType.XIAOMI_MINI_WINDOW
+        override val payload = position.id.toString()
+    }
+
+    /** 组合动作里的固定等待。 */
+    data class Delay(val durationMs: Int = 1000) : GestureAction() {
+        override val type = GestureActionType.DELAY
+        override val payload = durationMs.coerceIn(0, 120_000).toString()
+    }
+
+    data object LongScreenshot : GestureAction() {
+        override val type = GestureActionType.LONG_SCREENSHOT
         override val payload = ""
     }
 
@@ -576,9 +631,11 @@ sealed class GestureAction {
         override val payload = ""
     }
 
-    data object AdjustBrightness : GestureAction() {
+    data class AdjustBrightness(
+        val curve: BrightnessCurve = BrightnessCurve.LINEAR,
+    ) : GestureAction() {
         override val type = GestureActionType.ADJUST_BRIGHTNESS
-        override val payload = ""
+        override val payload = curve.id.toString()
     }
 
     data object LaunchAssistant : GestureAction() {
@@ -885,6 +942,16 @@ sealed class GestureAction {
                     val length = part.substring(first + 1, second).toIntOrNull() ?: return@mapNotNull null
                     val body = part.substring(second + 1)
                     if (body.length != length) return@mapNotNull null
+                    // 旧版 DELAY(132) / XIAOMI_MINI_WINDOW(131) 与 COMPOSITE_REF / COMPOSITE
+                    // 共用过 id。纯数字正文只能来自这两个新动作，先按旧 id 兼容解析。
+                    if (typeId == 132) {
+                        body.toIntOrNull()?.let { return@mapNotNull Delay(it) }
+                    }
+                    if (typeId == 131) {
+                        body.toIntOrNull()?.let {
+                            return@mapNotNull XiaomiMiniWindow(XiaomiMiniWindowPosition.fromId(it))
+                        }
+                    }
                     val childType = GestureActionType.entries.firstOrNull { it.id == typeId }
                         ?: return@mapNotNull null
                     if (childType == GestureActionType.COMPOSITE) return@mapNotNull null
@@ -995,6 +1062,17 @@ sealed class GestureAction {
      */
     data object FloatNav : GestureAction() {
         override val type = GestureActionType.FLOAT_NAV
+        override val payload = ""
+    }
+
+    /**
+     * 「移动屏幕」：持续触发下抓一帧整屏截图，整屏画面按设置的「移动速率」跟手平移；
+     * 顶部取景圈显示准星落点，松手在落点注入单击/双击/长按。
+     *
+     * 只支持 [GestureTriggerMode.CONTINUOUS]（需要按住拖动阶段才能持续平移）。
+     */
+    data object MoveScreen : GestureAction() {
+        override val type = GestureActionType.MOVE_SCREEN
         override val payload = ""
     }
 
@@ -1561,7 +1639,7 @@ sealed class GestureAction {
                 AppCarouselSwitcher,
                 FingertipRing,
                 AdjustVolume,
-                AdjustBrightness,
+                AdjustBrightness(),
                 FloatingPointer,
                 // 浮条在持续触发下进入跟手选择态，松手落在哪个键上执行哪个导航键。
                 FloatNav,
@@ -1571,6 +1649,8 @@ sealed class GestureAction {
                 PageScroll,
                 // 「放大镜」持续触发 = 按住放大、手指移动跟随、松手恢复。
                 Magnifier,
+                // 「移动屏幕」持续触发 = 抓一帧截图后整屏跟手平移，松手在准星落点点击。
+                MoveScreen,
             )
         }
 
@@ -1590,11 +1670,16 @@ sealed class GestureAction {
                 GestureActionType.RECENTS -> Recents
                 GestureActionType.CLOSE_CURRENT_APP -> CloseCurrentApp
                 GestureActionType.FORCE_STOP_CURRENT_APP -> ForceStopCurrentApp
-                GestureActionType.FREE_WINDOW_CURRENT_APP -> FreeWindowCurrentApp
+                GestureActionType.FREE_WINDOW_CURRENT_APP -> FreeWindowCurrentApp(payload == "1")
+                GestureActionType.XIAOMI_MINI_WINDOW ->
+                    XiaomiMiniWindow(XiaomiMiniWindowPosition.fromId(payload.toIntOrNull() ?: 2))
+                GestureActionType.DELAY -> Delay(payload.toIntOrNull() ?: 1000)
+                GestureActionType.LONG_SCREENSHOT -> LongScreenshot
                 GestureActionType.CLICK_PASSTHROUGH -> ClickPassthrough
                 GestureActionType.FLASHLIGHT -> Flashlight(ToggleMode.decode(payload))
                 GestureActionType.ADJUST_VOLUME -> AdjustVolume
-                GestureActionType.ADJUST_BRIGHTNESS -> AdjustBrightness
+                GestureActionType.ADJUST_BRIGHTNESS ->
+                    AdjustBrightness(BrightnessCurve.fromId(payload.toIntOrNull() ?: 0))
                 GestureActionType.LAUNCH_ASSISTANT -> LaunchAssistant
                 GestureActionType.VOICE_SEARCH -> VoiceSearch
                 GestureActionType.VOICE_ASSISTANT -> VoiceAssistant
@@ -1633,6 +1718,7 @@ sealed class GestureAction {
                 GestureActionType.COMPOSITE_REF -> CompositeRef(payload)
                 GestureActionType.PAGE_SCROLL -> PageScroll
                 GestureActionType.MAGNIFIER -> Magnifier
+                GestureActionType.MOVE_SCREEN -> MoveScreen
                 GestureActionType.REALTIME_PINCH -> PointerPinchZoom
                 GestureActionType.REALTIME_SCROLL -> PointerRealtimeScroll
                 GestureActionType.OPEN_LINK -> OpenLink.fromPayload(payload)
@@ -1755,7 +1841,7 @@ fun GestureAction.isCornerInnerZoneOnly(): Boolean =
 
 /** Actions that only work with [GestureTriggerMode.CONTINUOUS] (not on-release / immediate). */
 fun GestureAction.requiresContinuousTriggerOnly(): Boolean =
-    this is GestureAction.RegionalScreenshotPick
+    this is GestureAction.RegionalScreenshotPick || this is GestureAction.MoveScreen
 
 /**
  * 触发瞬间会抓屏的动作。
@@ -1769,6 +1855,7 @@ val GestureAction.capturesScreen: Boolean
         GestureAction.SmartScreenshot,
         GestureAction.FullscreenScreenshotPick,
         GestureAction.RegionalScreenshotPick,
+        GestureAction.MoveScreen,
         GestureAction.ScreenSearch,
         GestureAction.ScreenTranslate,
         GestureAction.UniversalCopy,
@@ -1818,12 +1905,13 @@ fun GestureAction.preferredTriggerMode(trigger: GestureTriggerType): GestureTrig
                 trigger.supportsIndex -> GestureTriggerMode.CONTINUOUS
                 else -> null
             }
-        GestureAction.AdjustVolume, GestureAction.AdjustBrightness ->
+        GestureAction.AdjustVolume, is GestureAction.AdjustBrightness ->
             if (!trigger.isPressOrTap) GestureTriggerMode.ON_RELEASE else null
         GestureAction.AppCarouselSwitcher,
         GestureAction.FingertipRing,
         GestureAction.RegionalScreenshotPick,
         GestureAction.FloatingPointer,
+        GestureAction.MoveScreen,
         ->
             if (!trigger.isPressOrTap) GestureTriggerMode.CONTINUOUS else null
         else -> null

@@ -150,6 +150,13 @@
             android:theme="@style/Theme.SlideIndex" />
             
         <activity
+            android:name="com.slideindex.app.longshot.port.ui.EditActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.SlideIndex" />
+
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_violet"
@@ -387,6 +394,20 @@
             android:exported="false"
             android:taskAffinity=""
             android:theme="@style/Theme.SlideIndex.Transparent" />
+
+        <activity
+            android:name=".ui.actionconfig.ActionConfigActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.SlideIndex" />
+
+        <activity
+            android:name=".service.ExpandPanelSlotEditActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.SlideIndex" />
 
         <activity
             android:name=".service.CloneLaunchTrampolineActivity"

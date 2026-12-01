@@ -1,0 +1,3 @@
+# Legacy dialog call sites accepted until migrated.
+# Key: path::symbol. Regenerate with --update only intentionally.
+

@@ -59,6 +59,12 @@ internal fun GestureSession.trackContinuousGesture(
         return
     }
 
+    // 「移动屏幕」在持续触发下 = 抓一帧截图后整屏跟手平移，松手在准星落点点击。
+    if (action is GestureAction.MoveScreen) {
+        enterMoveScreenHold(rawX, rawY)
+        return
+    }
+
     if (!action.supportsContinuousTracking(classification.trigger)) return
 
     when (action) {
@@ -204,7 +210,7 @@ internal fun GestureSession.trackContinuousGesture(
 
         GestureAction.AdjustVolume -> enterAdjustMode(ContinuousAdjustController.Mode.VOLUME, rawY)
 
-        GestureAction.AdjustBrightness -> enterAdjustMode(ContinuousAdjustController.Mode.BRIGHTNESS, rawY)
+        is GestureAction.AdjustBrightness -> enterAdjustMode(ContinuousAdjustController.Mode.BRIGHTNESS, rawY)
 
         GestureAction.FloatingPointer -> {
             if (!sessionMoveTimeActionFired &&
@@ -289,6 +295,9 @@ internal fun GestureSession.handleClassifiedGesture(
             }
         }
 
+        // 「移动屏幕」只走持续触发；松手时才分类到这里说明没有拖动阶段，直接收尾。
+        GestureAction.MoveScreen -> endSession()
+
         // 组合动作：交给执行器顺序执行。
         is GestureAction.Composite, is GestureAction.CompositeRef ->
             sessionActionExecutor.execute(action, sessionSettings, anchorRawX = rawX, anchorRawY = rawY)
@@ -299,10 +308,10 @@ internal fun GestureSession.handleClassifiedGesture(
         // 「晃动菜单」只在晃动方向上有意义，边缘手势分发到这里直接忽略。
         is GestureAction.OpenShakeMenu -> Unit
 
-        GestureAction.AdjustVolume, GestureAction.AdjustBrightness -> {
+        GestureAction.AdjustVolume, is GestureAction.AdjustBrightness -> {
             val adjustControllerMode = when (action) {
                 GestureAction.AdjustVolume -> ContinuousAdjustController.Mode.VOLUME
-                GestureAction.AdjustBrightness -> ContinuousAdjustController.Mode.BRIGHTNESS
+                is GestureAction.AdjustBrightness -> ContinuousAdjustController.Mode.BRIGHTNESS
             }
             val triggerMode = sessionSettings.resolvedTriggerMode(sessionSide, classification.trigger, sessionActiveHandleId)
             when (triggerMode) {
@@ -470,7 +479,8 @@ internal fun GestureSession.handleClassifiedGesture(
         }
 
         GestureAction.CloseCurrentApp, GestureAction.ForceStopCurrentApp,
-        GestureAction.FreeWindowCurrentApp -> {
+        is GestureAction.FreeWindowCurrentApp, is GestureAction.XiaomiMiniWindow,
+        GestureAction.LongScreenshot -> {
             sessionCallbacks.hapticConfirmLaunch()
             sessionActionExecutor.execute(action, sessionSettings)
             endSession()
@@ -605,7 +615,8 @@ internal fun GestureSession.handleClassifiedGesture(
                 sessionSettings,
                 anchorRawX = rawX,
                 anchorRawY = rawY,
-                continueTouch = sessionMoveTimeActionFired
+                continueTouch = sessionMoveTimeActionFired,
+                panelSide = sessionSide,
             )
             endSession()
         }
@@ -613,6 +624,7 @@ internal fun GestureSession.handleClassifiedGesture(
         GestureAction.None,
         GestureAction.CornerInnerCancel,
         GestureAction.CornerInnerPinWheel,
+        is GestureAction.Delay,
         -> endSession()
     }
 }
@@ -678,10 +690,10 @@ internal fun GestureSession.dispatchQuickLauncherAction(
             // 快速启动器 overlay 槽位禁止指尖环；旧数据应已清洗为 None，此处兜底忽略。
             return false
         }
-        GestureAction.AdjustVolume, GestureAction.AdjustBrightness -> {
+        GestureAction.AdjustVolume, is GestureAction.AdjustBrightness -> {
             val mode = when (action) {
                 GestureAction.AdjustVolume -> ContinuousAdjustController.Mode.VOLUME
-                GestureAction.AdjustBrightness -> ContinuousAdjustController.Mode.BRIGHTNESS
+                is GestureAction.AdjustBrightness -> ContinuousAdjustController.Mode.BRIGHTNESS
             }
             val fraction = sessionActionExecutor.applyAdjustOnce(mode, rawY, rawY)
                 ?: sessionActionExecutor.readCurrentAdjustFraction(mode)

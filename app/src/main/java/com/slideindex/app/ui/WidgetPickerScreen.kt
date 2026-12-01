@@ -96,6 +96,8 @@ import com.slideindex.app.widget.WidgetCatalog
 import com.slideindex.app.widget.WidgetPreviewLoader
 import com.slideindex.app.widget.WidgetProviderEntry
 import com.slideindex.app.gesture.GestureAction
+import com.slideindex.app.ui.actionconfig.rememberActionConfigController
+import com.slideindex.app.ui.gesturepicker.gestureActionLabelText
 import com.slideindex.app.ui.quicklauncher.quickLauncherAddPickerActionItems
 import com.slideindex.app.ui.quicklauncher.rememberQuickLauncherFilteredActions
 import kotlinx.coroutines.Dispatchers
@@ -108,8 +110,6 @@ sealed interface WidgetPickerSubScreen {
   data object Main : WidgetPickerSubScreen
   data class WidgetAppDetail(val group: WidgetAppGroup) : WidgetPickerSubScreen
   data object MyShortcuts : WidgetPickerSubScreen
-  /** 模拟按键配置页（我方定制：上游把该入口留成空实现）。 */
-  data object SimulateKeyEvent : WidgetPickerSubScreen
   data object PresetShortcuts : WidgetPickerSubScreen
   data object PickApp : WidgetPickerSubScreen
   data class PickActivity(val packageName: String) : WidgetPickerSubScreen
@@ -157,8 +157,6 @@ fun WidgetPickerScreen(
   val requestOpenLink = com.slideindex.app.ui.composite.rememberOpenLinkRequester()
   var pendingMacroPick by remember { mutableStateOf<((GestureAction) -> Unit)?>(null) }
   var shellPageVisible by remember { mutableStateOf(false) }
-  /** 模拟按键初始值（从动作页带着已有配置进来时可回填）。 */
-  var keyEventInitial by remember { mutableStateOf(GestureAction.SimulateKeyEvent()) }
   val submitConfiguredAction: (GestureAction, String?) -> Unit = { action, label ->
     val key = QuickLauncherItemCodec.actionKey(action)
     addedActionKeys = addedActionKeys + key
@@ -168,6 +166,9 @@ fun WidgetPickerScreen(
       onToggleAction != null -> onToggleAction(action, false)
       else -> onActionSelected?.invoke(action)
     }
+  }
+  val openActionConfig = rememberActionConfigController { action ->
+    submitConfiguredAction(action, gestureActionLabelText(context, action))
   }
   val macroPick = pendingMacroPick
 com.slideindex.app.ui.gesturepicker.MacroPickDialog(
@@ -318,21 +319,6 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
           onWidgetSelected = onWidgetSelected,
           enableBackHandler = enableBackHandler,
           overlayMode = overlayMode,
-        )
-      }
-      WidgetPickerSubScreen.SimulateKeyEvent -> {
-        GestureSimulateKeyEventScreen(
-          initialAction = keyEventInitial,
-          onBack = { subScreen = WidgetPickerSubScreen.Main },
-          onConfirm = { action ->
-            val label = com.slideindex.app.ui.gesturepicker.gestureActionLabelText(context, action)
-            if (onActionSelectedWithLabel != null) {
-              onActionSelectedWithLabel(action, label)
-            } else {
-              onActionSelected?.invoke(action)
-            }
-            subScreen = WidgetPickerSubScreen.Main
-          },
         )
       }
       WidgetPickerSubScreen.MyShortcuts -> {
@@ -751,14 +737,13 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
               }
             }
           },
-          onOpenExecuteShellCommand = { shellPageVisible = true },
+          onOpenExecuteShellCommand = { openActionConfig(GestureAction.ExecuteShellCommand("")) },
+          onOpenQuickWheel = { openActionConfig(GestureAction.QuickWheel()) },
+          onOpenQuickLauncher = { openActionConfig(GestureAction.QuickLauncher()) },
           onRequestOpenLink = requestOpenLink,
           onRequestComposite = requestComposite,
           onRequestRunMacro = { onPicked -> pendingMacroPick = onPicked },
-          onOpenSimulateKeyEvent = {
-            keyEventInitial = GestureAction.SimulateKeyEvent()
-            subScreen = WidgetPickerSubScreen.SimulateKeyEvent
-          },
+          onOpenSimulateKeyEvent = { openActionConfig(GestureAction.SimulateKeyEvent()) },
           searchQuery = searchQuery,
         )
       }

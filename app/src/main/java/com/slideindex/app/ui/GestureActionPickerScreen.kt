@@ -19,9 +19,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -46,7 +50,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.width
+import com.slideindex.app.ui.composite.CompositeActionPickDialog
+import com.slideindex.app.ui.composite.CompositeActionPreset
+import com.slideindex.app.ui.composite.OpenLinkActionDialog
+import com.slideindex.app.ui.actionconfig.rememberActionConfigController
 import com.slideindex.app.ui.miuix.MiuixAdaptiveDialog
+import com.slideindex.app.ui.navigation.AppNavKey
+import com.slideindex.app.ui.navigation.LocalMainNavContext
 import com.slideindex.app.ui.miuix.MiuixGlassSurfaceScope
 import com.slideindex.app.ui.miuix.MiuixDialogActionsRow
 import com.slideindex.app.ui.miuix.MiuixDialogAction
@@ -123,6 +133,10 @@ fun GestureActionPickerScreen(
     catalogPolicy: ActionPickerCatalogPolicy,
     /** 不进候选列表的动作类型；「晃动菜单」编辑页用它挡掉再套一层菜单造成的递归。 */
     excludeActionTypes: Set<GestureActionType> = emptySet(),
+    /** 宿主可提升列表状态，避免从子页返回时滚动位置丢失。 */
+    listState: LazyListState = rememberLazyListState(),
+    /** 从子页返回时传 false，避免再次定位到当前动作而跳动。 */
+    revealCurrent: Boolean = true,
 ) {
     // 打开时先落在「当前已绑定动作」所属的那一页，而不是永远从第 0 页开始。
     var selectedTab by remember { mutableIntStateOf(if (onlyActionsTab) 0 else current.pickerTab().ordinal) }
@@ -159,6 +173,8 @@ fun GestureActionPickerScreen(
         link?.url.orEmpty() to link?.label.orEmpty()
     }
     var openLinkConfigVisible by remember { mutableStateOf(false) }
+    // 退场动画结束后再选中动作，否则换页会把弹窗一起卸载。
+    var pendingOpenLink by remember { mutableStateOf<GestureAction.OpenLink?>(null) }
     val quickWheelInitial = remember(current) {
         val wheelAction = current as? GestureAction.QuickWheel
         Triple(
@@ -167,14 +183,16 @@ fun GestureActionPickerScreen(
             wheelAction?.manualSectorMask,
         )
     }
-    var quickWheelConfigVisible by remember { mutableStateOf(false) }
+
+    var xiaomiMiniWindowConfigVisible by remember { mutableStateOf(false) }
     // 「组合动作」编辑弹窗：按顺序勾选要执行的动作。
     var compositePickVisible by remember { mutableStateOf(false) }
+    var pendingComposite by remember { mutableStateOf<CompositeActionPreset?>(null) }
     val quickLauncherInitial = remember(current) {
         val ql = current as? GestureAction.QuickLauncher
         Triple(ql?.panelId.orEmpty(), ql?.pinned == true, ql?.pinCurrentApp == true)
     }
-    var quickLauncherConfigVisible by remember { mutableStateOf(false) }
+
     // 「小组件面板」动作可以指定打开哪一页（有多个页时先弹选择）。
     val widgetPanelPages = remember(appSettings.widgetPanelPages) {
         WidgetPanelDefaults.effectivePages(appSettings.widgetPanelPages)
@@ -253,11 +271,7 @@ fun GestureActionPickerScreen(
             )
         }
     }
-    // 往上多留一行（自己的分组标题 / 上一项），别让目标贴着顶栏。
-    // `rememberLazyListState` 只在首次组合读这个初值，之后用户怎么滚都不会被拽回去。
-    val pickerListState = rememberLazyListState(
-        initialFirstVisibleItemIndex = (pickerTargetItemIndex?.minus(1) ?: 0).coerceAtLeast(0),
-    )
+    val pickerListState = listState
     // 顶栏折叠态（`TopAppBarState.heightOffset`）只由 nestedScroll 写；本页是程序化定位，
     // 所以要把 behavior 注入脚手架，定位完成后再同步一次折叠态（见下面的 LaunchedEffect）。
     val pickerScrollBehavior = MiuixScrollBehavior()
@@ -277,7 +291,11 @@ fun GestureActionPickerScreen(
     }
     // 定位到位后让目标那一行的卡片闪几下，帮眼睛找到它（只闪 3 下，不循环）。
     val pickerHighlightPulse = remember { Animatable(0f) }
-    LaunchedEffect(pickerTargetItemIndex) {
+    LaunchedEffect(pickerTargetItemIndex, revealCurrent) {
+        if (!revealCurrent) {
+            pickerRevealApplied = true
+            return@LaunchedEffect
+        }
         val target = pickerTargetItemIndex ?: return@LaunchedEffect
         if (pickerRevealApplied || pickerUserScrolled) return@LaunchedEffect
         pickerRevealApplied = true
@@ -348,6 +366,19 @@ fun GestureActionPickerScreen(
         }
     }
 
+    val mainNav = LocalMainNavContext.current
+    val pendingActionConfig = mainNav?.pendingActionConfig?.value
+    LaunchedEffect(pendingActionConfig) {
+        if (pendingActionConfig != null && mainNav != null) {
+            mainNav.pendingActionConfig.value = null
+            safeSelect(pendingActionConfig)
+        }
+    }
+
+    val openFallbackActionConfig = rememberActionConfigController { action ->
+        safeSelect(action)
+    }
+
     val searchHintResId = when (ActionPickerTab.entries[selectedTab]) {
         ActionPickerTab.ACTIONS -> R.string.search_actions_hint
         ActionPickerTab.APPS, ActionPickerTab.SHORTCUTS -> R.string.search_hint
@@ -399,6 +430,8 @@ fun GestureActionPickerScreen(
                         onSelect = { picked ->
                             if (picked is GestureAction.Composite) {
                                 compositePickVisible = true
+                            } else if (picked is GestureAction.XiaomiMiniWindow) {
+                                xiaomiMiniWindowConfigVisible = true
                             } else {
                                 safeSelect(picked)
                             }
@@ -412,8 +445,40 @@ fun GestureActionPickerScreen(
                                 current as? GestureAction.SimulateKeyEvent ?: GestureAction.SimulateKeyEvent()
                             )
                         },
-                        onOpenQuickWheel = { quickWheelConfigVisible = true },
-                        onOpenQuickLauncher = { quickLauncherConfigVisible = true },
+                        onOpenQuickWheel = {
+                            val nav = mainNav
+                            if (nav != null) {
+                                nav.navigate(
+                                    AppNavKey.QuickWheelActionConfig(
+                                        wheelId = quickWheelInitial.first,
+                                        shape = quickWheelInitial.second.name,
+                                        sectorMask = quickWheelInitial.third ?: 0,
+                                        anchorMode = quickWheelInitialAnchorMode.name,
+                                    ),
+                                )
+                            } else {
+                                openFallbackActionConfig(
+                                    current as? GestureAction.QuickWheel ?: GestureAction.QuickWheel(),
+                                )
+                            }
+                        },
+                        onOpenQuickLauncher = {
+                            val nav = mainNav
+                            if (nav != null) {
+                                nav.navigate(
+                                    AppNavKey.QuickLauncherActionConfig(
+                                        panelId = quickLauncherInitial.first,
+                                        pinned = quickLauncherInitial.second,
+                                        pinCurrentApp = quickLauncherInitial.third,
+                                    ),
+                                )
+                            } else {
+                                openFallbackActionConfig(
+                                    current as? GestureAction.QuickLauncher
+                                        ?: GestureAction.QuickLauncher(),
+                                )
+                            }
+                        },
                         onOpenWidgetPanel = {
                             val only = widgetPanelPages.singleOrNull()
                             if (only != null) {
@@ -471,144 +536,33 @@ fun GestureActionPickerScreen(
             }
         }
 
-        if (openLinkConfigVisible) {
-            OpenLinkMiuixDialog(
-                initialUrl = openLinkInitial.first,
-                initialLabel = openLinkInitial.second,
-                onDismissRequest = { openLinkConfigVisible = false },
-                onConfirm = { url, label ->
-                    openLinkConfigVisible = false
-                    safeSelect(GestureAction.OpenLink(url = url, label = label))
-                },
-            )
-        }
+        OpenLinkActionDialog(
+            show = openLinkConfigVisible,
+            initialUrl = openLinkInitial.first,
+            initialLabel = openLinkInitial.second,
+            onDismissRequest = { openLinkConfigVisible = false },
+            onConfirm = { url, label ->
+                pendingOpenLink = GestureAction.OpenLink(url = url, label = label)
+                openLinkConfigVisible = false
+            },
+            onDismissFinished = {
+                pendingOpenLink?.let { safeSelect(it) }
+                pendingOpenLink = null
+            },
+        )
 
-        if (compositePickVisible) {
-            val pickContext = LocalContext.current
-            val presets = remember(compositePickVisible) {
-                com.slideindex.app.ui.composite.CompositeActionPresetStore.load(pickContext)
-            }
-
-            val dialogTitle = stringResource(R.string.gesture_action_composite)
-            val body: @Composable () -> Unit = {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    if (presets.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.composite_pick_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
-                        )
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 360.dp)
-                                .verticalScroll(rememberScrollState()),
-                        ) {
-                            presets.forEach { preset ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            compositePickVisible = false
-                                            safeSelect(GestureAction.CompositeRef(preset.id))
-                                        }
-                                        .padding(horizontal = 8.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = preset.name.ifBlank {
-                                            stringResource(R.string.composite_library_untitled)
-                                        },
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = stringResource(
-                                            R.string.composite_library_action_count,
-                                            preset.actions.size,
-                                        ),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    MiuixDialogActionsRow(
-                        actions = listOf(
-                            MiuixDialogAction(
-                                text = stringResource(android.R.string.cancel),
-                                onClick = { compositePickVisible = false },
-                            ),
-                        ),
-                    )
-                }
-            }
-            MiuixAdaptiveDialog(
-                onDismissRequest = { compositePickVisible = false },
-                title = dialogTitle,
-                content = body,
-            )
-        }
-
-    if (quickWheelConfigVisible) {
-            Dialog(
-                onDismissRequest = { quickWheelConfigVisible = false },
-                properties = DialogProperties(usePlatformDefaultWidth = false),
-            ) {
-                GestureQuickWheelActionScreen(
-                    wheels = appSettings.launcher.quickWheels,
-                    initialWheelId = quickWheelInitial.first,
-                    initialShape = quickWheelInitial.second,
-                    initialSectorMask = quickWheelInitial.third,
-                    initialAnchorMode = quickWheelInitialAnchorMode,
-                    onBack = { quickWheelConfigVisible = false },
-                    onConfirm = { wheelId, shape, manualSectorMask, anchorMode ->
-                        quickWheelConfigVisible = false
-                        safeSelect(
-                            GestureAction.QuickWheel(
-                                wheelId = wheelId,
-                                shape = shape,
-                                manualSectorMask = manualSectorMask,
-                                anchorMode = anchorMode,
-                            ),
-                        )
-                    },
-                    overlayMode = true,
-                )
-            }
-        }
-
-        if (quickLauncherConfigVisible) {
-            Dialog(
-                onDismissRequest = { quickLauncherConfigVisible = false },
-                properties = DialogProperties(usePlatformDefaultWidth = false),
-            ) {
-                GestureQuickLauncherActionScreen(
-                    panels = appSettings.quickLauncherPanels,
-                    initialPanelId = quickLauncherInitial.first,
-                    initialPinned = quickLauncherInitial.second,
-                    initialPinCurrentApp = quickLauncherInitial.third,
-                    onBack = { quickLauncherConfigVisible = false },
-                    onConfirm = { panelId, pinned, pinCurrentApp ->
-                        quickLauncherConfigVisible = false
-                        safeSelect(
-                            GestureAction.QuickLauncher(
-                                panelId = panelId,
-                                pinned = pinned,
-                                pinCurrentApp = pinCurrentApp,
-                            ),
-                        )
-                    },
-                    overlayMode = true,
-                )
-            }
-        }
+        CompositeActionPickDialog(
+            show = compositePickVisible,
+            onDismissRequest = { compositePickVisible = false },
+            onPick = { preset ->
+                pendingComposite = preset
+                compositePickVisible = false
+            },
+            onDismissFinished = {
+                pendingComposite?.let { safeSelect(GestureAction.CompositeRef(it.id)) }
+                pendingComposite = null
+            },
+        )
 
         // 对话框常驻组合，只由 show 驱动，关闭时才有退出动画。
         com.slideindex.app.ui.gesturepicker.WidgetPanelPagePickDialog(
@@ -650,57 +604,65 @@ fun GestureActionPickerScreen(
         )
 
         // 对话框常驻组合，只由 show 驱动，关闭时才有退出动画。
-        ShakeMenuPickDialog(
-            show = shakeMenuPickVisible,
-            menus = appSettings.shakeGestureSettings.menus,
-            selectedMenuId = (current as? GestureAction.OpenShakeMenu)?.menuId,
-            onDismissRequest = { shakeMenuPickVisible = false },
-            onPick = { menu ->
-                shakeMenuPickVisible = false
-                safeSelect(GestureAction.OpenShakeMenu(menu.id))
+        XiaomiMiniWindowConfigDialog(
+            show = xiaomiMiniWindowConfigVisible,
+            initialPosition = (current as? GestureAction.XiaomiMiniWindow)?.position
+                ?: com.slideindex.app.gesture.XiaomiMiniWindowPosition.RIGHT_TOP,
+            onDismissRequest = { xiaomiMiniWindowConfigVisible = false },
+            onConfirm = { position ->
+                xiaomiMiniWindowConfigVisible = false
+                safeSelect(GestureAction.XiaomiMiniWindow(position))
             },
         )
+
     }
 }
 
 
-/** 「打开链接」的 Miuix 弹窗：链接 + 名称两个输入框。 */
-@Composable
-private fun OpenLinkMiuixDialog(
-    initialUrl: String,
-    initialLabel: String,
-    onDismissRequest: () -> Unit,
-    onConfirm: (url: String, label: String) -> Unit,
-) {
-    var url by remember(initialUrl) { mutableStateOf(initialUrl) }
-    var label by remember(initialLabel) { mutableStateOf(initialLabel) }
-    val canSave = url.trim().isNotBlank()
-    val dialogTitle = stringResource(R.string.gesture_action_open_link)
 
-    val body: @Composable () -> Unit = {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            MiuixLabeledTextField(
-                value = url,
-                onValueChange = { url = it },
-                label = stringResource(R.string.gesture_open_link_url_field),
-                singleLine = false,
-                minLines = 2,
-                maxLines = 4,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            MiuixLabeledTextField(
-                value = label,
-                onValueChange = { label = it },
-                label = stringResource(R.string.gesture_open_link_label_field),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+@Composable
+private fun XiaomiMiniWindowConfigDialog(
+    show: Boolean,
+    initialPosition: com.slideindex.app.gesture.XiaomiMiniWindowPosition,
+    onDismissRequest: () -> Unit,
+    onConfirm: (com.slideindex.app.gesture.XiaomiMiniWindowPosition) -> Unit,
+) {
+    if (!show) return
+    var position by remember(initialPosition) { mutableStateOf(initialPosition) }
+    val options = com.slideindex.app.gesture.XiaomiMiniWindowPosition.entries
+    MiuixAdaptiveDialog(
+        onDismissRequest = onDismissRequest,
+        title = stringResource(R.string.gesture_action_xiaomi_mini_window),
+        content = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                options.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { position = option }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = position == option,
+                            onClick = { position = option },
+                        )
+                        Text(
+                            text = stringResource(
+                                when (option) {
+                                    com.slideindex.app.gesture.XiaomiMiniWindowPosition.RIGHT_TOP ->
+                                        R.string.xiaomi_mini_window_right_top
+                                    com.slideindex.app.gesture.XiaomiMiniWindowPosition.LEFT_TOP ->
+                                        R.string.xiaomi_mini_window_left_top
+                                    com.slideindex.app.gesture.XiaomiMiniWindowPosition.AUTO ->
+                                        R.string.xiaomi_mini_window_auto
+                                },
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
                 MiuixDialogActionsRow(
                     actions = listOf(
                         MiuixDialogAction(
@@ -709,19 +671,14 @@ private fun OpenLinkMiuixDialog(
                         ),
                         MiuixDialogAction(
                             text = stringResource(R.string.composite_library_save),
-                            onClick = { onConfirm(url.trim(), label.trim()) },
-                            enabled = canSave,
+                            onClick = { onConfirm(position) },
                             primary = true,
                         ),
                     ),
                 )
             }
-        }
-    }
-
-    MiuixAdaptiveDialog(
-        onDismissRequest = onDismissRequest,
-        title = dialogTitle,
-        content = body,
+        },
     )
 }
+
+

@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.slideindex.app.R
 import com.slideindex.app.gesture.GestureAction
+import com.slideindex.app.ui.actionconfig.rememberActionConfigController
+import com.slideindex.app.ui.gesturepicker.gestureActionLabelText
 import com.slideindex.app.launcher.QuickLauncherItem
 import com.slideindex.app.launcher.QuickLauncherItemCodec
 import com.slideindex.app.launcher.QuickLauncherItemType
@@ -59,6 +61,12 @@ fun HoneycombLauncherAddPickerScreen(
     onOpenSimulateKeyEvent: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val openActionConfig = rememberActionConfigController { action ->
+        onToggleItem(
+            QuickLauncherItem.action(action, gestureActionLabelText(context, action)),
+            false,
+        )
+    }
     // 「声音模式 · 切换」的图标要跟着手机实际铃声状态走。
     val liveRingerMode = rememberSystemRingerMode()
     val appRepository = rememberAppRepository()
@@ -185,6 +193,8 @@ fun HoneycombLauncherAddPickerScreen(
                     },
                     onOpenExecuteShellCommand = { onOpenExecuteShellCommand("") },
                     onOpenOpenLink = onOpenOpenLink,
+                    onOpenQuickWheel = { openActionConfig(GestureAction.QuickWheel()) },
+                    onOpenQuickLauncher = { openActionConfig(GestureAction.QuickLauncher()) },
                     onOpenSimulateKeyEvent = onOpenSimulateKeyEvent,
                     onRequestRunMacro = { onPicked -> pendingMacroPick = onPicked },
                     liveRingerMode = liveRingerMode,

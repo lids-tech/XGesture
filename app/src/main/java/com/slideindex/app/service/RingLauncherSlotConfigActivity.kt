@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import com.slideindex.app.ui.miuix.MiuixPageBackdropHost
 import com.slideindex.app.ui.miuix.MiuixTopLayerRoot
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
@@ -100,6 +101,12 @@ class RingLauncherSlotConfigActivity : ComponentActivity() {
 
                 CompositionLocalProvider(LocalAppDependencies provides deps) {
                     ModuleTheme(settings = appSettings) {
+                        MiuixPageBackdropHost {
+                        com.slideindex.app.ui.actionconfig.ActionConfigNavHost(
+                            wheels = appSettings.launcher.quickWheels,
+                            panels = appSettings.quickLauncherPanels,
+                            shellCommands = appSettings.shellCommands,
+                        ) {
                         if (iconEditing) {
                             val fvSettings = appSettings.fvRingLauncherFor(axis)
                             val slotLabel = fvSettings.itemAt(slotIndex)
@@ -173,6 +180,8 @@ class RingLauncherSlotConfigActivity : ComponentActivity() {
                                 },
                                 onBackHandlerReady = { handler -> sheetBack = handler },
                             )
+                        }
+                        }
                         }
                     }
                 }

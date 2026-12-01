@@ -7,18 +7,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import top.yukonga.miuix.kmp.nav.core.NavBackStack
 import com.slideindex.app.MainActivity
 import com.slideindex.app.R
+import com.slideindex.app.ui.MainBottomNavDestination
 import com.slideindex.app.clipboard.ClipboardPermissionHelper
 import com.slideindex.app.di.AppDependencies
 import com.slideindex.app.overlay.LayoutPreviewContent
 import com.slideindex.app.overlay.LayoutPreviewFocus
 import com.slideindex.app.overlay.PanelSide
 import com.slideindex.app.gesture.GestureAngles
+import com.slideindex.app.gesture.GestureAction
 import com.slideindex.app.settings.AppSettings
 import com.slideindex.app.util.HapticHelper
 import com.slideindex.app.util.KeepAliveHelper
@@ -31,6 +35,9 @@ import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+/** 当前 tab 的导航上下文；页面级子路由（如动作参数配置）用它读写结果。 */
+val LocalMainNavContext = staticCompositionLocalOf<MainNavContext?> { null }
+
 @Stable
 class MainNavContext(
     val activity: MainActivity,
@@ -42,6 +49,13 @@ class MainNavContext(
     val bottomNavReselectCount: Int = 0,
     val onBottomNavBlurPreviewChange: (Float) -> Unit = {},
     val onBottomNavBlurPreviewStop: () -> Unit = {},
+    /**
+     * 跨 tab 跳页（设置搜索用）：先切到 [tab] 再把它压进该 tab 的返回栈。
+     *
+     * 不能直接用 [navigate]：每个 tab 只注册自己那批路由，往当前栈压一个别 tab 的路由会让
+     * `NavDisplay` 抛 `No entry … registered for`。实现见 `MainNavHost`。
+     */
+    val navigateToSettingsPage: (MainBottomNavDestination, AppNavKey) -> Unit = { _, _ -> },
 ) {
     @Composable
     fun collectAppSettings(): AppSettings {
@@ -75,6 +89,22 @@ class MainNavContext(
     /** 动作中心 → 配置页的临时返回目标；配置页自己的 onBack 仍然返回 ActionDetail。 */
     private var actionConfigReturnKey: AppNavKey? = null
     private var actionConfigRouteKey: AppNavKey? = null
+
+    /** 动作参数配置页（快捷轮盘 / 快速启动器）返回给动作选择页的结果。 */
+    val pendingActionConfig = mutableStateOf<GestureAction?>(null)
+
+    /** 组合动作编辑页与“选择操作类型”页之间的单次选择结果，避免把页面结果塞进对话框。 */
+    private var pendingCompositeAction: GestureAction? = null
+
+    fun setPendingCompositeAction(action: GestureAction) {
+        pendingCompositeAction = action
+    }
+
+    fun consumePendingCompositeAction(): GestureAction? {
+        val action = pendingCompositeAction
+        pendingCompositeAction = null
+        return action
+    }
 
     /** 推迟一帧再入栈，避免 Hub 行在 Miuix 按压高亮绘制前就被 Nav 转场卸掉。 */
     fun navigate(key: AppNavKey) {

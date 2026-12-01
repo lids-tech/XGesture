@@ -111,7 +111,14 @@ object PanelStashWriteHooks {
     var setStashPanelCustomWidthFraction: ((Float) -> Unit)? = null
 
     /** 面板内拖拽底部把手调整高度（0.4~1）后写回设置。 */
-    var setStashPanelHeightFraction: ((Float) -> Unit)? = null
+    /**
+     * 面板内拖拽高度把手（我方定制）→ 上游 v1.87 的高度方案：
+     * 写自定义比例 + 把档位切到 CUSTOM（与宽度把手同一套路）。
+     */
+    var setStashPanelCustomHeightFraction: ((Float) -> Unit)? = null
+
+    /** 档位索引：0=FULL 1=COMPACT 2=CUSTOM（StashPanelHeightMode.entries 顺序）。 */
+    var setStashPanelHeightMode: ((Int) -> Unit)? = null
     /** 取消一条提醒。 */
     @Volatile
     var reminderCancel: ReminderCancelHook? = null

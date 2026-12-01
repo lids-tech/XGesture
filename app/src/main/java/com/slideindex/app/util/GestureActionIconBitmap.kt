@@ -138,7 +138,9 @@ object GestureActionIconBitmap {
                 0xFF2D3748.toInt() to 0xFF1A202C.toInt()
             }
             GestureActionType.SCREENSHOT,
+            GestureActionType.LONG_SCREENSHOT,
             GestureActionType.REGIONAL_SCREENSHOT_PICK,
+            GestureActionType.MOVE_SCREEN,
             GestureActionType.FULLSCREEN_SCREENSHOT_PICK,
             GestureActionType.SCREEN_RECORD,
             GestureActionType.FLASHLIGHT -> {

@@ -1133,6 +1133,8 @@
     <string name="float_ball_pick_panel_placement">Положение панели</string>
     <string name="float_ball_pick_panel_placement_bottom">Пристыкована внизу</string>
     <string name="float_ball_pick_panel_placement_center">Центр экрана</string>
+    <string name="float_ball_pick_panel_placement_custom">Настраиваемое</string>
+    <string name="float_ball_pick_panel_custom_bottom_inset">Отступ от нижнего края экрана</string>
     <string name="float_ball_pick_search_grid_state_title">Режим раскрытия строки поиска</string>
     <string name="float_ball_pick_search_grid_state_desc">Управляет начальным состоянием нижней области поисковых систем при открытии панели</string>
     <string name="float_ball_pick_search_grid_state_remember">Запомнить</string>
@@ -3571,6 +3573,11 @@
     <string name="settings_backup_preview_info">Резервная копия создана %1$s из версии %2$s.</string>
     <string name="settings_backup_preview_domains">Включённые области: %1$s</string>
     <string name="settings_backup_preview_sensitive">Примечание: эта резервная копия содержит конфиденциальные данные (%1$s). Импорт перезапишет текущие записи.</string>
+    <string name="settings_backup_sensitive_item_otp">Записи OTP</string>
+    <string name="settings_backup_sensitive_item_notification">История уведомлений</string>
+    <string name="settings_backup_sensitive_item_clipboard">История буфера обмена</string>
+    <string name="settings_backup_sensitive_item_share_ocr">История OCR изображений</string>
+    <string name="settings_backup_sensitive_item_shell">История вывода Shell</string>
     <string name="settings_backup_preview_warning">Подтвердить импорт? Это действие нельзя отменить.</string>
     <string name="settings_backup_preview_confirm">Подтвердить импорт</string>
     <string name="settings_domain_edge">Жесты от края</string>
@@ -3593,6 +3600,7 @@
     <string name="settings_backup_privacy_badge">Конфиденциально</string>
     <string name="settings_backup_has_history">Включает историю</string>
     <string name="settings_backup_has_files">Включает файлы</string>
+    <string name="settings_backup_external_data_count">%1$d доп. наборов данных</string>
     <string name="settings_backup_restore_warning">Перезапишет %1$d выбранных модулей; остальные %2$d сохранят текущие данные. Это действие нельзя отменить.</string>
     <string name="settings_backup_restore_warning_all">Перезапишет все %1$d модулей. Это действие нельзя отменить.</string>
     <string name="settings_module_group_input">Жесты и вход</string>
@@ -3619,6 +3627,7 @@
     <string name="settings_module_free_window">Свободное окно</string>
     <string name="settings_module_freezer">Морозилка</string>
     <string name="settings_module_shell">Shell-команды</string>
+    <string name="settings_module_link_dispatch">Распределение ссылок</string>
     <string name="settings_module_activity_shortcuts">Ярлыки в приложениях</string>
     <string name="settings_module_theme_ui">Внешний вид</string>
     <string name="settings_module_general">Общее и разрешения</string>
@@ -5537,4 +5546,15 @@
     <string name="quick_launcher_panel_item_count">Элементов: %1$d</string>
     <string name="quick_launcher_panel_move_down">Вниз</string>
     <string name="quick_launcher_panel_move_up">Вверх</string>
+    <!-- 设置搜索（首页顶栏的全局设置搜索） -->
+    <string name="settings_search_hint">Поиск настроек</string>
+    <string name="settings_search_empty">Настройки не найдены</string>
+    <string name="settings_search_section_pages">Страницы настроек</string>
+    <string name="settings_search_section_rows">Пункты настроек</string>
+    <!-- 链接分发 / 提取规则 / 跳转记录：标题原先硬编码在 Kotlin 里，迁出来才能进设置搜索索引 -->
+    <string name="link_rules_title">Правила перенаправления ссылок</string>
+    <string name="link_rules_reorder_title">Выбрано: %1$d</string>
+    <string name="link_extraction_rules_title">Правила извлечения ссылок</string>
+    <string name="link_extraction_rules_subtitle">Регулярные выражения для поиска ссылок в тексте, по порядку</string>
+    <string name="link_dispatch_history_title">История переходов</string>
 </resources>

@@ -1,6 +1,6 @@
 package com.slideindex.app.ui
 
-import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
+import com.slideindex.app.ui.miuix.MiuixSwitchRow
 import com.slideindex.app.ui.miuix.MiuixLabeledTextField
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -401,7 +401,7 @@ fun QuickWheelConfigScreen(
         onPatch(settingsWheel.withStyleAt(transform))
     }
 
-    /** 「容器底色全透明」对一级/二级、圆形/矩形四套样式同时生效（一个开关管全轮盘）。 */
+    /** 位图图标（应用 / 图库）的透明开关：对一级/二级、圆形/矩形四套样式同时生效。 */
     fun QuickWheel.withTransparentUserIcons(value: Boolean): QuickWheel = copy(
         primaryStyle = primaryStyle.copy(transparentUserIcons = value),
         primaryCircleStyle = primaryCircleStyle.copy(transparentUserIcons = value),
@@ -411,7 +411,7 @@ fun QuickWheelConfigScreen(
         secondaryRectStyle = secondaryRectStyle.copy(transparentUserIcons = value),
     )
 
-    /** 「内置图标也透明」子开关：与总开关同口径，四套样式一起写。 */
+    /** 「内置图标透明」：四套样式一起写；与位图开关互相独立，不要求它先打开。 */
     fun QuickWheel.withTransparentBuiltinIcons(value: Boolean): QuickWheel = copy(
         primaryStyle = primaryStyle.copy(transparentBuiltinIcons = value),
         primaryCircleStyle = primaryCircleStyle.copy(transparentBuiltinIcons = value),
@@ -421,7 +421,7 @@ fun QuickWheelConfigScreen(
         secondaryRectStyle = secondaryRectStyle.copy(transparentBuiltinIcons = value),
     )
 
-    /** 「文字图标也透明」子开关：与总开关同口径，四套样式一起写。 */
+    /** 「文字图标透明」：四套样式一起写；与另两个开关互相独立。 */
     fun QuickWheel.withTransparentTextIcons(value: Boolean): QuickWheel = copy(
         primaryStyle = primaryStyle.copy(transparentTextIcons = value),
         primaryCircleStyle = primaryCircleStyle.copy(transparentTextIcons = value),
@@ -704,7 +704,8 @@ fun QuickWheelConfigScreen(
                                         R.string.quick_wheel_transparent_container_desc,
                                     ),
                                     checked = levelStyle.transparentUserIcons,
-                                    // 一个开关管全轮盘（四套样式一起写），并**立即保存**，不等「保存」按钮。
+                                    // 只管位图图标（应用 / 图库），四套样式一起写，并**立即保存**，不等「保存」按钮。
+                                    // 内置矢量 / 文字这两个开关在下面同级并列，互不门控。
                                     onCheckedChange = { value ->
                                         draft = draft.withTransparentUserIcons(value)
                                         onPatch(settingsWheel.withTransparentUserIcons(value))
@@ -712,39 +713,38 @@ fun QuickWheelConfigScreen(
                                 )
                             }
                         )
-                        // 两个子开关只在总开关打开时出现：默认关闭 = 内置图标照旧铺底板（历史观感）。
-                        if (levelStyle.transparentUserIcons) {
-                            add(
-                                settingsCardScopeItem("transparent-builtin-icons") {
-                                    QuickWheelSwitchRow(
-                                        title = stringResource(R.string.quick_wheel_transparent_builtin),
-                                        description = stringResource(
-                                            R.string.quick_wheel_transparent_builtin_desc,
-                                        ),
-                                        checked = levelStyle.transparentBuiltinIcons,
-                                        onCheckedChange = { value ->
-                                            draft = draft.withTransparentBuiltinIcons(value)
-                                            onPatch(settingsWheel.withTransparentBuiltinIcons(value))
-                                        },
-                                    )
-                                },
-                            )
-                            add(
-                                settingsCardScopeItem("transparent-text-icons") {
-                                    QuickWheelSwitchRow(
-                                        title = stringResource(R.string.quick_wheel_transparent_text),
-                                        description = stringResource(
-                                            R.string.quick_wheel_transparent_text_desc,
-                                        ),
-                                        checked = levelStyle.transparentTextIcons,
-                                        onCheckedChange = { value ->
-                                            draft = draft.withTransparentTextIcons(value)
-                                            onPatch(settingsWheel.withTransparentTextIcons(value))
-                                        },
-                                    )
-                                },
-                            )
-                        }
+                        // 三个透明开关是**并列**关系（各自管一种图标来源），互不门控：
+                        // 位图（应用 / 图库）看上面那项，内置矢量看这一项，文字看下一项。
+                        add(
+                            settingsCardScopeItem("transparent-builtin-icons") {
+                                QuickWheelSwitchRow(
+                                    title = stringResource(R.string.quick_wheel_transparent_builtin),
+                                    description = stringResource(
+                                        R.string.quick_wheel_transparent_builtin_desc,
+                                    ),
+                                    checked = levelStyle.transparentBuiltinIcons,
+                                    onCheckedChange = { value ->
+                                        draft = draft.withTransparentBuiltinIcons(value)
+                                        onPatch(settingsWheel.withTransparentBuiltinIcons(value))
+                                    },
+                                )
+                            },
+                        )
+                        add(
+                            settingsCardScopeItem("transparent-text-icons") {
+                                QuickWheelSwitchRow(
+                                    title = stringResource(R.string.quick_wheel_transparent_text),
+                                    description = stringResource(
+                                        R.string.quick_wheel_transparent_text_desc,
+                                    ),
+                                    checked = levelStyle.transparentTextIcons,
+                                    onCheckedChange = { value ->
+                                        draft = draft.withTransparentTextIcons(value)
+                                        onPatch(settingsWheel.withTransparentTextIcons(value))
+                                    },
+                                )
+                            },
+                        )
                         // 矩形形态专属：每行容器列数（2–10），超出自动换行。
                         if (levelShape == QuickWheelShape.RECT) {
                             add(
@@ -1311,29 +1311,12 @@ internal fun QuickWheelSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    val interact = LocalQuickWheelAppearanceInteract.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .appearanceInteract(interact)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        MiuixSwitch(checked = checked, onCheckedChange = { onCheckedChange(it) })
-    }
+    MiuixSwitchRow(
+        title = title,
+        summary = description,
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+    )
 }
 
 /**

@@ -46,7 +46,10 @@ fun FloatBallPickPanelLayoutBehaviorSettingsScreen(
     settings: AppSettings,
     onBack: () -> Unit,
     onPickPanelStyleChange: (com.slideindex.app.settings.PickResultPanelStyle) -> Unit,
+    onPickSourceChipStyleChange: (com.slideindex.app.settings.PickResultSourceChipStyle) -> Unit,
     onPickPanelPlacementChange: (com.slideindex.app.settings.PickResultPanelPlacement) -> Unit,
+    /** 自定义落位：面板底边距屏幕底部的距离（dp）。 */
+    onPickPanelCustomBottomInsetChange: (Float) -> Unit,
     onPickSearchGridDefaultStateChange: (com.slideindex.app.settings.PickResultSearchGridDefaultState) -> Unit,
     onPickTextModeDefaultChange: (com.slideindex.app.settings.PickResultTextModeDefault) -> Unit,
     onPickWordTapGranularityChange: (com.slideindex.app.settings.PickResultWordTapGranularity) -> Unit,
@@ -83,6 +86,7 @@ fun FloatBallPickPanelLayoutBehaviorSettingsScreen(
     // 本地乐观状态：点选后立刻生效，不等 DataStore 写盘 + settings flow 回流。
     var localIconBarEnabled by remember { mutableStateOf(settings.floatBallPickIconBarEnabled) }
     var localPanelStyle by remember { mutableStateOf(settings.floatBallPickPanelStyle) }
+    var localSourceChipStyle by remember { mutableStateOf(settings.floatBallPickSourceChipStyle) }
     var localPanelPlacement by remember { mutableStateOf(settings.floatBallPickPanelPlacement) }
     var localGranularity by remember { mutableStateOf(settings.floatBallPickWordTapGranularity) }
     LaunchedEffect(settings.floatBallPickWordTapGranularity) {
@@ -93,6 +97,9 @@ fun FloatBallPickPanelLayoutBehaviorSettingsScreen(
     }
     LaunchedEffect(settings.floatBallPickPanelStyle) {
         localPanelStyle = settings.floatBallPickPanelStyle
+    }
+    LaunchedEffect(settings.floatBallPickSourceChipStyle) {
+        localSourceChipStyle = settings.floatBallPickSourceChipStyle
     }
     LaunchedEffect(settings.floatBallPickPanelPlacement) {
         localPanelPlacement = settings.floatBallPickPanelPlacement
@@ -152,6 +159,31 @@ fun FloatBallPickPanelLayoutBehaviorSettingsScreen(
                     },
                 )
                 add(
+                    settingsCardScopeItem("source-chip-style") {
+                        SettingSegmentedRow(
+                            title = stringResource(R.string.float_ball_pick_source_chip_style),
+                            items = listOf(
+                                com.slideindex.app.settings.PickResultSourceChipStyle.PILL,
+                                com.slideindex.app.settings.PickResultSourceChipStyle.PLAIN,
+                            ),
+                            selected = localSourceChipStyle,
+                            labelRes = { style ->
+                                when (style) {
+                                    com.slideindex.app.settings.PickResultSourceChipStyle.PILL ->
+                                        R.string.float_ball_pick_source_chip_style_pill
+
+                                    com.slideindex.app.settings.PickResultSourceChipStyle.PLAIN ->
+                                        R.string.float_ball_pick_source_chip_style_plain
+                                }
+                            },
+                            onSelect = { style ->
+                                localSourceChipStyle = style
+                                onPickSourceChipStyleChange(style)
+                            },
+                        )
+                    },
+                )
+                add(
                     settingsCardScopeItem("panel-flat") {
                         // 反馈：平铺是「版式二选一」，用 segmented 比开关更准确。
                         SettingSegmentedRow(
@@ -180,6 +212,7 @@ fun FloatBallPickPanelLayoutBehaviorSettingsScreen(
                             items = listOf(
                                 com.slideindex.app.settings.PickResultPanelPlacement.BOTTOM_DOCKED,
                                 com.slideindex.app.settings.PickResultPanelPlacement.CENTER,
+                                com.slideindex.app.settings.PickResultPanelPlacement.CUSTOM,
                             ),
                             selected = localPanelPlacement,
                             labelRes = { placement ->
@@ -189,6 +222,9 @@ fun FloatBallPickPanelLayoutBehaviorSettingsScreen(
 
                                     com.slideindex.app.settings.PickResultPanelPlacement.CENTER ->
                                         R.string.float_ball_pick_panel_placement_center
+
+                                    com.slideindex.app.settings.PickResultPanelPlacement.CUSTOM ->
+                                        R.string.float_ball_pick_panel_placement_custom
                                 }
                             },
                             onSelect = { placement ->
@@ -198,6 +234,28 @@ fun FloatBallPickPanelLayoutBehaviorSettingsScreen(
                         )
                     },
                 )
+                // 自定义落位：只在选中「自定义」时出现；数值 = 面板底边距屏幕底部的距离。
+                if (localPanelPlacement ==
+                    com.slideindex.app.settings.PickResultPanelPlacement.CUSTOM
+                ) {
+                    add(
+                        settingsCardScopeItem("panel-placement-custom-inset") {
+                            SettingsSliderRow(
+                                title = stringResource(R.string.float_ball_pick_panel_custom_bottom_inset),
+                                value = settings.floatBallPickPanelCustomBottomInsetDp,
+                                valueRange = 0f..AppSettings.FLOAT_BALL_PICK_PANEL_CUSTOM_INSET_MAX_DP,
+                                // 10dp 一档：够细，滑杆也不会抖。
+                                steps = 59,
+                                enabled = true,
+                                label = stringResource(
+                                    R.string.corner_gesture_zone_dp_value,
+                                    settings.floatBallPickPanelCustomBottomInsetDp.roundToInt(),
+                                ),
+                                onValueChange = onPickPanelCustomBottomInsetChange,
+                            )
+                        },
+                    )
+                }
                 // 底栏样式放卡片最底部：样式行 + 对应配置（经典位置 / 纯图标工具条）。
                 add(
                     settingsCardScopeItem("pick-bar-style") {

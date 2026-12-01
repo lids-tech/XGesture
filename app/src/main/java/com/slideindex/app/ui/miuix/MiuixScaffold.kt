@@ -173,6 +173,8 @@ fun MiuixListScaffold(
     val resolvedListState = listState ?: rememberLazyListState()
     val resolvedScrollBehavior = scrollBehavior ?: MiuixScrollBehavior()
     val barBackdrop = rememberMiuixBlurBackdrop()
+    // 独立 Activity 的页面级 host 需要同一层做 page backdrop（弹窗玻璃采样）。
+    PublishPageBackdrop(barBackdrop)
     // 供顶栏内的玻璃组件（如 GlassSegmentedTabRow）决定 surfaceAlpha：内容滚到栏下才升起玻璃。
     val contentUnderBar = remember(resolvedListState) {
         derivedStateOf { resolvedListState.canScrollBackward }
@@ -181,6 +183,9 @@ fun MiuixListScaffold(
     CompositionLocalProvider(
         LocalMiuixScreenBackdrop provides barBackdrop,
         LocalMiuixContentUnderBar provides contentUnderBar,
+        // 独立 Activity 的页面没有 MainNavHost 的整页背板；把列表这层同时作为
+        // page backdrop，确认框/自适应框才会走 GlassDialog（已有则透传，不覆盖）。
+        LocalMiuixPageBackdrop provides (LocalMiuixPageBackdrop.current ?: barBackdrop),
     ) {
         Scaffold(
         contentWindowInsets = MiuixScaffoldContentWindowInsets,
@@ -262,6 +267,8 @@ fun MiuixSettingsScreenScaffold(
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val barBackdrop = rememberMiuixBlurBackdrop(enabled = !overlayMode)
+    // 同上：把列表这层交给页面级 host。
+    PublishPageBackdrop(barBackdrop)
     val resolvedListState = listState ?: rememberLazyListState()
     // 供顶栏 bottomContent 里的玻璃组件（如 GlassSegmentedTabRow）决定 surfaceAlpha。
     val contentUnderBar = remember(resolvedListState) {
@@ -270,6 +277,9 @@ fun MiuixSettingsScreenScaffold(
     CompositionLocalProvider(
         LocalMiuixScreenBackdrop provides barBackdrop,
         LocalMiuixContentUnderBar provides contentUnderBar,
+        // 独立 Activity 的页面没有 MainNavHost 的整页背板；把列表这层同时作为
+        // page backdrop，确认框/自适应框才会走 GlassDialog（已有则透传，不覆盖）。
+        LocalMiuixPageBackdrop provides (LocalMiuixPageBackdrop.current ?: barBackdrop),
     ) {
         Scaffold(
         contentWindowInsets = MiuixScaffoldContentWindowInsets,
@@ -346,15 +356,25 @@ fun MiuixHubScaffold(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     bottomContentPadding: Dp = 0.dp,
+    /** 顶栏右侧动作（首页放全局搜索入口）；其余 Hub 页面不传即保持空槽。 */
+    actions: @Composable RowScope.() -> Unit = {},
+    /** 盖在整页之上的浮层（首页的设置搜索层）。 */
+    overlay: @Composable BoxScope.() -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
-    MiuixListScaffold(
-        title = title,
-        modifier = modifier,
-        listState = listState,
-        bottomContentPadding = 8.dp + bottomContentPadding,
-        content = content,
-    )
+    // 浮层必须画在 Scaffold 之外、同一个 Box 里：`Scaffold` 的 topBar 是后画的，
+    // 放进 content 里的浮层会被顶栏压住。
+    Box(modifier = modifier) {
+        MiuixListScaffold(
+            title = title,
+            modifier = Modifier.fillMaxSize(),
+            listState = listState,
+            actions = actions,
+            bottomContentPadding = 8.dp + bottomContentPadding,
+            content = content,
+        )
+        overlay()
+    }
 }
 
 @Composable

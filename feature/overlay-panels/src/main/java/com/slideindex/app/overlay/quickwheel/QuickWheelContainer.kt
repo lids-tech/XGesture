@@ -145,7 +145,7 @@ fun QuickWheelContainer(
         !style.transparentUserIcons -> true
         slot.iconSource == QuickWheelIconSource.TEXT -> !style.transparentTextIcons
         slot.usesBuiltinVectorPlate() -> !style.transparentBuiltinIcons
-        else -> false
+        else -> !style.transparentUserIcons
     }
     val darkPlate = LocalAppDarkTheme.current
     // 底色：自定义色优先，否则主题底板；不透明度对所有底色**始终**生效。
@@ -258,11 +258,13 @@ fun QuickWheelContainer(
 /**
  * 该容器的图标是不是**内置绘制**（矢量 / 文字）。
  *
- * - 默认**铺底板**（细线 / 字符没有底板在壁纸上读不清）；
- * - 「容器底色全透明」总开关打开后，可按来源分别放开：文字图标看 `transparentTextIcons`，
- *   其它内置矢量看 `transparentBuiltinIcons`（见 `QuickWheelContainer` 里的 `plated`）；
+ * - 默认**铺底板**（细线 / 字符没有底板在壁纸上读不清），由 `transparentBuiltinIcons` 单独放开；
+ * - 与位图桶的开关（`transparentUserIcons`）**互不影响**：一边关着另一边照样可以透明；
  * - 应用图标 / 图库图片是用户提供的位图，拟物类图标包是异形 + 透明边角，
- *   总开关一开就透明，与这里无关。
+ *   走的是位图桶，与这里无关（`false`）。
+ *
+ * ⚠️ 本函数对 `TEXT` 也返回 `true`，但 `plated` 里 TEXT 分支排在它前面、
+ * 用的是 `transparentTextIcons`，所以文字图标不走这个判定。
  *
  * ⚠️ 只看「图标来源 + 动作类型」，**不去解析位图**（解析要读磁盘、也可能失败退回矢量）。
  * 因此「打开应用 / 快捷方式 / 宏」即使位图没取到、退回矢量，也按"用户选的是应用图标"处理。

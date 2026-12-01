@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import com.slideindex.app.settings.AppSettings
 import com.slideindex.app.ui.compose.LocalAppDependencies
 import com.slideindex.app.ui.WidgetPickerScreen
+import com.slideindex.app.ui.miuix.MiuixPageBackdropHost
 import com.slideindex.app.ui.miuix.theme.ModuleTheme
 import com.slideindex.app.widget.WidgetProviderEntry
 
@@ -45,40 +46,50 @@ class WidgetPickerTrampolineActivity : ComponentActivity() {
         // 缺这层 provider 会在组合期直接抛 IllegalStateException（选器 Activity 一进就闪退）。
         CompositionLocalProvider(LocalAppDependencies provides deps) {
           ModuleTheme(settings = appSettings) {
-            WidgetPickerScreen(
-              onBack = {
-                delivered = true
-                WidgetPickerTrampoline.deliverCancel()
-                finish()
-              },
-              onWidgetSelected = { entry -> onWidgetPicked(entry) },
-              onAppSelected = { app ->
-                delivered = true
-                WidgetPickerTrampoline.deliverAppSuccess(app.packageName, app.className, app.appLabel, app.cloneUserId)
-                finish()
-              },
-              onShortcutSelected = { sc ->
-                delivered = true
-                WidgetPickerTrampoline.deliverShortcutSuccess(sc.packageName, sc.shortcutId, sc.label, sc.intentUri)
-                finish()
-              },
-              onActionSelected = { action ->
-                delivered = true
-                val label = com.slideindex.app.ui.gesturepicker.gestureActionLabelText(
-                  this@WidgetPickerTrampolineActivity,
-                  action,
+            // 上游 e53b2beb0 / f710e6e12：动作配置页（Shell / 按键 / 轮盘 / 启动器）
+            // 改由本地 Miuix NavDisplay 承载，这里要包一层 NavHost + 页面背板。
+            MiuixPageBackdropHost {
+              com.slideindex.app.ui.actionconfig.ActionConfigNavHost(
+                wheels = appSettings.launcher.quickWheels,
+                panels = appSettings.quickLauncherPanels,
+                shellCommands = appSettings.shellCommands,
+              ) {
+                WidgetPickerScreen(
+                  onBack = {
+                    delivered = true
+                    WidgetPickerTrampoline.deliverCancel()
+                    finish()
+                  },
+                  onWidgetSelected = { entry -> onWidgetPicked(entry) },
+                  onAppSelected = { app ->
+                    delivered = true
+                    WidgetPickerTrampoline.deliverAppSuccess(app.packageName, app.className, app.appLabel, app.cloneUserId)
+                    finish()
+                  },
+                  onShortcutSelected = { sc ->
+                    delivered = true
+                    WidgetPickerTrampoline.deliverShortcutSuccess(sc.packageName, sc.shortcutId, sc.label, sc.intentUri)
+                    finish()
+                  },
+                  onActionSelected = { action ->
+                    delivered = true
+                    val label = com.slideindex.app.ui.gesturepicker.gestureActionLabelText(
+                      this@WidgetPickerTrampolineActivity,
+                      action,
+                    )
+                    WidgetPickerTrampoline.deliverActionSuccess(action, label)
+                    finish()
+                  },
+                  // 上游 d0598134f：Shell 命令支持自定义显示名 —— 用调用方给的名字。
+                  onActionSelectedWithLabel = { action, label ->
+                    delivered = true
+                    WidgetPickerTrampoline.deliverActionSuccess(action, label)
+                    finish()
+                  },
+                  enableBackHandler = true,
                 )
-                WidgetPickerTrampoline.deliverActionSuccess(action, label)
-                finish()
-              },
-              // 上游 d0598134f：Shell 命令复用整页并支持自定义显示名 —— 用调用方给的名字。
-              onActionSelectedWithLabel = { action, label ->
-                delivered = true
-                WidgetPickerTrampoline.deliverActionSuccess(action, label)
-                finish()
-              },
-              enableBackHandler = true,
-            )
+              }
+            }
           }
         }
       }

@@ -428,6 +428,21 @@ sealed interface AppNavKey : NavKey {
     @Serializable data class MacroTargetApp(val macroId: String) : AppNavKey
     @Serializable data object QuickWheelList : AppNavKey
     @Serializable data class QuickWheelConfig(val wheelId: String) : AppNavKey
+
+/** 动作列表 →「快捷轮盘」动作参数配置页。 */
+@Serializable data class QuickWheelActionConfig(
+    val wheelId: String,
+    val shape: String,
+    val sectorMask: Int,
+    val anchorMode: String,
+) : AppNavKey
+
+/** 动作列表 →「快速启动器」动作参数配置页。 */
+@Serializable data class QuickLauncherActionConfig(
+    val panelId: String,
+    val pinned: Boolean,
+    val pinCurrentApp: Boolean,
+) : AppNavKey
     @Serializable data class QuickWheelSlotEditor(
         val wheelId: String,
         /** `C` 中心容器 / `0:<i>` 一级 / `0:<i>>1:<j>` 二级。 */
@@ -440,6 +455,12 @@ sealed interface AppNavKey : NavKey {
 
 /** 组合动作库（命名保存的组合）。 */
 @Serializable data object ExtensionCompositePresets : AppNavKey
+
+/** 组合动作新建/编辑页；[presetId] 为空表示新建。 */
+@Serializable data class CompositePresetEditor(val presetId: String?) : AppNavKey
+
+/** 组合动作编辑页的“选择操作类型”页；选择结果回写到当前导航上下文。 */
+@Serializable data object CompositePresetActionPick : AppNavKey
     @Serializable data object DragDropFlowSettings : AppNavKey
     @Serializable data object FileShareEngineSettings : AppNavKey
     @Serializable data object FileSharePickApp : AppNavKey

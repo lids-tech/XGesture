@@ -8,6 +8,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import com.slideindex.app.ui.miuix.MiuixPageBackdropHost
 import com.slideindex.app.ui.miuix.MiuixTopLayerRoot
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -62,11 +63,19 @@ class QuickLauncherAddTrampolineActivity : ComponentActivity() {
                 }
                 CompositionLocalProvider(LocalAppDependencies provides deps) {
                     ModuleTheme(settings = appSettings) {
-                        QuickLauncherAddFlowScreen(
-                            panelId = panelId,
-                            viewModel = viewModel,
-                            onExit = { finishPicker() },
-                        )
+                        MiuixPageBackdropHost {
+                            com.slideindex.app.ui.actionconfig.ActionConfigNavHost(
+                                wheels = appSettings.launcher.quickWheels,
+                                panels = appSettings.quickLauncherPanels,
+                                shellCommands = appSettings.shellCommands,
+                            ) {
+                                QuickLauncherAddFlowScreen(
+                                    panelId = panelId,
+                                    viewModel = viewModel,
+                                    onExit = { finishPicker() },
+                                )
+                            }
+                        }
                     }
                 }
             }

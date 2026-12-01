@@ -110,6 +110,10 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 val PANEL_MIN_IMAGE_HEIGHT = 48.dp
+
+/** 面板最小总高度：自定义落位把底部间距调得很大时，仍留一块可用高度，不至于压成一条。 */
+val PANEL_MIN_TOTAL_HEIGHT = 160.dp
+
 val PANEL_VERTICAL_PADDING = 12.dp
 val PANEL_ACTION_BAR_BOTTOM_GAP = 20.dp
 val TEXT_IMAGE_DIVIDER_HEIGHT = 10.dp
@@ -392,6 +396,7 @@ fun PickResultAuxiliaryImageBlock(
     onImageIndexChange: (Int) -> Unit,
     onSectionExpandedChange: (Boolean) -> Unit,
     showImageSearchBar: Boolean = true,
+    showImageShareGrid: Boolean = false,
     imageToolbarPosition: com.slideindex.app.settings.PickResultImageToolbarPosition =
         com.slideindex.app.settings.PickResultImageToolbarPosition.LEFT,
     iconBarEnabled: Boolean = false,
@@ -411,6 +416,7 @@ fun PickResultAuxiliaryImageBlock(
         imageDisplaySize = panelImageDisplaySize,
         searchEngines = searchEngines,
         showImageSearchBar = showImageSearchBar,
+        showImageShareGrid = showImageShareGrid,
         imageToolbarPosition = imageToolbarPosition,
         iconBarEnabled = iconBarEnabled,
         iconBarOrder = iconBarOrder,
@@ -607,6 +613,9 @@ fun PickResultPanelTextSlot(
     showBackgroundOcrAction: Boolean,
     auxiliaryDragEnabled: Boolean,
     activeText: String,
+    /** 来源芯片外观；默认胶囊，旧调用方不改。 */
+    sourceChipStyle: com.slideindex.app.settings.PickResultSourceChipStyle =
+        com.slideindex.app.settings.PickResultSourceChipStyle.PILL,
     onTextModeChange: (PickResultTextMode) -> Unit,
     onTextChange: (String) -> Unit,
     onBackgroundOcr: () -> Unit,
@@ -700,6 +709,7 @@ fun PickResultPanelTextSlot(
                 showBackgroundOcrAction = showBackgroundOcrAction,
                 onBackgroundOcr = onBackgroundOcr,
                 onTextSourceChange = onTextSourceChange,
+                sourceChipStyle = sourceChipStyle,
                 pinActionBarOutside = true,
                 expandTextBlock = useExpandedLayout,
                 auxiliaryDragEnabled = auxiliaryDragEnabled,
@@ -1335,6 +1345,7 @@ fun PickResultCollapsePanelColumn(
             showBackgroundOcrAction = isShareImageOcr && ocrLoading,
             auxiliaryDragEnabled = auxiliaryDragEnabled,
             activeText = activeText,
+            sourceChipStyle = appSettings.floatBallPickSourceChipStyle,
             onTextModeChange = onTextModeChange,
             onTextChange = onTextChange,
             onBackgroundOcr = onBackgroundOcr,
@@ -1402,6 +1413,8 @@ fun PickResultCollapsePanelColumn(
             onImageIndexChange = onImageIndexChange,
             onSectionExpandedChange = onImageSectionExpandedChange,
             showImageSearchBar = true,
+            showImageShareGrid = appSettings.floatBallPickPanelStyle ==
+                com.slideindex.app.settings.PickResultPanelStyle.TAB_PAGED,
             imageToolbarPosition = appSettings.floatBallPickImageToolbarPosition,
             iconBarEnabled = appSettings.floatBallPickIconBarEnabled,
             iconBarOrder = appSettings.floatBallPickImageBarOrder,

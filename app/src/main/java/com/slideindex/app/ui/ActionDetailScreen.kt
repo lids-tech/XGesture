@@ -43,6 +43,7 @@ import com.slideindex.app.external.AppLinks
 import com.slideindex.app.gesture.GestureAction
 import com.slideindex.app.gesture.GestureActionType
 import com.slideindex.app.overlay.MagnifierPrefs
+import com.slideindex.app.overlay.movescreen.MoveScreenPrefs
 import com.slideindex.app.overlay.floatnav.FloatNavFormSetting
 import com.slideindex.app.overlay.floatnav.FloatNavPrefs
 import com.slideindex.app.screendraw.ScreenDrawPrefs
@@ -54,6 +55,7 @@ import com.slideindex.app.settings.AppCarouselSwitcherSettings
 import com.slideindex.app.settings.TaskSwitcherCloseMode
 import com.slideindex.app.util.InputMethodActionPrefs
 import com.slideindex.app.util.InputMethodCatalog
+import com.slideindex.app.ui.settings.components.SettingSwitchRow
 import com.slideindex.app.ui.settings.components.SettingDropdownRow
 import com.slideindex.app.ui.settings.components.SettingCheckboxRow
 import com.slideindex.app.ui.settings.components.settingsLazyTipCard
@@ -92,6 +94,8 @@ fun ActionDetailScreen(
     onTaskSwitcherCloseModeChange: ((TaskSwitcherCloseMode) -> Unit)? = null,
     appCarouselSwitcher: AppCarouselSwitcherSettings? = null,
     onAppCarouselSwitcherChange: ((AppCarouselSwitcherSettings) -> Unit)? = null,
+    freeWindowSwapExisting: Boolean = false,
+    onFreeWindowSwapExistingChange: ((Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -127,6 +131,9 @@ fun ActionDetailScreen(
     var command by rememberSaveable(action.type) { mutableStateOf("") }
     var keyCodeText by rememberSaveable(action.type) { mutableStateOf("82") }
     var isLongPress by rememberSaveable(action.type) { mutableStateOf(false) }
+    var brightnessGamma by remember(context) {
+        mutableStateOf(com.slideindex.app.util.BrightnessCurveStore.isGamma(context))
+    }
     var remindMinutes by rememberSaveable(action.type) { mutableIntStateOf(5) }
     var pageScroll by remember(context) { mutableStateOf(PageScrollPrefs.read(context)) }
     var screenDrawDefaultTool by remember(context) {
@@ -143,6 +150,9 @@ fun ActionDetailScreen(
     }
     var magnifierWindowScale by remember(context) {
         mutableFloatStateOf(MagnifierPrefs.readWindowScale(context))
+    }
+    var moveScreen by remember(context) {
+        mutableStateOf(MoveScreenPrefs.read(context))
     }
     // 输入法动作的配置：只在对应详情页查询，其它动作不白跑系统查询。
     val enabledInputMethods = remember(context, entry.type) {
@@ -461,6 +471,40 @@ fun ActionDetailScreen(
             keyPrefix = "action-detail-settings",
             items = buildList {
                 when {
+                    entry.type == GestureActionType.FREE_WINDOW_CURRENT_APP -> {
+                        add(
+                            settingsCardScopeItem("free-window-swap-existing") {
+                                SettingSwitchRow(
+                                    title = stringResource(R.string.action_center_free_window_swap_title),
+                                    subtitle = stringResource(R.string.gesture_action_free_window_swap),
+                                    checked = freeWindowSwapExisting,
+                                    enabled = onFreeWindowSwapExistingChange != null,
+                                    onCheckedChange = { onFreeWindowSwapExistingChange?.invoke(it) },
+                                )
+                            },
+                        )
+                    }
+                    entry.type == GestureActionType.ADJUST_BRIGHTNESS -> {
+                        add(
+                            settingsCardScopeItem("brightness-curve") {
+                                SettingDropdownRow(
+                                    title = stringResource(R.string.brightness_curve_title),
+                                    items = listOf(
+                                        stringResource(R.string.brightness_curve_linear),
+                                        stringResource(R.string.brightness_curve_gamma),
+                                    ),
+                                    selectedIndex = if (brightnessGamma) 1 else 0,
+                                    onSelectedIndexChange = { index ->
+                                        brightnessGamma = index == 1
+                                        com.slideindex.app.util.BrightnessCurveStore.setGamma(
+                                            context,
+                                            brightnessGamma,
+                                        )
+                                    },
+                                )
+                            },
+                        )
+                    }
                     entry.type == GestureActionType.TASK_SWITCHER -> {
                         add(
                             settingsCardScopeItem("task-switcher-width") {
@@ -608,6 +652,74 @@ fun ActionDetailScreen(
                                         if (rounded != magnifierWindowScale) {
                                             magnifierWindowScale = rounded
                                             MagnifierPrefs.writeWindowScale(context, rounded)
+                                        }
+                                    },
+                                )
+                            },
+                        )
+                    }
+                    entry.type == GestureActionType.MOVE_SCREEN -> {
+                        add(
+                            settingsCardScopeItem("move-screen-popup") {
+                                SettingSwitchRow(
+                                    title = stringResource(R.string.move_screen_popup_enabled),
+                                    subtitle = stringResource(R.string.move_screen_popup_enabled_summary),
+                                    checked = moveScreen.popupEnabled,
+                                    enabled = true,
+                                    onCheckedChange = { checked ->
+                                        val updated = moveScreen.copy(popupEnabled = checked)
+                                        moveScreen = updated
+                                        MoveScreenPrefs.save(context, updated)
+                                    },
+                                )
+                            },
+                        )
+                        add(
+                            settingsCardScopeItem("move-screen-rate") {
+                                SettingsSliderRow(
+                                    title = stringResource(R.string.move_screen_rate),
+                                    value = moveScreen.rate,
+                                    valueRange = MoveScreenPrefs.MIN_RATE..MoveScreenPrefs.MAX_RATE,
+                                    steps = 0,
+                                    enabled = true,
+                                    label = String.format(
+                                        LocalConfiguration.current.locales[0],
+                                        "%.2f×",
+                                        moveScreen.rate,
+                                    ),
+                                    commitOnFinish = false,
+                                    onValueChange = { raw ->
+                                        val next = (raw * 10f).roundToInt() / 10f
+                                        if (next != moveScreen.rate) {
+                                            val updated = moveScreen.copy(rate = next)
+                                            moveScreen = updated
+                                            MoveScreenPrefs.save(context, updated)
+                                        }
+                                    },
+                                )
+                            },
+                        )
+                        add(
+                            settingsCardScopeItem("move-screen-hover-delay") {
+                                SettingsSliderRow(
+                                    title = stringResource(R.string.move_screen_hover_delay),
+                                    value = moveScreen.hoverDelayMs.toFloat(),
+                                    valueRange = MoveScreenPrefs.MIN_HOVER_DELAY_MS.toFloat()..
+                                        MoveScreenPrefs.MAX_HOVER_DELAY_MS.toFloat(),
+                                    steps = 0,
+                                    enabled = moveScreen.popupEnabled,
+                                    label = "${moveScreen.hoverDelayMs} ms",
+                                    formatLabel = { "${it.roundToInt()} ms" },
+                                    commitOnFinish = false,
+                                    onValueChange = { raw ->
+                                        val next = raw.roundToInt().toLong().coerceIn(
+                                            MoveScreenPrefs.MIN_HOVER_DELAY_MS,
+                                            MoveScreenPrefs.MAX_HOVER_DELAY_MS,
+                                        )
+                                        if (next != moveScreen.hoverDelayMs) {
+                                            val updated = moveScreen.copy(hoverDelayMs = next)
+                                            moveScreen = updated
+                                            MoveScreenPrefs.save(context, updated)
                                         }
                                     },
                                 )

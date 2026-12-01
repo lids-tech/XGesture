@@ -127,8 +127,43 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
         kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
     )
 
+    private val themeIconChangeReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
+            clearThemeIconCaches()
+        }
+    }
+
+    private fun clearThemeIconCaches() {
+        com.slideindex.app.ui.IconThemeRevision.bump()
+        com.slideindex.app.ui.AppIconOverride.clear()
+        com.slideindex.app.ui.link.linkAppIconCache.clear()
+        com.slideindex.app.util.QuickLauncherIconResolver.clear()
+        com.slideindex.app.util.PickerAppIconBitmap.clear()
+        com.slideindex.app.util.GestureActionIconBitmap.evictAll()
+        com.slideindex.app.widget.WidgetAppIconCache.clear()
+        com.slideindex.app.overlay.ringlauncher.RingLauncherSlotIconBitmap.clear()
+        val repository = com.slideindex.app.di.OverlayDependencyAccess
+            .overlayDependencies(this)?.appRepository ?: return
+        repository.clearIconCache()
+        hookScope.launch { runCatching { repository.loadApps(force = true) } }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        val themeFilter = android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_CONFIGURATION_CHANGED)
+            addAction("android.intent.action.THEME_CHANGED")
+            addAction("miui.intent.action.THEME_CHANGED")
+            addAction("com.meizu.intent.action.THEME_CHANGED")
+        }
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(
+                this,
+                themeIconChangeReceiver,
+                themeFilter,
+                androidx.core.content.ContextCompat.RECEIVER_EXPORTED,
+            )
+        }
         // perf 包已下沉到 :core:common，构建标记由这里注入。
         com.slideindex.app.perf.PerfBuildFlags.debugBuild = com.slideindex.app.BuildConfig.DEBUG
         com.slideindex.app.perf.PerfBuildFlags.appVersionName = com.slideindex.app.BuildConfig.VERSION_NAME
@@ -412,19 +447,17 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
             }
         com.slideindex.app.overlay.volumepanel.PanelSlotPickerHook.picker =
             com.slideindex.app.overlay.volumepanel.PanelSlotPicker { request ->
-                com.slideindex.app.overlay.volumepanel.ExpandPanelSlotPicker(
-                    allApps = request.allApps,
-                    activityShortcuts = request.activityShortcuts,
-                    current = request.current,
-                    editingSubtitle = request.editingSubtitle,
-                    wheels = request.wheels,
-                    panels = request.panels,
-                    widgetPanelPages = request.widgetPanelPages,
-                    imeBottom = request.imeBottom,
-                    onSelect = request.onSelect,
-                    onCancel = request.onCancel,
-                    onClearSlot = request.onClearSlot,
-                )
+                val context = androidx.compose.ui.platform.LocalContext.current
+                androidx.compose.runtime.LaunchedEffect(request) {
+                    context.startActivity(
+                        com.slideindex.app.service.ExpandPanelSlotEditActivity.createIntent(
+                            context = context,
+                            slotIndex = request.slotIndex,
+                            current = request.current,
+                        ),
+                    )
+                    com.slideindex.app.overlay.volumepanel.VolumePanelOverlayWindow.dismiss()
+                }
             }
         com.slideindex.app.overlay.pickresult.PickResultHostAccess.host =
             object : com.slideindex.app.overlay.pickresult.PickResultHost {
@@ -1134,12 +1167,23 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
                     ?.setStashPanelCustomWidthFraction(f)
             }
         }
-        com.slideindex.app.overlay.panels.PanelStashWriteHooks.setStashPanelHeightFraction = { f ->
+        // 面板内高度把手（我方定制）：写自定义比例并切到 CUSTOM 档（上游 v1.87 的高度方案）。
+        com.slideindex.app.overlay.panels.PanelStashWriteHooks.setStashPanelCustomHeightFraction = { f ->
             hookScope.launch {
                 com.slideindex.app.di.OverlayDependencyAccess
                     .overlayDependencies(this@SlideIndexApp)
                     ?.settingsRepository
-                    ?.setStashPanelHeightFraction(f)
+                    ?.setStashPanelCustomHeightFraction(f)
+            }
+        }
+        com.slideindex.app.overlay.panels.PanelStashWriteHooks.setStashPanelHeightMode = { mode ->
+            hookScope.launch {
+                val modeEnum = com.slideindex.app.settings.StashPanelHeightMode.entries.getOrNull(mode)
+                    ?: return@launch
+                com.slideindex.app.di.OverlayDependencyAccess
+                    .overlayDependencies(this@SlideIndexApp)
+                    ?.settingsRepository
+                    ?.setStashPanelHeightMode(modeEnum)
             }
         }
         com.slideindex.app.stash.StashReminderScheduling.schedule = { ctx, entryId, atEpochMs, text ->

@@ -55,6 +55,9 @@ fun gestureActionTypeOutlinedIcon(type: GestureActionType): ImageVector = when (
     GestureActionType.CLOSE_CURRENT_APP -> ThinActionIcons.Close
     GestureActionType.FORCE_STOP_CURRENT_APP -> ThinActionIcons.ForceStopApp
     GestureActionType.FREE_WINDOW_CURRENT_APP -> ThinActionIcons.FreeWindow
+    GestureActionType.XIAOMI_MINI_WINDOW -> ThinActionIcons.FreeWindow
+    GestureActionType.DELAY -> ThinActionIcons.PlayCircle
+    GestureActionType.LONG_SCREENSHOT -> ThinActionIcons.LongScreenshot
     GestureActionType.CLICK_PASSTHROUGH -> MaterialSymbolThinIcons.TouchApp
     GestureActionType.FLASHLIGHT -> ThinActionIcons.Flashlight
     GestureActionType.ADJUST_VOLUME -> ThinActionIcons.VolumeUp
@@ -104,6 +107,7 @@ fun gestureActionTypeOutlinedIcon(type: GestureActionType): ImageVector = when (
     GestureActionType.SCROLL_TO_BOTTOM -> ThinActionIcons.ScrollToBottom
     GestureActionType.PAGE_SCROLL -> MaterialSymbolThinIcons.SwapVert
             GestureActionType.MAGNIFIER -> ActionFilledIcons.ZoomIn
+            GestureActionType.MOVE_SCREEN -> ThinActionIcons.MyLocation
             GestureActionType.REALTIME_PINCH -> ActionFilledIcons.ZoomPinch
             GestureActionType.REALTIME_SCROLL -> ActionFilledIcons.ScrollAnyDirection
     GestureActionType.TOGGLE_DND -> ThinActionIcons.DoNotDisturb
@@ -189,6 +193,9 @@ fun gestureActionTypeThinIcon(type: GestureActionType): ImageVector = when (type
     GestureActionType.CLOSE_CURRENT_APP -> ThinActionIcons.Close
     GestureActionType.FORCE_STOP_CURRENT_APP -> ThinActionIcons.ForceStopApp
     GestureActionType.FREE_WINDOW_CURRENT_APP -> ThinActionIcons.FreeWindow
+    GestureActionType.XIAOMI_MINI_WINDOW -> ThinActionIcons.FreeWindow
+    GestureActionType.DELAY -> ThinActionIcons.PlayCircle
+    GestureActionType.LONG_SCREENSHOT -> ThinActionIcons.LongScreenshot
     GestureActionType.CLICK_PASSTHROUGH -> MaterialSymbolThinIcons.TouchApp
     GestureActionType.FLASHLIGHT -> ThinActionIcons.Flashlight
     GestureActionType.ADJUST_VOLUME -> ThinActionIcons.VolumeUp
@@ -238,6 +245,7 @@ fun gestureActionTypeThinIcon(type: GestureActionType): ImageVector = when (type
     GestureActionType.SCROLL_TO_BOTTOM -> ThinActionIcons.ScrollToBottom
     GestureActionType.PAGE_SCROLL -> MaterialSymbolThinIcons.SwapVert
             GestureActionType.MAGNIFIER -> ActionFilledIcons.ZoomIn
+            GestureActionType.MOVE_SCREEN -> ThinActionIcons.MyLocation
             GestureActionType.REALTIME_PINCH -> ActionFilledIcons.ZoomPinch
             GestureActionType.REALTIME_SCROLL -> ActionFilledIcons.ScrollAnyDirection
     GestureActionType.TOGGLE_DND -> ThinActionIcons.DoNotDisturb

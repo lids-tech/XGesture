@@ -418,6 +418,9 @@ class SettingsRepository @Inject constructor(
     ) = overlay.setFreeWindowLayoutDp(portrait = portrait, landscape = landscape)
     suspend fun setFreeWindowFollowTriggerSide(enabled: Boolean) =
         overlay.setFreeWindowFollowTriggerSide(enabled)
+
+    suspend fun setFreeWindowSwapExisting(enabled: Boolean) =
+        overlay.setFreeWindowSwapExisting(enabled)
     suspend fun setAppLaunchPolicyId(id: Int) = overlay.setAppLaunchPolicyId(id)
     suspend fun setLongPressLaunchDurationMs(value: Int) = overlay.setLongPressLaunchDurationMs(value)
     suspend fun setFloatingPointerSensitivityFraction(value: Float) =
@@ -728,8 +731,14 @@ class SettingsRepository @Inject constructor(
     suspend fun setFloatBallPickPanelStyle(style: PickResultPanelStyle) =
         overlay.setFloatBallPickPanelStyle(style)
 
+    suspend fun setFloatBallPickSourceChipStyle(style: PickResultSourceChipStyle) =
+        overlay.setFloatBallPickSourceChipStyle(style)
+
     suspend fun setFloatBallPickPanelPlacement(placement: PickResultPanelPlacement) =
         overlay.setFloatBallPickPanelPlacement(placement)
+
+    suspend fun setFloatBallPickPanelCustomBottomInsetDp(value: Float) =
+        overlay.setFloatBallPickPanelCustomBottomInsetDp(value)
 
     suspend fun setFloatBallPickSearchGridDefaultState(state: PickResultSearchGridDefaultState) =
         overlay.setFloatBallPickSearchGridDefaultState(state)
@@ -992,8 +1001,11 @@ class SettingsRepository @Inject constructor(
     suspend fun setStashPanelCustomWidthFraction(fraction: Float?) =
         overlay.setStashPanelCustomWidthFraction(fraction)
 
-    suspend fun setStashPanelHeightFraction(fraction: Float) =
-        overlay.setStashPanelHeightFraction(fraction)
+    suspend fun setStashPanelHeightMode(mode: StashPanelHeightMode) =
+        overlay.setStashPanelHeightMode(mode)
+
+    suspend fun setStashPanelCustomHeightFraction(fraction: Float?) =
+        overlay.setStashPanelCustomHeightFraction(fraction)
 
     suspend fun setOverlayBlurEnabled(enabled: Boolean) =
         overlay.setOverlayBlurEnabled(enabled)
@@ -1046,6 +1058,8 @@ class SettingsRepository @Inject constructor(
     suspend fun setDefaultImageViewerPackage(packageName: String?) = overlay.setDefaultImageViewerPackage(packageName)
     suspend fun setPickImageTapAction(action: PickImageTapAction) = overlay.setPickImageTapAction(action)
     suspend fun setImageEditorDelayDeleteEnabled(enabled: Boolean) = overlay.setImageEditorDelayDeleteEnabled(enabled)
+    suspend fun setImageEditorGradientBackgroundEnabled(enabled: Boolean) =
+        overlay.setImageEditorGradientBackgroundEnabled(enabled)
 
     suspend fun setSearchEngines(engines: List<SearchEngineConfig>) =
         overlay.setSearchEngines(engines)
@@ -1167,6 +1181,9 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setSearchPanelBarPosition(position: SearchPanelBarPosition) =
         overlay.setSearchPanelBarPosition(position)
+
+    suspend fun setSearchPanelFollowTriggerSide(enabled: Boolean) =
+        overlay.setSearchPanelFollowTriggerSide(enabled)
 
     suspend fun setSearchPanelListOrder(order: SearchPanelListOrder) =
         overlay.setSearchPanelListOrder(order)
@@ -1317,6 +1334,12 @@ class SettingsRepository @Inject constructor(
         overlay.setCornerGestureProgressiveLayers(enabled)
     suspend fun setCornerGestureSlotHaptic(enabled: Boolean) =
         overlay.setCornerGestureSlotHaptic(enabled)
+
+    suspend fun setCornerGestureOffsetXDp(value: Float) =
+        overlay.setCornerGestureOffsetXDp(value)
+
+    suspend fun setCornerGestureOffsetYDp(value: Float) =
+        overlay.setCornerGestureOffsetYDp(value)
     suspend fun setCornerGestureShowSelectedName(enabled: Boolean) =
         overlay.setCornerGestureShowSelectedName(enabled)
     suspend fun setCornerGestureShowEditButton(enabled: Boolean) =
@@ -1332,6 +1355,9 @@ class SettingsRepository @Inject constructor(
         overlay.setCornerGestureDimPercent(value)
     suspend fun setCornerGestureUnifiedSlots(enabled: Boolean) =
         overlay.setCornerGestureUnifiedSlots(enabled)
+
+    suspend fun setCornerGestureEmptySlotBehavior(behavior: CornerEmptySlotBehavior) =
+        overlay.setCornerGestureEmptySlotBehavior(behavior)
     suspend fun setCornerGestureInnerZoneAction(action: GestureAction) =
         overlay.setCornerGestureInnerZoneAction(action)
     suspend fun setCornerGestureLeftSlotAction(index: Int, action: GestureAction) =
@@ -1340,6 +1366,12 @@ class SettingsRepository @Inject constructor(
         overlay.setCornerGestureRightSlotAction(index, action)
     suspend fun setCornerGestureSlots(isLeft: Boolean, actions: List<GestureAction>) =
         overlay.setCornerGestureSlots(isLeft, actions)
+
+    suspend fun setCornerGestureSlotsAndSubMenus(
+        isLeft: Boolean,
+        actions: List<GestureAction>,
+        subMenus: List<CornerSlotSubMenuConfig>,
+    ) = overlay.setCornerGestureSlotsAndSubMenus(isLeft, actions, subMenus)
     suspend fun setCornerSlotSubMenu(isLeft: Boolean, index: Int, config: CornerSlotSubMenuConfig) =
         overlay.setCornerSlotSubMenu(isLeft, index, config)
 
@@ -1408,6 +1440,13 @@ class SettingsRepository @Inject constructor(
     suspend fun setMessageSideMaxCount(count: Int) = message.setMessageSideMaxCount(count)
     suspend fun setMessageSideMaxWidthDp(widthDp: Float) = message.setMessageSideMaxWidthDp(widthDp)
     suspend fun setMessageSideMaxLines(lines: Int) = message.setMessageSideMaxLines(lines)
+    suspend fun setMessageSideTapToExpand(enabled: Boolean) =
+        message.setMessageSideTapToExpand(enabled)
+    suspend fun setMessageSideMarquee(enabled: Boolean) =
+        message.setMessageSideMarquee(enabled)
+
+    suspend fun setMessageSmallWindowAnchorFromSource(enabled: Boolean) =
+        message.setMessageSmallWindowAnchorFromSource(enabled)
     suspend fun setMessageFloatIconAutoDismissSeconds(seconds: Int) =
         message.setMessageFloatIconAutoDismissSeconds(seconds)
 
@@ -1454,6 +1493,16 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setDragDropFlowEnabled(enabled: Boolean) = overlay.setDragDropFlowEnabled(enabled)
     suspend fun setDragDropFlowPosition(position: DragDropFlowPosition) = overlay.setDragDropFlowPosition(position)
+    suspend fun setDragDropFlowRingPlateStyle(style: RingPlateStyle) =
+        overlay.setDragDropFlowRingPlateStyle(style)
+    suspend fun setDragDropFlowRingCount(count: Int) =
+        overlay.setDragDropFlowRingCount(count)
+    suspend fun setDragDropFlowShowLabels(enabled: Boolean) =
+        overlay.setDragDropFlowShowLabels(enabled)
+    suspend fun setDragDropFlowRingAnchorMode(mode: RingAnchorMode) =
+        overlay.setDragDropFlowRingAnchorMode(mode)
+    suspend fun setDragDropFlowRingOffsetYDp(value: Float) =
+        overlay.setDragDropFlowRingOffsetYDp(value)
     suspend fun setDragDropFlowHapticEnabled(enabled: Boolean) = overlay.setDragDropFlowHapticEnabled(enabled)
     suspend fun setDragDropFlowActionsInline(enabled: Boolean) = overlay.setDragDropFlowActionsInline(enabled)
     suspend fun setDragDropFlowGlobalPressEnabled(enabled: Boolean) = overlay.setDragDropFlowGlobalPressEnabled(enabled)

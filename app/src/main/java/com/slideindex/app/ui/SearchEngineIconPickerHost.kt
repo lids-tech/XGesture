@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -179,37 +180,39 @@ fun SearchEngineIconPickerHost(
         }
     }
 
-    if (textDialogOpen) {
-        TextIconDialog(
-            initialText = engine.textIcon.orEmpty(),
+    TextIconDialog(
+        show = textDialogOpen,
+        initialText = engine.textIcon.orEmpty(),
             onDismiss = { textDialogOpen = false },
             onConfirm = { text ->
                 textDialogOpen = false
                 onTextIcon(text)
             },
-        )
-    }
+    )
 
-    if (appDialogOpen) {
-        SearchEngineAppIconPickerDialog(
-            onPick = { packageName ->
-                appDialogOpen = false
-                onIconSourcePackage(packageName)
-            },
-            onDismiss = { appDialogOpen = false },
-        )
-    }
+    SearchEngineAppIconPickerDialog(
+        show = appDialogOpen,
+        onPick = { packageName ->
+            appDialogOpen = false
+            onIconSourcePackage(packageName)
+        },
+        onDismiss = { appDialogOpen = false },
+    )
 }
 
 @Composable
 private fun SearchEngineAppIconPickerDialog(
+    show: Boolean = true,
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
+    onDismissFinished: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val apps = remember { loadInstalledAppIcons(context) }
     MiuixAdaptiveDialog(
         onDismissRequest = onDismiss,
+        show = show,
+        onDismissFinished = onDismissFinished,
         title = stringResource(R.string.action_icon_from_app),
         actions = listOf(
             MiuixDialogAction(
@@ -223,6 +226,7 @@ private fun SearchEngineAppIconPickerDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(360.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         ) {
             items(apps, key = { it.packageName }) { app ->
                 Column(
