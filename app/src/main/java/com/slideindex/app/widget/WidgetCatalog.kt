@@ -107,7 +107,6 @@ object WidgetCatalog {
       val list = mutableListOf<ShortcutEntry>()
       for (info in manifestShortcuts) {
         val pkg = info.packageName
-        if (pkg == appContext.packageName) continue
         val appLabel = info.label
         for (entry in info.shortcuts) {
           runCatching {
@@ -183,7 +182,6 @@ object WidgetCatalog {
           }.getOrNull() ?: continue
           runCatching { launcherApps.getActivityList(null, handle) }.getOrDefault(emptyList()).forEach { info ->
             val pkg = info.applicationInfo?.packageName ?: return@forEach
-            if (pkg == appContext.packageName) return@forEach
             val cls = info.name
             if (!seen.add("$pkg/$cls/$userId")) return@forEach
             val label = runCatching { info.label.toString() }.getOrNull()?.takeIf { it.isNotBlank() } ?: pkg
@@ -200,6 +198,54 @@ object WidgetCatalog {
               cloneUserId = userId,
             )
           }
+        }
+      }
+      // ── 兜底补齐：LauncherApps 漏掉的「有启动入口」应用 ──
+      // LauncherApps.getActivityList 只返回**当前可见**的启动项：被 MIUI 隐藏的应用、
+      // 处于 disabled / suspended 状态的应用、以及个别 ROM 上 getActivityList 返回不全的
+      // 情况，都会让应用从面板添加列表里凭空消失（用户反馈「列表里没有某应用」）。
+      // 这里用 PackageManager + getLaunchIntentForPackage 再扫一遍系统应用列表：
+      // 只要有可启动入口且还没收录，就补进来。图标一律懒加载（peek 未命中时异步取），
+      // 避免几百个包在这里同步栅格化。
+      runCatching {
+        val pm = appContext.packageManager
+        val appInfos = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+          pm.getInstalledApplications(
+            android.content.pm.PackageManager.ApplicationInfoFlags.of(
+              (android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS or
+                android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES).toLong(),
+            ),
+          )
+        } else {
+          @Suppress("DEPRECATION")
+          pm.getInstalledApplications(
+            android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS or
+              android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES,
+          )
+        }
+        var added = 0
+        appInfos.forEach { appInfo ->
+          val pkg = appInfo.packageName
+          val launchIntent = runCatching { pm.getLaunchIntentForPackage(pkg) }.getOrNull()
+            ?: return@forEach
+          val cls = launchIntent.component?.className ?: return@forEach
+          val userId = android.os.Process.myUserHandle().hashCode()
+          if (!seen.add("$pkg/$cls/$userId")) return@forEach
+          val label = runCatching { pm.getApplicationLabel(appInfo).toString() }
+            .getOrNull()?.takeIf { it.isNotBlank() } ?: pkg
+          entries += InstalledAppEntry(
+            packageName = pkg,
+            className = cls,
+            appLabel = label,
+            sortKey = PinyinHelper.sortKey(label),
+            initialKey = PinyinHelper.initialKey(label),
+            iconBitmap = null,
+            cloneUserId = userId,
+          )
+          added++
+        }
+        if (added > 0) {
+          android.util.Log.i("WidgetCatalog", "fallback added $added launcherable app(s)")
         }
       }
       android.util.Log.i(
