@@ -304,6 +304,8 @@
     <string name="message_style_edge_card_position">Card position</string>
     <string name="message_style_edge_card_position_hint">Choose left or right edge, then adjust vertical position</string>
     <string name="message_style_section_edge_card_settings">Edge card settings</string>
+    <string name="message_style_glass">Frosted glass style</string>
+    <string name="message_style_glass_desc">Uses the overlay material\'s blur, tint, border and corner radius. When panel glass is off, it falls back to a solid background.</string>
     <string name="message_c_notice_mark_read">Mark as read</string>
     <string name="message_c_notice_open_app">Open app</string>
     <string name="message_c_notice_preview_title">Preview chat %1$d</string>
@@ -2701,6 +2703,8 @@
     <string name="brightness_curve_linear">Linear (legacy)</string>
     <string name="brightness_curve_gamma">Gamma curve (perceptual)</string>
     <string name="brightness_curve_title">Brightness response</string>
+    <string name="brightness_panel_visible_title">Show adjust panel</string>
+    <string name="brightness_panel_visible_desc">Off: swiping still adjusts brightness, without the on-screen panel</string>
     <string name="gesture_action_adjust_brightness_desc">Show a brightness bar and adjust while swiping</string>
     <string name="gesture_action_adjust_brightness_permission">Needs write settings permission</string>
     <string name="gesture_action_toggle_auto_brightness">Auto brightness</string>
@@ -3131,7 +3135,7 @@
     <string name="quick_launcher_editor_title">Quick launcher</string>
     <string name="quick_launcher_editor_slow_hint">The panel hasn\'t loaded yet. Go back and open it again.</string>
     <string name="honeycomb_launcher_editor_title">Honeycomb launcher</string>
-    <string name="honeycomb_launcher_add">Add app</string>
+    <string name="honeycomb_launcher_add">Honeycomb launcher · Add shortcut</string>
     <string name="honeycomb_launcher_editor_desc">Choose apps and shortcuts for the honeycomb launcher. Use Continuous trigger mode: hold and slide to select, release to launch.</string>
     <string name="honeycomb_launcher_entry_desc">Configure apps for the honeycomb launcher</string>
     <string name="fv_ring_launcher_entry_title">Ring launcher</string>
@@ -3173,16 +3177,11 @@
     <string name="fv_ring_launcher_accessibility_required">Accessibility service is required to launch the ring overlay</string>
     <string name="honeycomb_display_settings_title">Honeycomb display &amp; motion</string>
     <string name="honeycomb_display_settings_entry">Display &amp; motion</string>
-    <string name="honeycomb_display_settings_entry_desc">Mode, position, layout, background and animation</string>
-    <string name="honeycomb_display_section_mode">Interaction</string>
+    <string name="honeycomb_display_settings_entry_desc">Position, layout, background and animation</string>
     <string name="honeycomb_display_section_position">Position</string>
     <string name="honeycomb_display_section_layout">Layout</string>
     <string name="honeycomb_display_section_background">Background</string>
     <string name="honeycomb_display_section_animation">Animation</string>
-    <string name="honeycomb_mode_hold">Hold to select</string>
-    <string name="honeycomb_mode_hold_desc">Slide to highlight, release to launch</string>
-    <string name="honeycomb_mode_browse">Browse mode</string>
-    <string name="honeycomb_mode_browse_desc">Pan and zoom the disc, tap an icon to launch</string>
     <string name="honeycomb_empty_tap_close">Close on empty tap</string>
     <string name="honeycomb_empty_tap_close_desc">Browse mode only</string>
     <string name="honeycomb_show_selected_name">Show selected name</string>
@@ -3212,9 +3211,10 @@
     <string name="honeycomb_inertia_medium">Medium</string>
     <string name="honeycomb_inertia_high">High</string>
     <string name="honeycomb_layout_editor_title">Honeycomb position</string>
-    <string name="honeycomb_layout_editor_hint">Layout matches the live honeycomb. Tap Edit, long-press an icon and drag to another slot to swap, or drag to the bottom-left corner to remove.</string>
+    <string name="honeycomb_layout_editor_hint">Layout matches the live honeycomb. Tap Edit, then long-press an icon and drag it anywhere (it nudges aside when overlapping); drag to the bottom-left corner to remove. Tap Tidy to gather everything.</string>
     <string name="honeycomb_layout_editor_edit">Edit</string>
     <string name="honeycomb_layout_editor_done">Done</string>
+    <string name="honeycomb_layout_editor_tidy">Tidy</string>
     <string name="honeycomb_layout_editor_delete_zone">Drag here to remove</string>
     <string name="honeycomb_layout_editor_empty">Tap + below to add apps or shortcuts</string>
     <string name="quick_launcher_panels_section">Launcher panels</string>
@@ -5517,6 +5517,7 @@ or revoke permanent Root for Shell in APatch.</string>
     <string name="search_group_create_new">Create share group</string>
     <string name="search_group_create_new_subtitle">Combine multiple image share targets into one entry</string>
     <string name="gesture_action_composite">Composite action</string>
+    <string name="gesture_action_composite_missing">Composite action (deleted)</string>
     <string name="gesture_action_composite_desc">Run multiple actions in order; add and reorder them yourself</string>
     <string name="gesture_action_composite_save">Save composite</string>
     <string name="corner_gesture_layer_slot_count">Slots in ring %1$d</string>

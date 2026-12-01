@@ -650,7 +650,8 @@ class OverlaySettingsMutator @Inject constructor(
     suspend fun setHoneycombLauncherItems(
         items: List<com.slideindex.app.launcher.QuickLauncherItem>,
     ) = editor.edit { prefs ->
-        prefs[SettingsPreferenceKeys.HONEYCOMB_LAUNCHER] = QuickLauncherItemCodec.encodeAll(items)
+        prefs[SettingsPreferenceKeys.HONEYCOMB_LAUNCHER] =
+            com.slideindex.app.launcher.HoneycombLauncherCodec.encodeAll(items)
     }
 
     suspend fun setQuickWheels(wheels: List<QuickWheel>) = editor.edit { prefs ->
@@ -881,8 +882,6 @@ class OverlaySettingsMutator @Inject constructor(
     }
 
     suspend fun setHoneycombDisplaySettings(settings: HoneycombDisplaySettings) = editor.edit { prefs ->
-        prefs[SettingsPreferenceKeys.HONEYCOMB_MODE] =
-            settings.mode.coerceIn(HoneycombDisplaySettings.MODE_BROWSE, HoneycombDisplaySettings.MODE_HOLD)
         prefs[SettingsPreferenceKeys.HONEYCOMB_ICON_SIZE_DP] =
             settings.iconSizeDp.coerceIn(HoneycombDisplaySettings.MIN_ICON_SIZE_DP, HoneycombDisplaySettings.MAX_ICON_SIZE_DP)
         prefs[SettingsPreferenceKeys.HONEYCOMB_ICON_SHAPE] = settings.iconShape.name

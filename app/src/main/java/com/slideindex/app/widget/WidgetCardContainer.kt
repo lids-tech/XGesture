@@ -425,9 +425,45 @@ class WidgetCardContainer(
         val iconSize = (44 * density).roundToInt()
         addView(iconView, LayoutParams(iconSize, iconSize))
 
+        val isDark = com.slideindex.app.overlay.OverlayPanelTheme.isDarkTheme(context)
+        // 动作卡片的名称：
+        // - Shell 命令优先用命令面板里配置的自定义名（我方）；
+        // - 组合动作的条目里只存 presetId，标签必须按 id 现查组合库（上游 fe02198aa），
+        //   旧数据里存的是「组合动作」这种类型名，光靠 item.label 会一直是错的（也跟不上改名）。
+        val actionForLabel = if (item.itemType == ITEM_TYPE_ACTION) {
+          com.slideindex.app.launcher.QuickLauncherItemCodec.parseActionPayload(item.intentUri)
+        } else {
+          null
+        }
+        val shellLabel = shellCommand?.label?.takeIf { it.isNotBlank() }
+        val labelText: CharSequence = when {
+          shellLabel != null -> shellLabel
+          actionForLabel is com.slideindex.app.gesture.GestureAction.CompositeRef ->
+            com.slideindex.app.ui.gesturepicker.gestureActionLabelText(context, actionForLabel)
+          else -> item.label.ifBlank {
+            if (actionForLabel != null) {
+              com.slideindex.app.ui.gesturepicker.gestureActionLabelText(context, actionForLabel)
+            } else ""
+          }
+        }
         val labelView = android.widget.TextView(context).apply {
-          text = shellCommand?.label?.takeIf { it.isNotBlank() } ?: item.label
-          setTextColor(if (item.labelColorArgb != 0L) item.labelColorArgb.toInt() else Color.WHITE)
+          text = labelText
+          // 名称颜色：格子自定义色（我方）优先；否则按日夜主题取色并加阴影（上游）。
+          setTextColor(
+            if (item.labelColorArgb != 0L) {
+              item.labelColorArgb.toInt()
+            } else if (isDark) {
+              0xFFEDEDED.toInt()
+            } else {
+              0xFF1F1F1F.toInt()
+            }
+          )
+          setShadowLayer(
+            2f * density,
+            0f,
+            1f * density,
+            if (isDark) 0x99000000.toInt() else 0x33FFFFFF.toInt()
+          )
           setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11f)
           gravity = Gravity.CENTER
           maxLines = 1

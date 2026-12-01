@@ -395,6 +395,30 @@ fun launchShortcutDisplayLabel(action: GestureAction.LaunchShortcut): String =
         GestureShortcutPayload.decode(action.payloadKey)?.label.orEmpty()
     }
 
+/**
+ * 组合动作条目的显示名：**直接用组合自己的名字**，不拼「组合动作：」前缀。
+ *
+ * 图标已经把动作类型说清楚了，前缀只会把有限的行宽吃掉（与启动应用 / 快捷方式的口径一致）。
+ * 动作里只存 `presetId`（[GestureAction.CompositeRef]），名字必须现查组合库；
+ * 库里没有这条（组合被删）时给明确的失效文案，否则用户看不出这是哪个组合。
+ */
+private fun compositeRefLabelText(context: Context, action: GestureAction): String {
+    val presetId = (action as? GestureAction.CompositeRef)?.presetId.orEmpty()
+    val preset = com.slideindex.app.ui.composite.CompositeActionPresetStore.byId(context, presetId)
+        ?: return context.getString(R.string.gesture_action_composite_missing)
+    return preset.name.ifBlank { context.getString(R.string.composite_library_untitled) }
+}
+
+/** [compositeRefLabelText] 的可组合版：设置页的行文案走这里（读不到库时给失效文案）。 */
+@Composable
+private fun compositeRefLabel(action: GestureAction): String {
+    val context = LocalContext.current
+    val presetId = (action as? GestureAction.CompositeRef)?.presetId.orEmpty()
+    val preset = com.slideindex.app.ui.composite.CompositeActionPresetStore.byId(context, presetId)
+        ?: return stringResource(R.string.gesture_action_composite_missing)
+    return preset.name.ifBlank { stringResource(R.string.composite_library_untitled) }
+}
+
 private fun gestureActionBaseLabelText(context: Context, action: GestureAction): String = when (action) {
     is GestureAction.LaunchApp -> {
         // 反馈 #385 ④ / #10：不再拼「启动应用：」前缀（图标已说明类型）。
@@ -444,9 +468,9 @@ private fun gestureActionBaseLabelText(context: Context, action: GestureAction):
         }
     }
     else -> when (action.type) {
-        GestureActionType.COMPOSITE,
-        GestureActionType.COMPOSITE_REF ->
-            context.getString(R.string.gesture_action_composite)
+        // 内联组合（旧版自由组合）没有名字，只能显示类型名；带 id 的引用走组合库现查。
+        GestureActionType.COMPOSITE -> context.getString(R.string.gesture_action_composite)
+        GestureActionType.COMPOSITE_REF -> compositeRefLabelText(context, action)
         GestureActionType.RUN_MACRO -> {
             // 显示"运行宏：<宏名>"；宏被删掉时给一个明确的失效文案，而不是空字符串。
             val macroId = (action as? GestureAction.RunMacro)?.macroId.orEmpty()
@@ -694,7 +718,8 @@ private fun gestureActionBaseLabel(action: GestureAction, settings: AppSettings?
         }
     }
     else -> when (action.type) {
-        GestureActionType.COMPOSITE, GestureActionType.COMPOSITE_REF -> stringResource(R.string.gesture_action_composite)
+        GestureActionType.COMPOSITE -> stringResource(R.string.gesture_action_composite)
+        GestureActionType.COMPOSITE_REF -> compositeRefLabel(action)
         GestureActionType.RUN_MACRO -> stringResource(R.string.macro_action_run_macro)
         GestureActionType.PAGE_SCROLL -> stringResource(R.string.page_scroll_action_name)
         GestureActionType.NONE -> stringResource(R.string.gesture_action_none)
@@ -846,7 +871,10 @@ fun gestureActionLabel(action: GestureAction, settings: AppSettings? = null): St
 }
 
 @Composable
-fun gestureActionSettingSubtitle(action: GestureAction): String {
+fun gestureActionSettingSubtitle(
+    action: GestureAction,
+    settings: AppSettings? = null,
+): String {
     val context = LocalContext.current
     return when (action) {
         is GestureAction.ExecuteShellCommand -> {
@@ -864,13 +892,17 @@ fun gestureActionSettingSubtitle(action: GestureAction): String {
             stringResource(R.string.gesture_action_simulate_key_event_named, name)
         }
         // 快捷轮盘不再暴露"哪个轮盘 / 形态方案"：摘要里只要知道"这个动作是调用轮盘"。
-        // 快速启动器只额外标一句"钉住"（含"仅本应用"），因为那会明显改变呼出后的行为。
+        // 快速启动器要把**面板自定义名**带出来：动作里只存 panelId，名字只能靠 settings 现查，
+        // 所以必须把 settings 透给 gestureActionLabel。钉住只是"额外标一句"，不能像以前那样
+        // 把整句动作名顶掉——否则用户既看不出这是快速启动器，也看不出打开的是哪个面板。
         is GestureAction.QuickLauncher -> {
-            when {
-                !action.pinned -> gestureActionLabel(action)
+            val base = gestureActionLabel(action, settings)
+            val pinLabel = when {
+                !action.pinned -> null
                 action.pinCurrentApp -> stringResource(R.string.quick_launcher_action_pin_subtitle_current_app)
                 else -> stringResource(R.string.quick_launcher_action_pin_subtitle)
             }
+            if (pinLabel == null) base else stringResource(R.string.toggle_mode_label, base, pinLabel)
         }
         else -> gestureActionLabel(action)
     }
