@@ -70,6 +70,7 @@ fun FloatBallAppearanceSettingsScreen(
     onIdleOpacityChange: (Float) -> Unit,
     onIdleDelayChange: (Int) -> Unit,
     onPositionModeChange: (FloatBallPositionMode) -> Unit,
+    onPositionXChange: (Float) -> Unit = {},
     onEdgeInsetChange: (Int) -> Unit = {},
     onPositionYChange: (Float) -> Unit,
     onLineHeightChange: (Float) -> Unit,
@@ -78,6 +79,9 @@ fun FloatBallAppearanceSettingsScreen(
     onOpenStyleSettings: () -> Unit,
     onStripZonePreviewStart: () -> Unit = {},
     onStripZonePreviewStop: () -> Unit = {},
+    onPositionXPreviewStart: () -> Unit = {},
+    onPositionXPreviewChange: (Float) -> Unit = {},
+    onPositionXPreviewStop: (restoreIfNeeded: Boolean) -> Unit = {},
     onPositionYPreviewStart: () -> Unit = {},
     onPositionYPreviewChange: (Float) -> Unit = {},
     onPositionYPreviewStop: (restoreIfNeeded: Boolean) -> Unit = {},
@@ -96,6 +100,7 @@ fun FloatBallAppearanceSettingsScreen(
     val appearanceSectionTitle = stringResource(R.string.float_ball_section_appearance)
     val positionSectionTitle = stringResource(R.string.float_ball_position)
     val positionXyHint = stringResource(R.string.float_ball_position_xy_hint)
+    val positionCustomHint = stringResource(R.string.float_ball_position_custom_hint)
     val lineSectionTitle = stringResource(R.string.float_ball_section_line)
     val lineWidthPreviewHint = stringResource(R.string.float_ball_line_width_preview_hint)
     val lineWidthValueFormat = stringResource(R.string.float_ball_line_width_value)
@@ -277,7 +282,10 @@ fun FloatBallAppearanceSettingsScreen(
                         )
                     }
                 )
-                if (positionMode != FloatBallPositionMode.BOTH_LINES) {
+                // 「距边缘距离」只对贴边模式生效：自由位置的横向位置由拖动落点决定，滑条改了也不会动。
+                if (positionMode != FloatBallPositionMode.BOTH_LINES &&
+                    positionMode != FloatBallPositionMode.CUSTOM
+                ) {
                     add(
                         settingsCardScopeItem("edge-inset") {
                             // 一个滑条同时管"露出多少"和"离边多远"：
@@ -301,6 +309,30 @@ fun FloatBallAppearanceSettingsScreen(
                                 onLayoutPreviewStop = { onAppearancePreviewCommit() },
                                 onValueChange = { value ->
                                     onEdgeInsetChange(value.roundToInt())
+                                }
+                            )
+                        }
+                    )
+                }
+                if (positionMode == FloatBallPositionMode.CUSTOM) {
+                    add(
+                        settingsCardScopeItem("position-x") {
+                            SettingsSliderRow(
+                                title = stringResource(R.string.float_ball_position_x),
+                                value = settings.floatBallCustomCenterXFraction,
+                                // 与旧版一致：横向 5%–95%，留出球被布局边距夹住的两端。
+                                valueRange = 0.05f..0.95f,
+                                enabled = true,
+                                label = fractionPercentLabel(settings.floatBallCustomCenterXFraction),
+                                formatLabel = ::fractionPercentLabel,
+                                triggersLayoutPreview = true,
+                                onLayoutPreviewStart = onPositionXPreviewStart,
+                                // 松手只是"提交"：写入是异步的，这里还原会看到"先回原位、再跳到新位置"。
+                                onLayoutPreviewStop = { onPositionXPreviewStop(false) },
+                                onLayoutPreviewValueChange = onPositionXPreviewChange,
+                                onValueChange = { fraction ->
+                                    onPositionXPreviewStop(false)
+                                    onPositionXChange(fraction)
                                 }
                             )
                         }
@@ -331,6 +363,10 @@ fun FloatBallAppearanceSettingsScreen(
                 )
             }
         )
+        if (positionMode == FloatBallPositionMode.CUSTOM) {
+            // 自由位置的横坐标没有滑条：告诉用户怎么把球挪走。
+            settingsLazyHint(key = "position_custom_hint", text = positionCustomHint)
+        }
 
         if (showEdgeLineSettings) {
             settingsLazySmallTitle(
@@ -430,5 +466,5 @@ internal fun floatBallPositionModeLabel(mode: FloatBallPositionMode): String =
         FloatBallPositionMode.RIGHT -> stringResource(R.string.float_ball_position_right)
         FloatBallPositionMode.BOTH_EDGES -> stringResource(R.string.float_ball_position_both_edges)
         FloatBallPositionMode.BOTH_LINES -> stringResource(R.string.float_ball_position_both_lines)
-        FloatBallPositionMode.CUSTOM -> stringResource(R.string.float_ball_position_right)
+        FloatBallPositionMode.CUSTOM -> stringResource(R.string.float_ball_position_custom)
     }

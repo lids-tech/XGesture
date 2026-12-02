@@ -1070,6 +1070,27 @@ class OverlaySettingsMutator @Inject constructor(
             FloatBallPositionFractions.coerceY(yFraction)
     }
 
+    /**
+     * 长按挪球的落点：自由位置模式 + 横竖比例**一次写入**。
+     *
+     * 分两次写（先位置再模式）会让设置流连续发两次中间态：第一次还是旧模式，球会先按旧侧
+     * 吸附一帧再跳回落点。桌面上的"抬手后球闪一下边缘"就是这么来的。
+     */
+    suspend fun setFloatBallFreePosition(customCenterXFraction: Float, yFraction: Float) = editor.edit {
+        it[SettingsPreferenceKeys.FLOAT_BALL_POSITION_MODE] =
+            FloatBallPositionMode.CUSTOM.storageKey
+        it[SettingsPreferenceKeys.FLOAT_BALL_POSITION_X_FRACTION] =
+            FloatBallPositionFractions.coerceCustomCenterX(customCenterXFraction)
+        it[SettingsPreferenceKeys.FLOAT_BALL_POSITION_Y_FRACTION] =
+            FloatBallPositionFractions.coerceY(yFraction)
+    }
+
+    /** 自由位置（CUSTOM）只改横向：外观页的「水平位置」滑条用。 */
+    suspend fun setFloatBallCustomCenterXFraction(fraction: Float) = editor.edit {
+        it[SettingsPreferenceKeys.FLOAT_BALL_POSITION_X_FRACTION] =
+            FloatBallPositionFractions.coerceCustomCenterX(fraction)
+    }
+
     suspend fun setFloatBallPositionYFraction(yFraction: Float) = editor.edit {
         it[SettingsPreferenceKeys.FLOAT_BALL_POSITION_Y_FRACTION] =
             FloatBallPositionFractions.coerceY(yFraction)
@@ -2023,6 +2044,14 @@ class OverlaySettingsMutator @Inject constructor(
 
     suspend fun setSearchPanelShowAggregatedImageEntry(enabled: Boolean) = editor.edit {
         it[SettingsPreferenceKeys.SEARCH_PANEL_SHOW_AGGREGATED_IMAGE_ENTRY] = enabled
+    }
+
+    suspend fun setSearchPanelPinnedAppsEnabled(enabled: Boolean) = editor.edit {
+        it[SettingsPreferenceKeys.SEARCH_PANEL_PINNED_APPS_ENABLED] = enabled
+    }
+
+    suspend fun setSearchPanelPinnedApps(targets: List<String>) = editor.edit {
+        it[SettingsPreferenceKeys.SEARCH_PANEL_PINNED_APPS] = SearchPanelPinnedAppsCodec.encode(targets)
     }
 
     suspend fun setAggregatedImageSearchEngines(configs: List<AggregatedImageSearchEngineConfig>) = editor.edit {

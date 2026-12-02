@@ -19,7 +19,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.slideindex.app.R
-import com.slideindex.app.ui.MainBottomNavDestination
 import com.slideindex.app.ui.miuix.MiuixHintText
 import com.slideindex.app.ui.miuix.groupedCardItems
 import com.slideindex.app.ui.miuix.horizontalCutoutPadding
@@ -28,10 +27,21 @@ import com.slideindex.app.ui.settings.components.settingsLazySmallTitle
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.glass.Close
+import top.yukonga.miuix.kmp.icon.glass.Search
 
 /** 结果列表顶部留白：状态栏 + 搜索胶囊本身（与 `GlassSearchOverlay` 内部 pill 的排版一致）。 */
 private val SearchBarSpace = GlassSearchOverlayDefaults.BarHeight +
     GlassSearchOverlayDefaults.VerticalPadding * 2
+
+/**
+ * 胶囊从实心切到玻璃的滚动阈值，对齐 miuix 示例 `IconsPage`（`VerticalPadding + 4dp`）。
+ *
+ * 不传这个参数时组件会直接套玻璃材质 + 阴影；传了之后刚打开是实心 `surfaceContainerHigh`，
+ * 结果列表滚过阈值才渐变成玻璃，和示例的节奏一致。
+ */
+private val SearchMaterialThreshold = GlassSearchOverlayDefaults.VerticalPadding + 4.dp
 
 /**
  * 设置搜索层：全屏 `GlassSearchOverlay` + 结果列表。
@@ -52,32 +62,7 @@ internal fun SettingsSearchOverlay(
     // 资源读取必须走 `LocalResources`：`LocalContext.current.getString()` 在 `remember` 里读的是
     // 与 Configuration 无关的快照，语言/字体缩放变化后不会失效（lint: LocalContextGetResourceValueCall）。
     val resources = LocalResources.current
-    val items = remember(resources) {
-        val byKey = SettingsSearchIndex.byKey
-        SettingsSearchIndex.pages.flatMap { page ->
-            val pageTitle = resources.getString(page.title)
-            // 副标题走完整路径：`首页 › 交互与外观 › 悬浮窗材质`，而不是只报一个 tab 名。
-            val ancestors = settingsSearchAncestors(page, byKey).map { resources.getString(it.title) }
-            val pagePath = (listOf(resources.getString(tabLabelRes(page.tab))) + ancestors)
-                .joinToString(PathSeparator)
-            val pageHitSummary = pagePath
-            val rowHitSummary = if (pagePath == pageTitle) pageTitle else "$pagePath$PathSeparator$pageTitle"
-            buildList {
-                add(SettingsSearchItem(pageTitle, pageTitle, pageHitSummary, page, isPage = true))
-                page.rows.forEach { row ->
-                    add(
-                        SettingsSearchItem(
-                            title = resources.getString(row.title),
-                            pageTitle = pageTitle,
-                            path = rowHitSummary,
-                            page = page,
-                            isPage = false,
-                        ),
-                    )
-                }
-            }
-        }
-    }
+    val items = remember(resources) { buildSettingsSearchItems(resources) }
     val resultListState = rememberLazyListState()
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     val insetsPadding = insets.asPaddingValues()
@@ -87,6 +72,7 @@ internal fun SettingsSearchOverlay(
     GlassSearchOverlay(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
+        scrollMaterialThreshold = SearchMaterialThreshold,
         label = stringResource(R.string.settings_search_hint),
         scrollOffset = {
             when {
@@ -96,6 +82,8 @@ internal fun SettingsSearchOverlay(
             }
         },
         topInsets = insets.only(WindowInsetsSides.Top),
+        searchIcon = MiuixIcons.Glass.Search,
+        closeIcon = MiuixIcons.Glass.Close,
         horizontalInsetsModifier = Modifier.horizontalCutoutPadding(),
     ) { query ->
         // 段标题/空态文案必须在 composable 上下文里解析：settingsLazySmallTitle 是非
@@ -186,14 +174,3 @@ private fun SearchResultRow(
         onClick = onClick,
     )
 }
-
-/** tab 名资源 id：拼路径时在 `remember` 块里用，不能走 `stringResource`。 */
-private fun tabLabelRes(tab: MainBottomNavDestination): Int = when (tab) {
-    MainBottomNavDestination.Home -> R.string.main_nav_home
-    MainBottomNavDestination.Shake -> R.string.main_nav_shake
-    MainBottomNavDestination.Notification -> R.string.main_nav_notification
-    MainBottomNavDestination.Extension -> R.string.main_nav_extension
-}
-
-/** 路径分隔符：与系统"面包屑"同款，避免和文案里的顿号混在一起。 */
-private const val PathSeparator = " › "

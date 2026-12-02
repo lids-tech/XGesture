@@ -653,6 +653,12 @@ class SettingsRepository @Inject constructor(
     suspend fun setFloatBallPosition(customCenterXFraction: Float, yFraction: Float) =
         overlay.setFloatBallPosition(customCenterXFraction, yFraction)
 
+    suspend fun setFloatBallFreePosition(customCenterXFraction: Float, yFraction: Float) =
+        overlay.setFloatBallFreePosition(customCenterXFraction, yFraction)
+
+    suspend fun setFloatBallCustomCenterXFraction(fraction: Float) =
+        overlay.setFloatBallCustomCenterXFraction(fraction)
+
     suspend fun setFloatBallPositionYFraction(yFraction: Float) =
         overlay.setFloatBallPositionYFraction(yFraction)
 
@@ -1229,6 +1235,12 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setSearchPanelShowAggregatedImageEntry(enabled: Boolean) =
         overlay.setSearchPanelShowAggregatedImageEntry(enabled)
+
+    suspend fun setSearchPanelPinnedAppsEnabled(enabled: Boolean) =
+        overlay.setSearchPanelPinnedAppsEnabled(enabled)
+
+    suspend fun setSearchPanelPinnedApps(targets: List<String>) =
+        overlay.setSearchPanelPinnedApps(targets)
 
     suspend fun setOtpCopyToClipboard(enabled: Boolean) = otp.setOtpCopyToClipboard(enabled)
     suspend fun setOtpKeywordsRegex(value: String) = otp.setOtpKeywordsRegex(value)

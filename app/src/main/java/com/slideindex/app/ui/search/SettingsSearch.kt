@@ -1,6 +1,10 @@
 package com.slideindex.app.ui.search
 
+import android.content.res.Resources
+import com.slideindex.app.R
+import com.slideindex.app.ui.MainBottomNavDestination
 import com.slideindex.app.ui.navigation.AppNavKey
+import com.slideindex.app.ui.navigation.isRootDestination
 import com.slideindex.app.util.PinyinHelper
 
 /**
@@ -29,13 +33,78 @@ internal data class SettingsSearchResults(
 /** 结果上限：再多的命中用户也只会看前几屏，截断能省掉一整个长列表的组合开销。 */
 internal const val SettingsSearchResultLimit = 80
 
-/** 四个 tab 的根页：路径从这里往下算，根页自己的标题不重复进路径。 */
-private val SettingsSearchTabRoots = setOf(
-    AppNavKey.HomeMain,
-    AppNavKey.ShakeGestures,
-    AppNavKey.NotificationHub,
-    AppNavKey.ExtensionHub,
-)
+/**
+ * 从搜索结果进页面时要补进返回栈的链（根在前、目标页最后，**不含 tab 根页**——它由 tab 栈自带）。
+ *
+ * 搜索结果直接 `add(key)` 会让返回落到 tab 根；带上 parent 链后，返回落回父页。链上的
+ * `parent` 只影响返回栈，不影响结果副标题（那条走 [settingsSearchAncestors]）。
+ * 带防环上限：parent 填错也不该让导航卡死。
+ */
+internal fun settingsSearchBackStackChain(
+    page: SettingsSearchPage,
+    byKey: Map<AppNavKey, SettingsSearchPage>,
+): List<AppNavKey> {
+    val chain = ArrayDeque<AppNavKey>()
+    val seen = mutableSetOf<AppNavKey>()
+    var cursor: SettingsSearchPage? = page
+    var depth = 0
+    while (cursor != null && depth++ < 8) {
+        if (!seen.add(cursor.key)) break
+        if (chain.isNotEmpty() && cursor.key.isRootDestination()) break
+        chain.addFirst(cursor.key)
+        if (cursor.key.isRootDestination()) break
+        cursor = cursor.parent?.let(byKey::get)
+    }
+    return chain.toList()
+}
+
+/**
+ * 把索引摊平成可搜索项：每页一条「页面」，再加上它登记的每一行。
+ *
+ * 抽成普通函数（而不是留在 composable 的 `remember` 里）是为了让单测能直接校验
+ * "每一行都搜得到"——索引有 600+ 条行，靠人眼 review 一定会漏。
+ */
+internal fun buildSettingsSearchItems(resources: Resources): List<SettingsSearchItem> {
+    val byKey = SettingsSearchIndex.byKey
+    return SettingsSearchIndex.pages.flatMap { page ->
+        val pageTitle = resources.getString(page.title)
+        // 副标题走完整路径：`首页 › 交互与外观 › 悬浮窗材质`，而不是只报一个 tab 名。
+        val ancestors = settingsSearchAncestors(page, byKey).map { resources.getString(it.title) }
+        val pagePath = (listOf(resources.getString(settingsSearchTabLabel(page.tab))) + ancestors)
+            .joinToString(SettingsSearchPathSeparator)
+        val pageHitSummary = pagePath
+        val rowHitSummary = if (pagePath == pageTitle) {
+            pageTitle
+        } else {
+            "$pagePath$SettingsSearchPathSeparator$pageTitle"
+        }
+        buildList {
+            add(SettingsSearchItem(pageTitle, pageTitle, pageHitSummary, page, isPage = true))
+            page.rows.forEach { row ->
+                add(
+                    SettingsSearchItem(
+                        title = resources.getString(row.title),
+                        pageTitle = pageTitle,
+                        path = rowHitSummary,
+                        page = page,
+                        isPage = false,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+/** tab 名资源 id：拼路径时在非 composable 上下文里用。 */
+private fun settingsSearchTabLabel(tab: MainBottomNavDestination): Int = when (tab) {
+    MainBottomNavDestination.Home -> R.string.main_nav_home
+    MainBottomNavDestination.Shake -> R.string.main_nav_shake
+    MainBottomNavDestination.Notification -> R.string.main_nav_notification
+    MainBottomNavDestination.Extension -> R.string.main_nav_extension
+}
+
+/** 路径分隔符：与系统"面包屑"同款，避免和文案里的顿号混在一起。 */
+private const val SettingsSearchPathSeparator = " › "
 
 /**
  * 从 [page] 往上数祖先页（根在前、父页在后），遇到 tab 根页就停。
@@ -51,7 +120,7 @@ internal fun settingsSearchAncestors(
     var cursor = page.parent?.let(byKey::get)
     var depth = 0
     while (cursor != null && depth++ < 8) {
-        if (cursor.key in SettingsSearchTabRoots) break
+        if (cursor.key.isRootDestination()) break
         chain.addFirst(cursor)
         cursor = cursor.parent?.let(byKey::get)
     }
