@@ -321,7 +321,7 @@
     <string name="message_style_corner_top_end">Top right</string>
     <string name="message_style_corner_bottom_start">Bottom left</string>
     <string name="message_style_corner_bottom_end">Bottom right</string>
-    <string name="message_preview_content">Drag the slider to preview position in real time</string>
+    <string name="message_preview_content">Notification preview: drag the slider to resize the bubble and move it</string>
     <string name="message_danmaku_speed">Danmaku speed</string>
     <string name="message_danmaku_speed_slow">Slow</string>
     <string name="message_danmaku_speed_normal">Normal</string>
@@ -343,10 +343,12 @@
     <string name="message_style_section_side_theme">Side theme</string>
     <string name="message_style_section_display">Display</string>
     <string name="message_style_max_lines">Max lines</string>
+    <string name="message_style_side_width">Max bubble width</string>
+    <string name="message_style_side_width_desc">Content-sized, capped at this width</string>
     <string name="message_side_tap_to_expand">Tap to expand full text</string>
     <string name="message_side_tap_to_expand_desc">When content is clipped, the first tap expands it; the next tap runs the normal tap action.</string>
-    <string name="message_side_marquee">Marquee content</string>
-    <string name="message_side_marquee_desc">Scroll long content on one line instead of ellipsizing it.</string>
+    <string name="message_side_marquee">Content scroll</string>
+    <string name="message_side_marquee_desc">Scroll long content: one line scrolls sideways, multiple lines scroll line by line.</string>
     <string name="message_small_window_anchor_from_source">Anchor small window to notification source</string>
     <string name="message_small_window_anchor_from_source_desc">When opening a message in a small window, use the bubble/card position as its anchor. Off by default.</string>
     <string name="message_style_side_count">Count</string>
@@ -4370,8 +4372,10 @@ Questions: open a GitHub Issue on the project repository.</string>
     <string name="clipboard_background_monitoring_title">Clipboard background monitoring</string>
     <string name="clipboard_background_monitoring_desc">Automatically record copies from other apps (via Shizuku/Root privileged listener)</string>
     <string name="clipboard_overlay_enabled_title">Copy preview float</string>
-    <string name="clipboard_overlay_enabled_desc">Show a system-style preview when text or images are copied. Some devices already show this; enabling both stacks two overlays.</string>
+    <string name="clipboard_overlay_enabled_desc">Show a system-style preview when text or images are copied. Some devices already show this; enabling both stacks two overlays. Long-press the float to drag it; the position is remembered.</string>
     <string name="clipboard_overlay_preview_size_title">Preview float size</string>
+    <string name="clipboard_overlay_glass_title">Frosted glass</string>
+    <string name="clipboard_overlay_glass_desc">Use the overlay panel material for this float (follows the global panel blur toggle; falls back to a solid surface when unsupported).</string>
     <string name="clipboard_overlay_open_pick">Word tap</string>
     <string name="clipboard_overlay_window_name">Clipboard preview</string>
     <string name="clipboard_overlay_text_copied">Text copied</string>

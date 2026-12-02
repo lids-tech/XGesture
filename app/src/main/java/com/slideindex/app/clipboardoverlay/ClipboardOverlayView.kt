@@ -11,14 +11,18 @@ import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Region
+import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.util.DisplayMetrics
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
 import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
@@ -30,6 +34,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.slideindex.app.R
+import com.slideindex.app.overlay.OverlayMaterialSpec
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -49,6 +55,15 @@ class ClipboardOverlayView @JvmOverloads constructor(
         fun onPreviewTapped()
         fun onMinimizedViewTapped()
         fun onTapOutside()
+
+        /** 长按生效、开始拖动窗口（震动由视图自己给）。 */
+        fun onWindowDragStart()
+
+        /** 相对上一次事件的位移（px，屏幕坐标）。 */
+        fun onWindowDrag(dx: Float, dy: Float)
+
+        /** 松手/取消：调用方在这里夹回屏内、判边并落盘。 */
+        fun onWindowDragEnd()
     }
 
     private val displayMetrics = context.resources.displayMetrics
@@ -64,27 +79,116 @@ class ClipboardOverlayView @JvmOverloads constructor(
     private lateinit var previewBorder: View
     private lateinit var shareChip: View
     private lateinit var remoteCopyChip: View
-    private lateinit var actionContainerBackground: View
     private lateinit var indicationContainer: View
     private lateinit var indicationText: TextView
     private lateinit var dismissButton: View
     private lateinit var actionContainer: LinearLayout
+    private lateinit var actionContainerBackground: ClipboardGlassPlate
+    private var glassEnabled = false
+    private var shelfBackground: Drawable? = null
+    private var appliedScheme: ColorScheme? = null
     private var clipboardCallbacks: ClipboardOverlayCallbacks? = null
     private var chipBackgroundColor: Int? = null
     private var chipForegroundColor: Int? = null
     var previewSizePx: Int = 0
         private set
 
+    // ── 长按拖动窗口 ────────────────────────────────────────────────────────────
+    // 这个卡片上已经有「点预览 / 左滑关闭 / 点 chip」三类手势，再多挂一个 OnTouchListener
+    // 会互相吃事件，所以拖动统一收敛在 dispatchTouchEvent 里：
+    //   1. DOWN 只起一个长按定时器，事件照常交给子 View（点击不受影响）；
+    //   2. 长按到点 → 震动 + 给子 View 补 CANCEL（否则松手会触发点击）+ 进入拖动；
+    //   3. 拖动期间把 MOVE/UP 全部吃掉，不再下发给左滑删除那套手势。
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+    private var windowDragArmed = false
+    private var windowDragging = false
+    private var downRawX = 0f
+    private var downRawY = 0f
+    private var latestRawX = 0f
+    private var latestRawY = 0f
+    private var lastRawX = 0f
+    private var lastRawY = 0f
+
+    private val windowLongPressRunnable = Runnable {
+        if (!windowDragArmed || windowDragging) return@Runnable
+        windowDragging = true
+        lastRawX = latestRawX
+        lastRawY = latestRawY
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        cancelPressedChild()
+        clipboardCallbacks?.onWindowDragStart()
+    }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE) {
             clipboardCallbacks?.onTapOutside()
             return true
         }
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                windowDragArmed = true
+                windowDragging = false
+                downRawX = ev.rawX
+                downRawY = ev.rawY
+                latestRawX = downRawX
+                latestRawY = downRawY
+                lastRawX = downRawX
+                lastRawY = downRawY
+                postDelayed(windowLongPressRunnable, ViewConfiguration.getLongPressTimeout().toLong())
+            }
+            MotionEvent.ACTION_MOVE -> {
+                latestRawX = ev.rawX
+                latestRawY = ev.rawY
+                if (windowDragging) {
+                    clipboardCallbacks?.onWindowDrag(ev.rawX - lastRawX, ev.rawY - lastRawY)
+                    lastRawX = ev.rawX
+                    lastRawY = ev.rawY
+                    return true
+                }
+                if (windowDragArmed &&
+                    (abs(ev.rawX - downRawX) > touchSlop || abs(ev.rawY - downRawY) > touchSlop)
+                ) {
+                    // 到点前就滑动了：让位给左滑删除/列表滚动。
+                    windowDragArmed = false
+                    removeCallbacks(windowLongPressRunnable)
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                windowDragArmed = false
+                removeCallbacks(windowLongPressRunnable)
+                if (windowDragging) {
+                    windowDragging = false
+                    clipboardCallbacks?.onWindowDragEnd()
+                    return true
+                }
+            }
+        }
         return super.dispatchTouchEvent(ev)
+    }
+
+    private fun cancelPressedChild() {
+        val cancel = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_CANCEL, downRawX, downRawY, 0)
+        super.dispatchTouchEvent(cancel)
+        cancel.recycle()
+    }
+
+    /**
+     * 内容方向：贴屏幕右半边时从右往左排（镜像），否则从左往右。
+     *
+     * 走 layoutDirection 让 XML 里的 start/end 约束整体翻转；文字叶子节点已在 XML 里
+     * 钉死 LTR，避免预览文字/提示语跟着靠右。
+     */
+    fun setMirrored(mirrored: Boolean) {
+        val target = if (mirrored) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        if (layoutDirection != target) {
+            layoutDirection = target
+            requestLayout()
+        }
     }
 
     override fun onFinishInflate() {
         actionContainerBackground = requireViewById(R.id.actions_container_background)
+        shelfBackground = actionContainerBackground.background
         actionContainer = requireViewById(R.id.actions)
         clipboardPreview = requireViewById(R.id.clipboard_preview)
         previewBorder = requireViewById(R.id.preview_border)
@@ -135,6 +239,7 @@ class ClipboardOverlayView @JvmOverloads constructor(
     }
 
     fun applyAppColorScheme(scheme: ColorScheme) {
+        appliedScheme = scheme
         val secondaryContainer = scheme.secondaryContainer.toArgb()
         val onSecondaryContainer = scheme.onSecondaryContainer.toArgb()
         val surfaceBright = scheme.surfaceBright.toArgb()
@@ -158,6 +263,48 @@ class ClipboardOverlayView @JvmOverloads constructor(
         }
         tintChip(shareChip)
         tintChip(remoteCopyChip)
+    }
+
+    /**
+     * 毛玻璃样式：**只换操作条那块胶囊板的表面材质，结构一格不动**。
+     *
+     * 换的是原来 `actions_container_background` 这个 View 的绘制（同约束、同负边距、同 z 序），
+     * 形状照抄原 drawable（左右 inset + 半高胶囊）。预览块是"被复制的内容"，保持不透明置顶。
+     * 决策点走 [OverlayBlurGate]（面板毛玻璃总开关 × 系统跨窗模糊），不可用时退材质实色底。
+     */
+    fun applyGlassStyle(enabled: Boolean, spec: OverlayMaterialSpec, isDark: Boolean) {
+        glassEnabled = enabled
+        actionContainerBackground.bind(enabled, spec, isDark)
+        if (enabled) {
+            // 玻璃自己画底色，原来的实色板让开；先记住它，关掉时要原样还回去。
+            if (actionContainerBackground.background != null) {
+                shelfBackground = actionContainerBackground.background
+                actionContainerBackground.background = null
+            }
+        } else {
+            actionContainerBackground.background = shelfBackground
+            appliedScheme?.let { scheme ->
+                actionContainerBackground.backgroundTintList =
+                    ColorStateList.valueOf(scheme.surfaceBright.toArgb())
+            }
+        }
+    }
+
+    /**
+     * 窗口边界 → **可见卡片**的内缩（px）。
+     *
+     * 浮窗本体在窗口里是内缩的（预览块外框 12dp、操作条右侧 20dp、以及系统栏 padding），
+     * 拖动贴边时要按这份内缩补偿，否则"窗口贴边了、卡还离边一大截"。
+     */
+    fun visualContentInsets(): Rect {
+        if (!::previewBorder.isInitialized || !::actionContainer.isInitialized) return Rect()
+        if (width <= 0 || height <= 0) return Rect()
+        return Rect(
+            previewBorder.left,
+            previewBorder.top,
+            (width - actionContainer.right).coerceAtLeast(0),
+            (height - previewBorder.bottom).coerceAtLeast(0),
+        )
     }
 
     private fun tintChip(chip: View) {
@@ -524,31 +671,13 @@ class ClipboardOverlayView @JvmOverloads constructor(
             text.toString().split("\\s+".toRegex(), limit = 2).size == 1
 
         private fun computeMargins(insets: WindowInsets, orientation: Int): Rect {
+            // 这是个可拖动的浮窗：顶部/左右不再垫系统栏，否则"卡片永远贴不到屏幕上边"。
+            // 只保留底部（导航栏 / 输入法），保证默认位置不会压在手势条上。
             val cutout = insets.displayCutout
             val navBarInsets = insets.getInsets(WindowInsets.Type.navigationBars())
             val imeInsets = insets.getInsets(WindowInsets.Type.ime())
-            if (cutout == null) {
-                return Rect(0, 0, 0, max(imeInsets.bottom, navBarInsets.bottom))
-            }
-            val waterfall = cutout.waterfallInsets
-            return if (orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) {
-                Rect(
-                    waterfall.left,
-                    max(cutout.safeInsetTop, waterfall.top),
-                    waterfall.right,
-                    max(
-                        imeInsets.bottom,
-                        max(cutout.safeInsetBottom, max(navBarInsets.bottom, waterfall.bottom)),
-                    ),
-                )
-            } else {
-                Rect(
-                    waterfall.left,
-                    waterfall.top,
-                    waterfall.right,
-                    max(imeInsets.bottom, max(navBarInsets.bottom, waterfall.bottom)),
-                )
-            }
+            val safeBottom = cutout?.safeInsetBottom ?: 0
+            return Rect(0, 0, 0, max(imeInsets.bottom, max(navBarInsets.bottom, safeBottom)))
         }
 
         private fun lerp(start: Float, stop: Float, amount: Float): Float =

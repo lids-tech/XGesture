@@ -290,7 +290,7 @@
     <string name="message_style_corner_top_end">右上</string>
     <string name="message_style_corner_bottom_start">左下</string>
     <string name="message_style_corner_bottom_end">右下</string>
-    <string name="message_preview_content">拖动滑块可实时预览位置</string>
+    <string name="message_preview_content">这是通知内容预览：拖动滑条可以实时调整气泡宽度与位置</string>
     <string name="message_danmaku_speed">弹幕速度</string>
     <string name="message_danmaku_speed_slow">慢</string>
     <string name="message_danmaku_speed_normal">标准</string>
@@ -307,10 +307,12 @@
     <string name="message_style_section_side_theme">侧边主题</string>
     <string name="message_style_section_display">显示</string>
     <string name="message_style_max_lines">最大行数</string>
+    <string name="message_style_side_width">最大气泡宽度</string>
+    <string name="message_style_side_width_desc">按内容自适应，最长到这个宽度</string>
     <string name="message_side_tap_to_expand">点击展开全文</string>
     <string name="message_side_tap_to_expand_desc">内容被截断时，第一次点击展开；再次点击执行原本的单击动作。</string>
-    <string name="message_side_marquee">内容走马灯</string>
-    <string name="message_side_marquee_desc">长内容单行滚动显示，而不是省略号截断。</string>
+    <string name="message_side_marquee">内容滚动</string>
+    <string name="message_side_marquee_desc">开启后长内容滚动显示：单行时横向滚动，多行时逐行慢滚。</string>
     <string name="message_small_window_anchor_from_source">小窗锚点跟随通知来源</string>
     <string name="message_small_window_anchor_from_source_desc">用小窗阅读消息时，以气泡/卡片的位置作为小窗锚点；默认关闭。</string>
     <string name="message_style_side_count">气泡数量</string>
@@ -4401,8 +4403,10 @@
     <string name="clipboard_background_monitoring_title">剪贴板后台监听</string>
     <string name="clipboard_background_monitoring_desc">在其他应用复制后自动记录到剪贴板历史（通过 Shizuku/Root 特权监听）</string>
     <string name="clipboard_overlay_enabled_title">复制预览浮窗</string>
-    <string name="clipboard_overlay_enabled_desc">复制文本或图片后弹出系统风格预览浮窗。部分系统已自带相同提示，同时开启会叠两层。</string>
+    <string name="clipboard_overlay_enabled_desc">复制文本或图片后弹出系统风格预览浮窗。部分系统已自带相同提示，同时开启会叠两层。长按浮窗可拖动位置，位置会被记住。</string>
     <string name="clipboard_overlay_preview_size_title">预览浮窗大小</string>
+    <string name="clipboard_overlay_glass_title">毛玻璃样式</string>
+    <string name="clipboard_overlay_glass_desc">浮窗改用悬浮窗面板材质（跟随「面板毛玻璃」总开关；系统不支持时退实色底）。</string>
     <string name="clipboard_overlay_open_pick">取词</string>
     <string name="clipboard_overlay_window_name">剪贴板预览</string>
     <string name="clipboard_overlay_text_copied">已复制文本</string>

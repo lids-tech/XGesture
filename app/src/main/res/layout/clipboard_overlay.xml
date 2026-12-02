@@ -37,6 +37,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:layoutDirection="ltr"
             android:maxLines="2"
             android:paddingTop="12dp"
             android:paddingBottom="12dp"
@@ -44,7 +45,7 @@
             android:textColor="?attr/colorOnSurfaceInverse" />
     </FrameLayout>
 
-    <FrameLayout
+    <com.slideindex.app.clipboardoverlay.ClipboardGlassPlate
         android:id="@+id/actions_container_background"
         android:layout_width="0dp"
         android:layout_height="0dp"
@@ -133,6 +134,7 @@
             android:background="?attr/colorSecondaryContainer"
             android:ellipsize="end"
             android:gravity="center|start"
+            android:layoutDirection="ltr"
             android:padding="8dp"
             android:textColor="?attr/colorOnSecondaryContainer"
             android:textColorLink="?attr/colorOnSecondaryContainer"
