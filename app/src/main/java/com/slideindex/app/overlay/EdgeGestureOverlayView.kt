@@ -532,6 +532,9 @@ class EdgeGestureOverlayView(
         edgeCaptureTouchActive = false
         adjustPanelController.forceRecover()
         gestureSession.forceReset(notifySessionEnd = false)
+        // 异常终止（UP/CANCEL 丢失 / 旧流被输入层判定作废）：持续触发的独立浮层没有自己的
+        // 收尾路径，硬复位时必须一起收掉，否则它的全屏窗口会继续吃掉整屏触摸。
+        sessionCoordinator.onSessionAborted()
         interactionWatchdog.cancel()
         notifyPresentationTouchRequirementChanged()
         layoutCoordinator.syncZoneLayout()
@@ -715,10 +718,8 @@ class EdgeGestureOverlayView(
         anchorRawY: Float,
         @Suppress("UNUSED_PARAMETER") deferWindowLayout: Boolean = false
     ) {
-        // 亮度面板可以被用户关掉：滑动手势照常写亮度，只是不建面板、不抬触摸要求。
-        if (mode == ContinuousAdjustController.Mode.BRIGHTNESS &&
-            !com.slideindex.app.util.BrightnessAdjustPanelStore.isPanelVisible(context)
-        ) {
+        // 亮度 / 音量面板都可以被用户关掉：滑动手势照常调节，只是不建面板、不抬触摸要求。
+        if (!mode.isAdjustPanelVisible(context)) {
             return
         }
         onAdjustPanelLayoutCallback(anchorRawY)

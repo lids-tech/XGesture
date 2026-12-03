@@ -50,6 +50,7 @@ class WidgetPickerTrampolineActivity : ComponentActivity() {
             // 改由本地 Miuix NavDisplay 承载，这里要包一层 NavHost + 页面背板。
             MiuixPageBackdropHost {
               com.slideindex.app.ui.actionconfig.ActionConfigNavHost(
+                pageTransitionStyleId = appSettings.pageTransitionStyleId,
                 wheels = appSettings.launcher.quickWheels,
                 panels = appSettings.quickLauncherPanels,
                 shellCommands = appSettings.shellCommands,

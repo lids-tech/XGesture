@@ -49,6 +49,8 @@ import com.slideindex.app.overlay.history.HistoryHandleCaptureVisibility
 import com.slideindex.app.xposed.bridge.ModuleHookBridgeContract
 import com.slideindex.app.otp.OtpAutoFillController
 import com.slideindex.app.settings.AppSettings
+import com.slideindex.app.settings.PreviousAppMode
+import com.slideindex.app.util.AccessibilityForegroundResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -104,6 +106,9 @@ class SlideIndexAccessibilityService : AccessibilityService() {
 
     private lateinit var foregroundTracker: SlideIndexAccessibilityForegroundTracker
     private lateinit var watchdog: SlideIndexAccessibilityWatchdog
+
+    /** 「上一个应用程序」的任务级切换器；首次使用时创建，服务解绑 / 销毁时关闭。 */
+    private var previousAppSwitcher: PreviousAppSwitcher? = null
     private var lastOrientation = Configuration.ORIENTATION_UNDEFINED
 
     private var lastImeWindowsChangedWorkAtMs = 0L
@@ -276,8 +281,12 @@ class SlideIndexAccessibilityService : AccessibilityService() {
                 return true
             }
             if (action == android.view.MotionEvent.ACTION_DOWN) {
-                service.activeForwardedTarget = sideId
-                service.activeForwardedSessionId = sessionId
+                // 与 handleModuleGestureSessionEnd 的“读-判-清”共用一把锁：旧流收尾与新流 DOWN
+                // 都是 oneway，可能在不同 binder 线程上交错，不加锁会互相清掉对方的会话号。
+                synchronized(forwardedSessionLock) {
+                    service.activeForwardedTarget = sideId
+                    service.activeForwardedSessionId = sessionId
+                }
             }
             EdgeDiag.log(
                 "module",
@@ -313,9 +322,28 @@ class SlideIndexAccessibilityService : AccessibilityService() {
 
         fun handleModuleGestureSessionEnd(sessionId: Long, reason: Int) {
             val service = instance ?: return
-            val target = service.activeForwardedTarget
-            service.activeForwardedTarget = NO_FORWARDED_TARGET
-            service.activeForwardedSessionId = -1L
+            // 只处理**当前这一条**会话的收尾。模块在旧流的 UP 丢失时会先补发旧会话的
+            // onSessionEnd、再转发新流的 DOWN，而这两条都是 oneway，可能落在不同 binder
+            // 线程上乱序到达 —— 迟到的旧收尾绝不能把刚建立的新会话复位/清掉。
+            // “读-判-清”必须在同一把锁里完成，否则新流的 DOWN 可能正好插在判完还没清之间。
+            var target = NO_FORWARDED_TARGET
+            var matched = false
+            synchronized(forwardedSessionLock) {
+                if (service.activeForwardedSessionId == sessionId) {
+                    matched = true
+                    target = service.activeForwardedTarget
+                    service.activeForwardedTarget = NO_FORWARDED_TARGET
+                    service.activeForwardedSessionId = -1L
+                }
+            }
+            if (!matched) {
+                EdgeDiag.log(
+                    "module",
+                    "忽略迟到的会话结束 sessionId=$sessionId 当前=${service.activeForwardedSessionId} " +
+                        "reason=${moduleEndReasonName(reason)}"
+                )
+                return
+            }
             // 「正常终止」与「流被打断」必须分开处理：
             //
             // 模块只有在手指抬起/系统取消（ACTION_UP / ACTION_CANCEL）时才会发 REASON_UP / REASON_CANCEL，
@@ -324,9 +352,11 @@ class SlideIndexAccessibilityService : AccessibilityService() {
             // （快速启动器 / 任务切换器 / Shell）连同全屏窗口一起拆掉——真机上表现为
             // 「松手触发弹不出来」：面板 2ms 后被拆，180ms 的进场动画根本没机会露脸。
             //
-            // 真正需要强制复位的是流被中途打断的情况（多指、桥断、本地复位）：那时 app 可能压根
-            // 没收到终止事件，全屏可触摸的 presentation 会一直吞触摸。真的连 UP/CANCEL 也丢了时，
-            // 由 EdgeGestureOverlayView 的 10s StuckGestureWatchdog 兜底。
+            // 真正需要强制复位的是流被中途打断的情况（多指、桥断、本地复位、旧流被判定作废）：
+            // 那时 app 可能压根没收到终止事件，全屏可触摸的 presentation 会一直吞触摸。
+            // 「旧流的 UP 丢了」现在由模块在**下一条流**出现时补发 REASON_STALE_STREAM（不再靠
+            // 静默时长猜，长按超过 2 秒不会误判）；真的连下一条流也没有时，由
+            // EdgeGestureOverlayView 的 10s StuckGestureWatchdog 兜底。
             val gracefulEnd = reason == com.slideindex.app.xposed.takeover.TakeoverSessionPolicy.REASON_UP ||
                 reason == com.slideindex.app.xposed.takeover.TakeoverSessionPolicy.REASON_CANCEL
             EdgeDiag.logStack(
@@ -369,6 +399,8 @@ class SlideIndexAccessibilityService : AccessibilityService() {
             com.slideindex.app.xposed.takeover.TakeoverSessionPolicy.REASON_MULTI_TOUCH -> "REASON_MULTI_TOUCH"
             com.slideindex.app.xposed.takeover.TakeoverSessionPolicy.REASON_BRIDGE_LOST -> "REASON_BRIDGE_LOST"
             com.slideindex.app.xposed.takeover.TakeoverSessionPolicy.REASON_RESET -> "REASON_RESET"
+            com.slideindex.app.xposed.takeover.TakeoverSessionPolicy.REASON_STALE_STREAM ->
+                "REASON_STALE_STREAM"
             else -> "REASON_NONE($reason)"
         }
 
@@ -391,6 +423,15 @@ class SlideIndexAccessibilityService : AccessibilityService() {
                 this == ModuleHookBridgeContract.TARGET_FLOAT_LINE
 
         private const val NO_FORWARDED_TARGET = -1
+
+        /**
+         * 模块转发会话的“当前会话”状态锁。
+         *
+         * `activeForwardedTarget` / `activeForwardedSessionId` 由两条 oneway 路径并发改写：
+         * 新流的 DOWN（[handleModuleGestureTouch]）与旧流的收尾（[handleModuleGestureSessionEnd]）。
+         * 读-判-清必须整体互斥，否则迟到收尾会把刚建立的新会话清掉。
+         */
+        private val forwardedSessionLock = Any()
 
         fun applyServiceEnabledImmediate(enabled: Boolean) {
             val service = instance
@@ -1231,6 +1272,8 @@ class SlideIndexAccessibilityService : AccessibilityService() {
         Log.w(TAG, "onUnbind: accessibility service unbound by system")
         // 心跳先停：之后如果还有窗口没拆掉，OverlayHostLease 会在租约过期时兜底摘除。
         stopOverlayHostLease()
+        previousAppSwitcher?.shutdown()
+        previousAppSwitcher = null
         // 每一段都独立兜异常：任何一步抛异常都不能让后面的窗口留在 WindowManager 里
         // （残留的全屏直触窗会吞掉整屏触摸，这是最危险的故障形态）。
         runCatching { edgeOverlayHost?.stop() }
@@ -1273,6 +1316,8 @@ class SlideIndexAccessibilityService : AccessibilityService() {
         mainHandler.removeCallbacks(configChangeSuppressionRunnable)
         mainHandler.removeCallbacks(configChangeFinalSettleRunnable)
         stopOverlayHostLease()
+        previousAppSwitcher?.shutdown()
+        previousAppSwitcher = null
         runCatching { ClipboardAccess.repository?.stopListening() }
         if (::watchdog.isInitialized) {
             runCatching { watchdog.unregisterScreenLockReceiver() }
@@ -1307,7 +1352,30 @@ class SlideIndexAccessibilityService : AccessibilityService() {
         }.onFailure { Log.w(TAG, "notifyModuleHostState($ready) failed: ${it.message}") }
     }
 
-    internal fun launchPreviousApp(): Boolean = foregroundTracker.launchPreviousApp()
+    /**
+     * 「上一个应用程序」动作入口。
+     *
+     * 有特权且模式不是「重新打开」时走任务级切换（[PreviousAppSwitcher]），行为与 OHO+ 一致；
+     * 否则保持旧实现：按包名两槽位历史重新启动应用。
+     */
+    internal fun launchPreviousApp(): Boolean {
+        val mode = deps.settingsRepository.readSnapshot().previousAppMode
+        if (mode == PreviousAppMode.RELAUNCH) return foregroundTracker.launchPreviousApp()
+        return obtainPreviousAppSwitcher().switch(mode) { foregroundTracker.launchPreviousApp() }
+    }
+
+    private fun obtainPreviousAppSwitcher(): PreviousAppSwitcher =
+        previousAppSwitcher ?: PreviousAppSwitcher(
+            context = this,
+            currentPackage = {
+                AccessibilityForegroundResolver.resolveHostPackage(this)
+                    ?: OverlayService.foregroundPackage
+                    ?: foregroundTracker.currPackageName
+            },
+            excludedPackages = {
+                deps.settingsRepository.readSnapshot().previousAppExcludedPackages
+            },
+        ).also { previousAppSwitcher = it }
 
     internal fun foregroundPackageName(): String? =
         if (::foregroundTracker.isInitialized) foregroundTracker.currPackageName else null

@@ -666,6 +666,10 @@
     <string name="settings_predictive_back_summary">予測型戻るアニメーションを有効にします</string>
     <string name="settings_swipe_dismiss">スワイプ戻るジェスチャー</string>
     <string name="settings_swipe_dismiss_summary">ページ上の任意の場所を横にスワイプして戻ります</string>
+    <string name="settings_page_transition">画面遷移</string>
+    <string name="settings_page_transition_summary">アプリ内ページを開く／戻るときのアニメーション</string>
+    <string name="settings_page_transition_miuix">Miuix スライド</string>
+    <string name="settings_page_transition_aosp">AOSP</string>
     <string name="interaction_appearance_settings_title">操作と外観</string>
     <string name="interaction_appearance_settings_entry_desc">触覚、戻るジェスチャー、テーマ、ナビゲーションバー</string>
     <string name="settings_section_navigation_back">ナビゲーションと戻る</string>
@@ -1084,6 +1088,8 @@
     <string name="gesture_action_adjust_volume">スワイプで音量調整</string>
     <string name="gesture_action_adjust_volume_desc">音量バーを表示し、スワイプ中に調整します</string>
     <string name="gesture_action_adjust_volume_permission">サイレントモード（DND）へのアクセスが必要です</string>
+    <string name="volume_panel_visible_title">調整パネルを表示</string>
+    <string name="volume_panel_visible_desc">オフでもスワイプで音量は変わりますが、画面にパネルは表示しません</string>
     <string name="gesture_action_adjust_brightness">スワイプで明るさ調整</string>
     <string name="brightness_curve_linear">リニア（従来）</string>
     <string name="brightness_curve_gamma">ガンマカーブ（知覚的）</string>

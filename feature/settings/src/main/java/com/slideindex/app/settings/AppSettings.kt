@@ -35,6 +35,8 @@ data class AppSettings(
     val taskSwitcherPanelWidthDp: Int = 226,
     /** 任务切换器“X”按钮的结束模式（划掉后台卡片 / 强行停止 / 两者同时）。 */
     val taskSwitcherCloseMode: TaskSwitcherCloseMode = TaskSwitcherCloseMode.DISMISS_RECENTS,
+    /** 「上一个应用程序」动作的切换方式，见 [PreviousAppMode]。 */
+    val previousAppMode: PreviousAppMode = PreviousAppMode.AUTO,
     /**
      * 悬浮球距屏幕边缘的距离（dp）。
      *
@@ -76,6 +78,8 @@ data class AppSettings(
     val appUiLanguageTag: String = "",
     /** 页内横移返回上一页（miuix-nav swipeDismiss）。 */
     val swipeDismissEnabled: Boolean = true,
+    /** 应用内页面转场样式，见 [PageTransitionStyle]。 */
+    val pageTransitionStyleId: Int = PageTransitionStyle.MIUIX.id,
     /** 设置项行首图标是否显示底板；false 表示全 app 使用裸图标。 */
     val settingIconPlateEnabled: Boolean = false,
     val accessibilityKeepAliveEnabled: Boolean = false,

@@ -287,6 +287,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setPanelOpacity(value: Float) = edge.setPanelOpacity(value)
     suspend fun setTaskSwitcherPanelWidthDp(value: Int) = edge.setTaskSwitcherPanelWidthDp(value)
     suspend fun setTaskSwitcherCloseMode(mode: TaskSwitcherCloseMode) = edge.setTaskSwitcherCloseMode(mode)
+    suspend fun setPreviousAppMode(mode: PreviousAppMode) = edge.setPreviousAppMode(mode)
     suspend fun setFloatBallEdgeInsetDp(value: Int) = edge.setFloatBallEdgeInsetDp(value)
     suspend fun setEdgeLongPressMs(value: Int) = edge.setEdgeLongPressMs(value)
     suspend fun setHapticEnabled(enabled: Boolean) = edge.setHapticEnabled(enabled)
@@ -299,6 +300,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setPredictiveBackEnabled(enabled: Boolean) = edge.setPredictiveBackEnabled(enabled)
     suspend fun setAppUiLanguage(language: AppUiLanguage) = edge.setAppUiLanguage(language)
     suspend fun setSwipeDismissEnabled(enabled: Boolean) = edge.setSwipeDismissEnabled(enabled)
+    suspend fun setPageTransitionStyle(style: PageTransitionStyle) = edge.setPageTransitionStyle(style)
     suspend fun setSettingIconPlateEnabled(enabled: Boolean) = editor.edit { prefs ->
         prefs[SettingsPreferenceKeys.SETTING_ICON_PLATE_ENABLED] = enabled
     }

@@ -255,6 +255,8 @@ internal object SettingsSnapshotReader {
                 ?.coerceIn(180, 340) ?: 226,
             taskSwitcherCloseMode = prefs[SettingsPreferenceKeys.TASK_SWITCHER_CLOSE_MODE]
                 ?.let { TaskSwitcherCloseMode.fromId(it) } ?: TaskSwitcherCloseMode.DISMISS_RECENTS,
+            previousAppMode = prefs[SettingsPreferenceKeys.PREVIOUS_APP_MODE]
+                ?.let { PreviousAppMode.fromId(it) } ?: PreviousAppMode.AUTO,
             floatBallEdgeInsetDp = resolveFloatBallEdgeInsetDp(prefs, context),
             hapticEnabled = prefs[SettingsPreferenceKeys.HAPTIC_ENABLED] ?: true,
             hapticStrengthLevel = prefs[SettingsPreferenceKeys.HAPTIC_STRENGTH] ?: HapticStrength.MEDIUM.level,
@@ -285,6 +287,8 @@ internal object SettingsSnapshotReader {
             predictiveBackEnabled = prefs[SettingsPreferenceKeys.PREDICTIVE_BACK_ENABLED] ?: false,
             appUiLanguageTag = prefs[SettingsPreferenceKeys.APP_UI_LANGUAGE_TAG] ?: "",
             swipeDismissEnabled = prefs[SettingsPreferenceKeys.SWIPE_DISMISS_ENABLED] ?: true,
+            pageTransitionStyleId = prefs[SettingsPreferenceKeys.PAGE_TRANSITION_STYLE]
+                ?: PageTransitionStyle.MIUIX.id,
             settingIconPlateEnabled =
                 prefs[SettingsPreferenceKeys.SETTING_ICON_PLATE_ENABLED] ?: false,
             accessibilityKeepAliveEnabled = prefs[SettingsPreferenceKeys.ACCESSIBILITY_KEEP_ALIVE] ?: false,

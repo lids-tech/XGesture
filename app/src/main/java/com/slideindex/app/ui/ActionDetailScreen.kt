@@ -42,36 +42,39 @@ import com.slideindex.app.R
 import com.slideindex.app.external.AppLinks
 import com.slideindex.app.gesture.GestureAction
 import com.slideindex.app.gesture.GestureActionType
+import com.slideindex.app.gesture.KeyEventPresets
 import com.slideindex.app.overlay.MagnifierPrefs
-import com.slideindex.app.overlay.movescreen.MoveScreenPrefs
 import com.slideindex.app.overlay.floatnav.FloatNavFormSetting
 import com.slideindex.app.overlay.floatnav.FloatNavPrefs
-import com.slideindex.app.screendraw.ScreenDrawPrefs
-import kotlin.math.round
-import com.slideindex.app.gesture.KeyEventPresets
+import com.slideindex.app.overlay.movescreen.MoveScreenPrefs
 import com.slideindex.app.pagescroll.PageScrollPrefs
 import com.slideindex.app.pagescroll.PageScrollSettings
+import com.slideindex.app.screendraw.ScreenDrawPrefs
 import com.slideindex.app.settings.AppCarouselSwitcherSettings
+import com.slideindex.app.settings.PreviousAppMode
 import com.slideindex.app.settings.TaskSwitcherCloseMode
-import com.slideindex.app.util.InputMethodActionPrefs
-import com.slideindex.app.util.InputMethodCatalog
-import com.slideindex.app.ui.settings.components.SettingSwitchRow
-import com.slideindex.app.ui.settings.components.SettingDropdownRow
-import com.slideindex.app.ui.settings.components.SettingCheckboxRow
-import com.slideindex.app.ui.settings.components.settingsLazyTipCard
 import com.slideindex.app.ui.miuix.MiuixLabeledTextField
-import com.slideindex.app.ui.settings.components.SETTINGS_SLIDER_PERCENT_KEY_POINTS_01
-import com.slideindex.app.ui.settings.components.SettingsSliderRow
+import com.slideindex.app.ui.miuix.MiuixSymbolIcon
+import com.slideindex.app.ui.miuix.at
 import com.slideindex.app.ui.miuix.groupedCardItems
+import com.slideindex.app.ui.settings.components.SETTINGS_SLIDER_PERCENT_KEY_POINTS_01
+import com.slideindex.app.ui.settings.components.SettingCheckboxRow
+import com.slideindex.app.ui.settings.components.SettingDropdownRow
 import com.slideindex.app.ui.settings.components.SettingNavigationRow
+import com.slideindex.app.ui.settings.components.SettingSwitchRow
+import com.slideindex.app.ui.settings.components.SettingsSliderRow
 import com.slideindex.app.ui.settings.components.settingsCardScopeItem
 import com.slideindex.app.ui.settings.components.settingsLazySmallTitle
+import com.slideindex.app.ui.settings.components.settingsLazyTipCard
+import com.slideindex.app.util.InputMethodActionPrefs
+import com.slideindex.app.util.InputMethodCatalog
+import kotlin.math.round
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -92,6 +95,8 @@ fun ActionDetailScreen(
     onTaskSwitcherWidthChange: ((Int) -> Unit)? = null,
     taskSwitcherCloseMode: TaskSwitcherCloseMode? = null,
     onTaskSwitcherCloseModeChange: ((TaskSwitcherCloseMode) -> Unit)? = null,
+    previousAppMode: PreviousAppMode? = null,
+    onPreviousAppModeChange: ((PreviousAppMode) -> Unit)? = null,
     appCarouselSwitcher: AppCarouselSwitcherSettings? = null,
     onAppCarouselSwitcherChange: ((AppCarouselSwitcherSettings) -> Unit)? = null,
     freeWindowSwapExisting: Boolean = false,
@@ -136,6 +141,9 @@ fun ActionDetailScreen(
     }
     var brightnessPanelVisible by remember(context) {
         mutableStateOf(com.slideindex.app.util.BrightnessAdjustPanelStore.isPanelVisible(context))
+    }
+    var volumePanelVisible by remember(context) {
+        mutableStateOf(com.slideindex.app.util.VolumeAdjustPanelStore.isPanelVisible(context))
     }
     var remindMinutes by rememberSaveable(action.type) { mutableIntStateOf(5) }
     var pageScroll by remember(context) { mutableStateOf(PageScrollPrefs.read(context)) }
@@ -308,8 +316,8 @@ fun ActionDetailScreen(
                                     ).show()
                                 },
                             ) {
-                                Icon(
-                                    imageVector = MiuixIcons.Medium.Copy,
+                                MiuixSymbolIcon(
+                                    icon = MiuixIcons.Symbol.Copy.at(430f),
                                     contentDescription = deeplinkTitle,
                                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     modifier = Modifier.size(20.dp),
@@ -487,6 +495,25 @@ fun ActionDetailScreen(
                             },
                         )
                     }
+                    entry.type == GestureActionType.ADJUST_VOLUME -> {
+                        add(
+                            settingsCardScopeItem("volume-panel-visible") {
+                                SettingSwitchRow(
+                                    title = stringResource(R.string.volume_panel_visible_title),
+                                    subtitle = stringResource(R.string.volume_panel_visible_desc),
+                                    checked = volumePanelVisible,
+                                    enabled = true,
+                                    onCheckedChange = {
+                                        volumePanelVisible = it
+                                        com.slideindex.app.util.VolumeAdjustPanelStore.setPanelVisible(
+                                            context,
+                                            it,
+                                        )
+                                    },
+                                )
+                            },
+                        )
+                    }
                     entry.type == GestureActionType.ADJUST_BRIGHTNESS -> {
                         add(
                             settingsCardScopeItem("brightness-curve") {
@@ -520,6 +547,35 @@ fun ActionDetailScreen(
                                             context,
                                             it,
                                         )
+                                    },
+                                )
+                            },
+                        )
+                    }
+                    entry.type == GestureActionType.PREVIOUS_APP -> {
+                        add(
+                            settingsCardScopeItem("previous-app-mode") {
+                                val modes = listOf(
+                                    PreviousAppMode.AUTO,
+                                    PreviousAppMode.TASK,
+                                    PreviousAppMode.RELAUNCH,
+                                )
+                                val options = listOf(
+                                    stringResource(R.string.previous_app_mode_auto),
+                                    stringResource(R.string.previous_app_mode_task),
+                                    stringResource(R.string.previous_app_mode_relaunch),
+                                )
+                                val currentMode = previousAppMode ?: PreviousAppMode.AUTO
+                                SettingDropdownRow(
+                                    title = stringResource(R.string.previous_app_mode_title),
+                                    subtitle = stringResource(R.string.previous_app_mode_desc),
+                                    items = options,
+                                    selectedIndex = modes.indexOf(currentMode).coerceAtLeast(0),
+                                    enabled = onPreviousAppModeChange != null,
+                                    onSelectedIndexChange = { index ->
+                                        modes.getOrNull(index)?.let {
+                                            onPreviousAppModeChange?.invoke(it)
+                                        }
                                     },
                                 )
                             },
