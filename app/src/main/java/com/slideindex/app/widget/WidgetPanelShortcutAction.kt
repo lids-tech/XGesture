@@ -49,7 +49,9 @@ object WidgetPanelShortcutAction {
         val shortcutId = item.shortcutId.trim()
 
         // 快路径：payload 本身已经是完整编码 —— 不用查 binder。
-        if (raw.startsWith("intent:") || raw.startsWith("#Intent;") ||
+        // `pi:`（完整 Intent 的 Parcel 编码，含 extras）必须最先命中：宏 / 任务类
+        // 快捷方式的参数全在 extras 里，走 URI 或伪造的 shortcutId 都会丢参数。
+        if (raw.startsWith("pi:") || raw.startsWith("intent:") || raw.startsWith("#Intent;") ||
             raw.startsWith("c:") || raw.startsWith("i:") || raw.startsWith("is:") ||
             QuickLauncherItemCodec.parseShortcutPayload(raw) != null
         ) {
@@ -98,6 +100,23 @@ object WidgetPanelShortcutAction {
         val label = item.label
         val raw = WidgetPanelFieldCodec.decode(item.intentUri)
 
+        // 0) 完整 Intent 编码（`pi:`，含 extras）——必须排在"按 shortcutId 动态解析"之前：
+        //    面板里「创建快捷方式」存的是伪造 id（created_xxx）+ 完整 Intent，
+        //    若先走 dynamic 会查不到该 id、最终只会打开应用（真机反馈：宏不执行）。
+        if (raw.startsWith("pi:")) {
+            return GestureAction.LaunchShortcut.intent(raw, label)
+        }
+
+        // 0.5) 完整 intent URI / 快速启动器 intent 编码 —— 同样必须排在「按 shortcutId
+        //      动态解析」之前：「创建快捷方式」存的 shortcutId 是伪造的 created_xxx，
+        //      先走 dynamic 会查不到该 id，最终 fallback 只会打开应用（真机反馈：宏不执行）。
+        if (raw.startsWith("intent:") || raw.startsWith("#Intent;")) {
+            return GestureAction.LaunchShortcut.intent(raw, label)
+        }
+        QuickLauncherItemCodec.parseIntentPayload(raw)?.let { uri ->
+            return GestureAction.LaunchShortcut.intent(uri, label)
+        }
+
         // 1) 干净的真实快捷方式 id → 动态快捷方式（执行器会解析出它真正的 intent）。
         val shortcutId = item.shortcutId.trim()
         val idLooksReal = shortcutId.isNotEmpty() &&
@@ -109,13 +128,7 @@ object WidgetPanelShortcutAction {
             return GestureAction.LaunchShortcut.dynamic(item.packageName, shortcutId, label)
         }
 
-        // 2) 完整 intent URI / 快速启动器的 intent 编码。
-        if (raw.startsWith("intent:") || raw.startsWith("#Intent;")) {
-            return GestureAction.LaunchShortcut.intent(raw, label)
-        }
-        QuickLauncherItemCodec.parseIntentPayload(raw)?.let { uri ->
-            return GestureAction.LaunchShortcut.intent(uri, label)
-        }
+        // 2) intent 列表编码。
         QuickLauncherItemCodec.parseIntentListPayload(raw)?.let { uris ->
             return intentsAction(uris, label)
         }

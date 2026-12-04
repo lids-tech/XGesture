@@ -1,12 +1,19 @@
 package com.slideindex.app.ui.widgetpanel
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -22,9 +29,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.slideindex.app.R
 import com.slideindex.app.launcher.QuickLauncherPanelDefaults
 import com.slideindex.app.ui.materialSymbol
@@ -38,6 +52,7 @@ import com.slideindex.app.ui.miuix.at
 import com.slideindex.app.widget.WidgetPanelDefaults
 import com.slideindex.app.widget.WidgetPanelMutator
 import com.slideindex.app.widget.WidgetPanelPage
+import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -64,6 +79,54 @@ fun WidgetPanelPageManagementSection(
     var renameTarget by remember { mutableStateOf<WidgetPanelPage?>(null) }
     var renameText by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<WidgetPanelPage?>(null) }
+
+    // ── 页签长按拖动排序 ──────────────────────────────────────────
+    // Miuix 的 TabRowWithContour 不支持自定义手势，所以页签行自绘（同风格）。
+    // 拖动过程中**不重排列表**：一旦在 onDrag 里改 localPages，重组会让每个页签
+    // 承载的 page 变化，pointerInput(page.id) 因 key 变化重启，进行中的拖动手势
+    // 被掐断，松手时 onDragEnd 不再触发，排序就永远提交不了（旧版 bug）。
+    // 现在只记录拖动起落点与位移，其它页签用动画让位；松手才一次性提交新顺序。
+    var localPages by remember(pages) { mutableStateOf(pages) }
+    var draggingIndex by remember { mutableStateOf(-1) }
+    var dragOffsetPx by remember { mutableStateOf(0f) }
+    var projectedIndex by remember { mutableStateOf(-1) }
+    var tabRowWidthPx by remember { mutableStateOf(1f) }
+    val density = LocalDensity.current
+    val tabSpacingPx = with(density) { 4.dp.toPx() }
+    val tabChipWidthPx = if (localPages.isEmpty()) {
+        1f
+    } else {
+        ((tabRowWidthPx - tabSpacingPx * (localPages.size - 1)) / localPages.size)
+            .coerceAtLeast(1f)
+    }
+    val tabStepPx = tabChipWidthPx + tabSpacingPx
+    // pointerInput 的 block 只在 key 变化时重启，捕获的是旧值，所以这些都走最新值。
+    val latestTabStepPx by rememberUpdatedState(tabStepPx)
+    val latestOnPagesChange by rememberUpdatedState(onPagesChange)
+    val latestOnSelectedIndexChange by rememberUpdatedState(onSelectedIndexChange)
+
+    fun commitDragReorder() {
+        val from = draggingIndex
+        val to = projectedIndex
+        draggingIndex = -1
+        dragOffsetPx = 0f
+        projectedIndex = -1
+        if (from < 0 || to < 0 || from == to) return
+        // 用 latestPages（当前落盘的最新数据）按拖动过程中的相对顺序重排，而不是直接提交
+        // localPages：localPages 可能还停留在重命名/开关写入回流之前，直接提交会把刚写进去
+        // 的新名称/新状态覆盖回旧值（旧版"改名后拖动名称变回 面板 N"就是这个原因）。
+        val latest = latestPages
+        val order = localPages.map { it.id }
+        val byId = latest.associateBy { it.id }
+        val ordered = order.mapNotNull { byId[it] } + latest.filter { it.id !in order }
+        if (from !in ordered.indices || to !in ordered.indices) return
+        val reordered = ordered.toMutableList()
+        reordered.add(to, reordered.removeAt(from))
+        localPages = reordered
+        latestOnPagesChange(reordered)
+        // 选中面板跟随被拖的那个页签。
+        latestOnSelectedIndexChange(to)
+    }
 
     fun updatePage(index: Int, updated: WidgetPanelPage) {
         if (index !in latestPages.indices) return
@@ -135,18 +198,111 @@ fun WidgetPanelPageManagementSection(
         }
 
         MiuixTabSettingsCard(
-            tabs = if (pages.size > 1) {
-                pages.mapIndexed { index, page ->
-                    page.name.ifBlank {
-                        stringResource(R.string.quick_launcher_panel_default_name, index + 1)
-                    }
-                }
-            } else {
-                null
-            },
+            tabs = null,
             selectedTabIndex = safeIndex,
             onTabSelected = onSelectedIndexChange,
         ) {
+            if (localPages.size > 1) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { tabRowWidthPx = it.width.toFloat().coerceAtLeast(1f) }
+                        .padding(top = 12.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    localPages.forEachIndexed { index, page ->
+                        val isDragging = draggingIndex == index
+                        val label = page.name.ifBlank {
+                            stringResource(
+                                R.string.quick_launcher_panel_default_name,
+                                index + 1,
+                            )
+                        }
+                        // 其它页签按「预计落点」平移一格让位，拖动中的页签直接跟手。
+                        val slotShift = when {
+                            isDragging -> 0f
+                            draggingIndex < 0 || projectedIndex < 0 -> 0f
+                            index > draggingIndex && index <= projectedIndex -> -tabStepPx
+                            index >= projectedIndex && index < draggingIndex -> tabStepPx
+                            else -> 0f
+                        }
+                        val animatedShift by animateFloatAsState(
+                            targetValue = slotShift,
+                            animationSpec = tween(
+                                durationMillis = 150,
+                                easing = FastOutSlowInEasing,
+                            ),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .zIndex(if (isDragging) 1f else 0f)
+                                .graphicsLayer {
+                                    translationX = if (isDragging) dragOffsetPx else animatedShift
+                                    scaleX = if (isDragging) 1.06f else 1f
+                                    scaleY = if (isDragging) 1.06f else 1f
+                                }
+                                .pointerInput(page.id) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = {
+                                            val indexNow =
+                                                localPages.indexOfFirst { it.id == page.id }
+                                            if (indexNow >= 0) {
+                                                draggingIndex = indexNow
+                                                dragOffsetPx = 0f
+                                                projectedIndex = indexNow
+                                            }
+                                        },
+                                        onDrag = { change, amount ->
+                                            change.consume()
+                                            val from = draggingIndex
+                                            if (from >= 0) {
+                                                dragOffsetPx += amount.x
+                                                val step = latestTabStepPx
+                                                if (step > 0f) {
+                                                    projectedIndex = (
+                                                        from + (dragOffsetPx / step).roundToInt()
+                                                    ).coerceIn(0, localPages.lastIndex)
+                                                }
+                                            }
+                                        },
+                                        onDragEnd = { commitDragReorder() },
+                                        onDragCancel = {
+                                            draggingIndex = -1
+                                            dragOffsetPx = 0f
+                                            projectedIndex = -1
+                                        },
+                                    )
+                                }
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (index == safeIndex) {
+                                        MiuixTheme.colorScheme.surfaceContainer
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                )
+                                .clickable { onSelectedIndexChange(index) }
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MiuixTheme.textStyles.title4,
+                                color = if (index == safeIndex) {
+                                    MiuixTheme.colorScheme.primary
+                                } else {
+                                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+            // 每个面板独立的「显示图标名称」开关在页面管理卡片外面：
+            // 位于「小组件布局」参数（列数）上方，由 WidgetPanelSettingsScreen 渲染。
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

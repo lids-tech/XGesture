@@ -265,8 +265,11 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
         context,
         created.iconProviderIntent ?: created.shortcutIntent,
       )
-      val overrideKey = created.intentUri
-        ?.takeIf { it.isNotBlank() }
+      // 优先完整 Intent 编码（pi:，含 extras）：toUri 丢 extras，MacroDroid / Tasker
+      // 的宏参数全在 extras 里，只存 URI 会导致点击变成"打开应用而不执行宏"（真机反馈）。
+      val storedIntentUri = created.parcelPayload ?: created.intentUri.orEmpty()
+      val overrideKey = storedIntentUri
+        .takeIf { it.isNotBlank() }
         ?.let { "intent:$it" }
         ?: created.componentFlat?.takeIf { it.isNotBlank() }
       com.slideindex.app.activity.ShortcutIconOverrideStore.put(context, overrideKey, capturedPath)
@@ -284,9 +287,9 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
         sortKey = created.label,
         initialKey = "",
         iconBitmap = capturedBitmap ?: legacyBitmap?.asImageBitmap(),
-        intentUri = created.intentUri.orEmpty(),
+        intentUri = storedIntentUri,
       )
-      addedShortcutKeys = addedShortcutKeys + (created.hostPackageName + "/" + created.intentUri.orEmpty())
+      addedShortcutKeys = addedShortcutKeys + (created.hostPackageName + "/" + storedIntentUri)
       if (onToggleShortcut != null) {
         onToggleShortcut(entry, false)
       } else {
@@ -652,7 +655,12 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
                       ?.getParcelableExtra<android.graphics.Bitmap>(android.content.Intent.EXTRA_SHORTCUT_ICON)
                       ?: created.shortcutIntent
                         ?.getParcelableExtra<android.graphics.Bitmap>(android.content.Intent.EXTRA_SHORTCUT_ICON)
-                    val overrideKey = created.intentUri
+                    // 必须优先完整 Intent 编码（pi:，含 extras）：toUri 丢 extras，
+                    // MacroDroid / Tasker 的宏参数全在 extras 里，只存 URI 会导致
+                    // 点击变成"打开应用而不执行宏"（真机反馈）。trampoline 这条路径
+                    // 和上面的 ActivityResultLauncher 路径必须保持一致。
+                    val storedIntentUri = created.parcelPayload ?: created.intentUri.orEmpty()
+                    val overrideKey = storedIntentUri
                       ?.takeIf { it.isNotBlank() }
                       ?.let { "intent:$it" }
                       ?: created.componentFlat?.takeIf { it.isNotBlank() }
@@ -671,9 +679,9 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
                       sortKey = created.label,
                       initialKey = "",
                       iconBitmap = createdIcon?.asImageBitmap(),
-                      intentUri = created.intentUri.orEmpty(),
+                      intentUri = storedIntentUri,
                     )
-                    val scKey = created.hostPackageName + "/" + created.intentUri.orEmpty()
+                    val scKey = created.hostPackageName + "/" + storedIntentUri
                     addedShortcutKeys = addedShortcutKeys + scKey
                     if (onToggleShortcut != null) {
                       onToggleShortcut(entry, false)

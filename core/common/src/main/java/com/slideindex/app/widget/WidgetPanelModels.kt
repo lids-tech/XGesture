@@ -254,6 +254,12 @@ data class WidgetPanelPage(
     val items: List<WidgetPanelItem> = emptyList(),
     val overlayAlpha: Float = 0.25f,
     val blurEnabled: Boolean = true,
+    /**
+     * 该页格子图标下方是否显示名称。
+     *
+     * 每个面板（页）独立控制；旧数据没有这个字段时按 true 解析（等同旧版全局开关默认开）。
+     */
+    val showLabels: Boolean = true,
 ) {
     /** 真正生效的左边距：0 = 居中。 */
     val resolvedMarginLeftDp: Int
@@ -289,6 +295,7 @@ object WidgetPanelCodec {
             page.cellWidthDp.toString(),
             page.marginLeftDp.toString(),
             page.marginTopDp.toString(),
+            page.showLabels.toString(),
         ).joinToString(FIELD_SEP)
         val items = page.items.joinToString(ITEM_SEP) { encodeItem(it) }
         return if (items.isEmpty()) header else "$header$FIELD_SEP$items"
@@ -316,13 +323,35 @@ object WidgetPanelCodec {
         val cellWidth = nextHeaderField()?.toIntOrNull()?.coerceIn(20, 200) ?: 62
         val marginLeft = nextHeaderField()?.toIntOrNull()?.coerceIn(0, 500) ?: 18
         val marginTop = nextHeaderField()?.toIntOrNull()?.coerceIn(0, 500) ?: 100
+        // 第 11 段（后加）：该页是否显示图标名称。
+        // 旧数据的 header 没有这一段，读完 marginTop 之后紧跟的是第一个 item（数字 appWidgetId）。
+        // 所以这里用「peek：只有严格 true/false 才认」的读法，认不出就回退 cursor，
+        // 绝不能把 item 的数据吞掉。
+        val afterHeaderCursor = cursor
+        val showLabels = nextHeaderField()?.toBooleanStrictOrNull() ?: run {
+            cursor = afterHeaderCursor
+            true
+        }
         val itemsRaw = if (cursor < raw.length) raw.substring(cursor) else ""
         val items = if (itemsRaw.isNotBlank()) {
             itemsRaw.split(ITEM_SEP).mapNotNull { decodeItem(it) }
         } else {
             emptyList()
         }
-        return WidgetPanelPage(id, name, columns, rows, visibleRows, cellWidth, marginLeft, marginTop, items, alpha, blur)
+        return WidgetPanelPage(
+            id = id,
+            name = name,
+            columnCount = columns,
+            rowCount = rows,
+            visibleRowCount = visibleRows,
+            cellWidthDp = cellWidth,
+            marginLeftDp = marginLeft,
+            marginTopDp = marginTop,
+            items = items,
+            overlayAlpha = alpha,
+            blurEnabled = blur,
+            showLabels = showLabels,
+        )
     }
 
     private fun encodeItem(item: WidgetPanelItem): String =

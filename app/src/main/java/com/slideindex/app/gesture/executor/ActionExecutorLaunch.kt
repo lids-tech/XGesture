@@ -489,9 +489,9 @@ internal class ActionExecutorLaunch(
                 }
                 return
             }
-            runCatching {
-                Intent.parseUri(uri, Intent.URI_INTENT_SCHEME)
-            }.getOrNull()?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { intents.add(it) }
+            // 完整 Intent 编码（pi:，含 extras）优先；否则按旧 URI 规则解析。
+            com.slideindex.app.gesture.IntentParcelCodec.parse(uri)
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { intents.add(it) }
         }
         if (intents.isEmpty()) return
         val fullscreen = settings.shouldLaunchFullscreen(longPressArmed)

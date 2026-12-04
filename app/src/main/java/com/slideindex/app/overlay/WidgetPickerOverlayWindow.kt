@@ -435,7 +435,11 @@ fun WidgetPickerOverlayRoot(
                         hostContext,
                         created.iconProviderIntent ?: created.shortcutIntent,
                       )
-                    val overrideKey = created.intentUri
+                    val storedIntentUri = created.parcelPayload ?: created.intentUri.orEmpty()
+                    // 必须优先完整 Intent 编码（pi:，含 extras）：toUri 丢 extras，
+                    // 宏类快捷方式（MacroDroid/Tasker）的参数全在 extras 里，
+                    // 只存 URI 会变成"打开应用而不执行宏"（真机反馈）。
+                    val overrideKey = storedIntentUri
                       ?.takeIf { it.isNotBlank() }
                       ?.let { "intent:$it" }
                       ?: created.componentFlat?.takeIf { it.isNotBlank() }
@@ -448,7 +452,7 @@ fun WidgetPickerOverlayRoot(
                       packageName = created.hostPackageName,
                       shortcutId = "created_${created.label.hashCode()}",
                       label = created.label,
-                      intentUri = created.intentUri.orEmpty()
+                      intentUri = storedIntentUri,
                     )
                   } else {
                     WidgetPickerTrampoline.deliverCancel()

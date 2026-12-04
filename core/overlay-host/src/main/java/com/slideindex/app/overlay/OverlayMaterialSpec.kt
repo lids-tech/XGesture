@@ -60,11 +60,13 @@ data class OverlayMaterialSpec(
 
     val isWidgetPanelBackdropBlurEnabled: Boolean
         get() = backdropBlurEnabled && (widgetPanelBlurModeId == 1 || widgetPanelBlurModeId == 3)
+    // 上限放宽到 400px：原来 120px 的截断让高密度屏（3.5x → 40dp 已超）上
+    // "模糊半径"滑条 34dp 以上全部无效，用户拉滑条看不到变化。
     fun blurRadiusPx(density: Float): Int =
-        if (blurEnabled) (blurRadiusDp * density).toInt().coerceIn(0, 120) else 0
+        if (blurEnabled) (blurRadiusDp * density).toInt().coerceIn(0, 400) else 0
 
     fun backdropBlurRadiusPx(density: Float): Int =
-        if (backdropBlurEnabled) (backdropBlurRadiusDp * density).toInt().coerceIn(0, 160) else 0
+        if (backdropBlurEnabled) (backdropBlurRadiusDp * density).toInt().coerceIn(0, 400) else 0
 
     @ColorInt
     fun backdropDimColor(alphaScale: Float = 1f): Int {

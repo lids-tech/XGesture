@@ -96,7 +96,6 @@ fun WidgetPanelSettingsScreen(
     onBlurEnabledChange = viewModel::setBlurEnabled,
     onBlurRadiusChange = viewModel::setBlurRadius,
     onCloseOnClickModeChange = viewModel::setCloseOnClickMode,
-    onShowLabelsChange = viewModel::setShowLabels,
     onSubmenuLayoutChange = viewModel::setSubmenuLayout,
     onOpenAnimationChange = viewModel::setOpenAnimation,
     onOpenAnimationMsChange = viewModel::setOpenAnimationMs,
@@ -119,7 +118,6 @@ fun WidgetPanelSettingsScreen(
   onBlurEnabledChange: (Boolean) -> Unit = {},
   onBlurRadiusChange: (Int) -> Unit = {},
   onCloseOnClickModeChange: (Int) -> Unit = {},
-  onShowLabelsChange: (Boolean) -> Unit = {},
   onSubmenuLayoutChange: (columns: Int, rows: Int, offsetXDp: Int, offsetYDp: Int) -> Unit =
     { _, _, _, _ -> },
   onOpenAnimationChange: (Boolean) -> Unit = {},
@@ -146,7 +144,6 @@ fun WidgetPanelSettingsScreen(
     onBlurEnabledChange = onBlurEnabledChange,
     onBlurRadiusChange = onBlurRadiusChange,
     onCloseOnClickModeChange = onCloseOnClickModeChange,
-    onShowLabelsChange = onShowLabelsChange,
     onGridInteractionActiveChange = {},
   )
 }
@@ -166,7 +163,6 @@ fun WidgetPanelSettingsContent(
   onPreviewWidget: () -> Unit = {},
   onBlurRadiusChange: (Int) -> Unit = {},
   onCloseOnClickModeChange: (Int) -> Unit = {},
-  onShowLabelsChange: (Boolean) -> Unit = {},
   onSubmenuLayoutChange: (columns: Int, rows: Int, offsetXDp: Int, offsetYDp: Int) -> Unit =
     { _, _, _, _ -> },
   onOpenAnimationChange: (Boolean) -> Unit = {},
@@ -175,8 +171,6 @@ fun WidgetPanelSettingsContent(
   onGridInteractionActiveChange: (Boolean) -> Unit = {},
 ) {
   val settingsDesc = stringResource(R.string.widget_panel_settings_desc)
-  val showLabelsTitle = stringResource(R.string.widget_panel_show_labels)
-  val showLabelsDesc = stringResource(R.string.widget_panel_show_labels_desc)
   val previewTitle = stringResource(R.string.widget_panel_preview_title)
   val previewDesc = stringResource(R.string.widget_panel_preview_desc)
 
@@ -201,20 +195,6 @@ fun WidgetPanelSettingsContent(
             title = previewTitle,
             summary = previewDesc,
             onClick = onPreviewWidget,
-          )
-        },
-      ),
-    )
-    groupedCardItems(
-      keyPrefix = "widget-panel-labels",
-      items = listOf(
-        settingsCardScopeItem("widget-panel-show-labels") {
-          SettingSwitchRow(
-            title = showLabelsTitle,
-            subtitle = showLabelsDesc,
-            checked = uiState.showLabels,
-            enabled = true,
-            onCheckedChange = onShowLabelsChange,
           )
         },
       ),
@@ -285,7 +265,7 @@ fun WidgetPanelSettingsContent(
                 pageIndex = uiState.selectedPageIndex,
                 allPages = uiState.pages,
                 widgetPanelBlurEnabled = uiState.blurEnabled,
-                showLabels = uiState.showLabels,
+                showLabels = uiState.currentPage.showLabels,
                 gridScrollEnabled = !uiState.isGridInteractionActive,
                 onPagesChange = onSavePages,
                 onGridInteractionActiveChange = onGridInteractionActiveChange,
@@ -380,6 +360,16 @@ private fun WidgetPanelGridEditor(
   }
 
   val pageSettingsCard = settingsCardItems(page) {
+    // 「显示图标名称」是每个面板自己的开关，放在布局参数（列数）上方。
+    SettingSwitchRow(
+      title = stringResource(R.string.widget_panel_show_labels),
+      subtitle = stringResource(R.string.widget_panel_show_labels_desc),
+      checked = page.showLabels,
+      enabled = true,
+      onCheckedChange = { checked ->
+        updatePage(page.copy(showLabels = checked))
+      },
+    )
     SettingsSliderRow(
       title = stringResource(R.string.widget_panel_columns_title, page.columnCount),
       value = page.columnCount.toFloat(),

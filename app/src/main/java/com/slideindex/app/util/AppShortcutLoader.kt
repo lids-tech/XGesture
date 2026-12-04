@@ -289,6 +289,13 @@ object AppShortcutLoader {
         val shortcutIntent: Intent? = null,
         /** 回传的外层 Intent：图标 extra（EXTRA_SHORTCUT_ICON / ICON_RESOURCE）在它身上。 */
         val iconProviderIntent: Intent? = null,
+        /**
+         * 完整 Intent 的字符串编码（`pi:` 前缀，见 [com.slideindex.app.gesture.IntentParcelCodec]）。
+         *
+         * [intentUri] 是 `Intent.toUri()` 的"壳"、会丢 extras；宏 / 任务类快捷方式的参数
+         * 全在 extras 里 —— 保存与执行**优先用本字段**，只有它为 null 时才退回 intentUri。
+         */
+        val parcelPayload: String? = null,
     )
 
     fun queryCreateShortcutActivities(context: Context): List<CreateShortcutHost> {
@@ -332,6 +339,8 @@ object AppShortcutLoader {
         val intentUri = runCatching {
             launchIntent.toUri(Intent.URI_INTENT_SCHEME)
         }.getOrNull() ?: return null
+        // 完整编码（含 extras）：toUri 是丢 extras 的"壳"，宏 / 任务类快捷方式必须用这个执行。
+        val parcelPayload = com.slideindex.app.gesture.IntentParcelCodec.encode(launchIntent)
         val finalLabel = label.ifBlank {
             componentFlat?.substringAfterLast('/') ?: hostPackageName
         }
@@ -343,6 +352,9 @@ object AppShortcutLoader {
         if (context != null && iconPath != null) {
             val store = com.slideindex.app.activity.ShortcutIconSnapshotStore
             store.save(context, store.identityKeyForIntent(intentUri), iconPath)
+            // 保存方（面板 / 快速启动器 / 轮盘）现在用 pi: 完整编码存 intent，
+            // 渲染时也按 pi: 身份键查快照 —— 这里两种键都写一份，图标不丢。
+            parcelPayload?.let { store.save(context, store.identityKeyForIntent(it), iconPath) }
             componentFlat?.let { store.save(context, it, iconPath) }
         }
         android.util.Log.i(
@@ -357,6 +369,7 @@ object AppShortcutLoader {
             intentUri = intentUri,
             shortcutIntent = launchIntent,
             iconProviderIntent = data,
+            parcelPayload = parcelPayload,
         )
     }
 
@@ -467,7 +480,9 @@ object AppShortcutLoader {
     }
 
     fun CreatedShortcut.toQuickLauncherItem(): QuickLauncherItem {
-        intentUri?.let {
+        // 优先完整 Intent 编码：宏 / 任务类快捷方式的参数全在 extras 里（真机反馈：
+        // 只存 toUri 的"壳"会变成打开主界面而不执行宏）。
+        (parcelPayload ?: intentUri)?.let {
             return QuickLauncherItem.intentShortcut(it, label, hostPackageName)
         }
         componentFlat?.let { return QuickLauncherItem.shortcut(it, label) }
@@ -476,11 +491,12 @@ object AppShortcutLoader {
 
     private fun launchShortcutIntents(context: Context, intentUris: List<String>) {
         try {
-            val intents = intentUris.map { uri ->
-                Intent.parseUri(uri, Intent.URI_INTENT_SCHEME).apply {
+            val intents = intentUris.mapNotNull { uri ->
+                com.slideindex.app.gesture.IntentParcelCodec.parse(uri)?.apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             }.toTypedArray()
+            if (intents.isEmpty()) return
             if (intents.size == 1) {
                 context.startActivity(
                     LaunchTrampolineActivity.createIntent(context, intents[0]),

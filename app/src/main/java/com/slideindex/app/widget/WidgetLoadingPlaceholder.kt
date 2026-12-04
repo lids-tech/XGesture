@@ -50,23 +50,49 @@ class WidgetLoadingPlaceholder(context: Context) : FrameLayout(context) {
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
-    shimmerAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-      duration = 1200L
-      repeatCount = ValueAnimator.INFINITE
-      repeatMode = ValueAnimator.REVERSE
-      interpolator = LinearInterpolator()
-      addUpdateListener {
-        shimmerPhase = it.animatedValue as Float
-        invalidate()
-      }
-      start()
-    }
+    updateShimmerAnimator()
   }
 
   override fun onDetachedFromWindow() {
-    shimmerAnimator?.cancel()
-    shimmerAnimator = null
+    updateShimmerAnimator()
     super.onDetachedFromWindow()
+  }
+
+  // ⚠️ 占位卡是常驻 addView 的，加载完成后只是 visibility=GONE：
+  // GONE 不会走 onDetachedFromWindow，若不在可见性回调里停动画，
+  // 每个格子的 shimmer 都会以每秒几十帧的速度持续 invalidate 整个面板，
+  // 叠加全屏模糊后 GPU 长期满载（呼出/收回卡顿、发热、SurfaceSyncGroup 超时）。
+  override fun onVisibilityChanged(changedView: android.view.View, visibility: Int) {
+    super.onVisibilityChanged(changedView, visibility)
+    updateShimmerAnimator()
+  }
+
+  override fun onWindowVisibilityChanged(visibility: Int) {
+    super.onWindowVisibilityChanged(visibility)
+    updateShimmerAnimator()
+  }
+
+  private fun updateShimmerAnimator() {
+    val shouldRun =
+      isAttachedToWindow && visibility == VISIBLE && windowVisibility == VISIBLE
+    if (shouldRun) {
+      if (shimmerAnimator == null) {
+        shimmerAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+          duration = 1200L
+          repeatCount = ValueAnimator.INFINITE
+          repeatMode = ValueAnimator.REVERSE
+          interpolator = LinearInterpolator()
+          addUpdateListener {
+            shimmerPhase = it.animatedValue as Float
+            invalidate()
+          }
+          start()
+        }
+      }
+    } else {
+      shimmerAnimator?.cancel()
+      shimmerAnimator = null
+    }
   }
 
   override fun onDraw(canvas: Canvas) {

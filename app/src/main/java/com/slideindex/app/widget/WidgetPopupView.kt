@@ -194,8 +194,6 @@ class WidgetPopupCardLayout(
      * 只按 index 的话，前面删掉一页就会把用户正在看的页顶到别的页上。
      */
     private var currentPageId: String? = pages.getOrNull(currentPageIndex)?.id?.toString()
-    /** 应用/快捷方式/动作格子是否显示名称（全局设置，见 WidgetPanelSettings.widgetPanelShowLabels）。 */
-    private var showLabels = settings.widgetPanelShowLabels
 
     private val headerTextView: TextView
     /**
@@ -436,20 +434,9 @@ class WidgetPopupCardLayout(
 
     fun updateSettings(newSettings: AppSettings) {
         settings = newSettings
-        val nextShowLabels = newSettings.widgetPanelShowLabels
-        if (showLabels != nextShowLabels) {
-            showLabels = nextShowLabels
-            applyShowLabelsToCanvases()
-        }
+        // 「显示图标名称」已改为每个面板独立控制（见 WidgetPanelPage.showLabels），
+        // 不再有全局开关需要同步。
         applyCardBackground()
-    }
-
-    /** 全局开关切换后同步已绑定的页（RecyclerView 只复用当前可见的几页）。 */
-    private fun applyShowLabelsToCanvases() {
-        for (i in 0 until recyclerView.childCount) {
-            val scroll = recyclerView.getChildAt(i) as? WidgetPanelNestedScrollView ?: continue
-            (scroll.getChildAt(0) as? WidgetCanvasLayout)?.appLabelsVisible = showLabels
-        }
     }
 
     private fun createFabButton(iconRes: Int, bgColor: Int, onClick: () -> Unit): ImageView {
@@ -751,7 +738,7 @@ class WidgetPopupCardLayout(
                 }
                 onDismiss()
             }
-            canvas.appLabelsVisible = showLabels
+            canvas.appLabelsVisible = page.showLabels
             // 呼出入场动画开关：关掉时与上游一致（一帧建完，无分帧淡入）。
             canvas.chunkedCardBinding = settings.widgetPanelOpenAnimation && !editMode
             // 二级菜单的全局布局（所有容器共用列数/行数/偏移）。

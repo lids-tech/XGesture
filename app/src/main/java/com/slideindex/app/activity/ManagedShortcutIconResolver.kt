@@ -49,6 +49,16 @@ object ManagedShortcutIconResolver {
     ): Drawable? {
         val overridePath = ShortcutIconOverrideStore.iconPath(context, action.payloadKey)
         drawableForIconPath(context, overridePath)?.let { return it }
+        // pi:（完整 Intent 编码）的 payloadKey 是 `i:pi:…`，而导入时图标覆盖按
+        // `intent:pi:…` 存（与 QuickLauncherItem 的身份键同源）——补一次兼容查询。
+        (GestureShortcutPayload.decode(action.payloadKey) as? GestureShortcutPayload.Decoded.IntentShortcut)
+            ?.intentUri
+            ?.takeIf { com.slideindex.app.gesture.IntentParcelCodec.isParcelPayload(it) }
+            ?.let { uri ->
+                ShortcutIconOverrideStore.iconPath(context, "intent:$uri")?.let { path ->
+                    drawableForIconPath(context, path)?.let { return it }
+                }
+            }
         val managed = catalog.findForLaunchShortcut(action.payloadKey)
         if (managed == null) return null
         return drawableForManaged(context, managed)

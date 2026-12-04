@@ -83,6 +83,9 @@ class CreateShortcutTrampolineActivity : ComponentActivity() {
                     putString(EXTRA_RESULT_LABEL, created.label)
                     putString(EXTRA_RESULT_COMPONENT_FLAT, created.componentFlat)
                     putString(EXTRA_RESULT_INTENT_URI, created.intentUri)
+                    // 完整 Intent 编码（pi:）必须一起回传：toUri 丢 extras，
+                    // 宏类快捷方式（MacroDroid/Tasker）的参数全在 extras 里。
+                    putString(EXTRA_RESULT_PARCEL_PAYLOAD, created.parcelPayload)
                     putParcelable(EXTRA_RESULT_SHORTCUT_INTENT, created.shortcutIntent)
                 }
             }
@@ -102,6 +105,7 @@ class CreateShortcutTrampolineActivity : ComponentActivity() {
         internal const val EXTRA_RESULT_LABEL = "result_label"
         internal const val EXTRA_RESULT_COMPONENT_FLAT = "result_component_flat"
         internal const val EXTRA_RESULT_INTENT_URI = "result_intent_uri"
+        internal const val EXTRA_RESULT_PARCEL_PAYLOAD = "result_parcel_payload"
         internal const val EXTRA_RESULT_SHORTCUT_INTENT = "result_shortcut_intent"
 
         fun createIntent(
@@ -126,11 +130,14 @@ class CreateShortcutTrampolineActivity : ComponentActivity() {
                 @Suppress("DEPRECATION")
                 payload.getParcelable(EXTRA_RESULT_SHORTCUT_INTENT)
             }
+            val parcelPayload = payload.getString(EXTRA_RESULT_PARCEL_PAYLOAD)
+                ?: shortcutIntent?.let { com.slideindex.app.gesture.IntentParcelCodec.encode(it) }
             return AppShortcutLoader.CreatedShortcut(
                 hostPackageName = payload.getString(EXTRA_RESULT_HOST_PACKAGE).orEmpty(),
                 label = payload.getString(EXTRA_RESULT_LABEL).orEmpty(),
                 componentFlat = payload.getString(EXTRA_RESULT_COMPONENT_FLAT),
                 intentUri = payload.getString(EXTRA_RESULT_INTENT_URI),
+                parcelPayload = parcelPayload,
                 shortcutIntent = shortcutIntent,
             )
         }
