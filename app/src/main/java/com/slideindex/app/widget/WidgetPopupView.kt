@@ -195,6 +195,15 @@ class WidgetPopupCardLayout(
      */
     private var currentPageId: String? = pages.getOrNull(currentPageIndex)?.id?.toString()
 
+  /**
+   * 下一次 bind 时**不做分帧建卡**的页 id（切页场景）。
+   *
+   * 呼出面板用分帧 + 淡入，观感是"弹出来"；但点格子切页时如果还分帧，
+   * 目标页会先整页空白、再一张张淡入 —— 真机反馈就是"切到第二页是空白的"。
+   * [selectPageById] 设置；[WidgetPageAdapter.onBindViewHolder] 消费一次后清空。
+   */
+  private var suppressChunkedBindPageId: String? = null
+
     private val headerTextView: TextView
     /**
    * 取消所有页面画布中尚未执行的分帧建卡。
@@ -206,6 +215,34 @@ class WidgetPopupCardLayout(
     // 全局代际自增：所有页画布里挂着的递归 post 会自行停下，
     // 不用去遍历 RecyclerView 里当前还挂了哪些页。
     WidgetCanvasLayout.cancelAllPendingBinds()
+  }
+
+  /**
+   * 面板**已经显示**时，动作还要求「打开第 X 页」：直接切过去。
+   *
+   * 以前 `WidgetPopupOverlayWindow.show()` 在这种场景下只 `return true` 什么都不做，
+   * 用户在面板里点「打开小组件面板」格子会显得毫无反应。
+   * 页已删除（找不到 id）就保持当前页。
+   */
+  fun selectPageById(pageId: String?) {
+    if (pageId.isNullOrBlank() || pages.isEmpty()) return
+    val index = pages.indexOfFirst { it.id.toString() == pageId }
+    if (index < 0 || index == currentPageIndex) return
+    currentPageIndex = index
+    currentPageId = pages[index].id.toString()
+    // ⚠️ 只能用瞬时的 scrollToPosition：
+    // smoothScrollToPosition 会先跑滚动动画，而紧接着 applyPageMetrics 会改窗口尺寸，
+    // 两者同时在跑时 RecyclerView 的滚动会被布局打断 —— 真机表现：
+    // 切到第二页空白、从第四页切第二页反而落回第一页。
+    // scrollToPosition 只设置下一帧要定位的页，布局一次到位，不会再被尺寸变化打断。
+    //
+    // 另外这次 bind 要**一帧建完**：呼出用的分帧建卡 + 淡入，切页时看起来就是
+    // "先空白、再一张张淡入"，像页面没内容。切页只让目标页关掉分帧。
+    suppressChunkedBindPageId = pages[index].id.toString()
+    recyclerView.scrollToPosition(index)
+    updateDots()
+    updateHeader()
+    applyPageMetrics(pages[index])
   }
 
   private val recyclerContainer: FrameLayout
@@ -740,7 +777,10 @@ class WidgetPopupCardLayout(
             }
             canvas.appLabelsVisible = page.showLabels
             // 呼出入场动画开关：关掉时与上游一致（一帧建完，无分帧淡入）。
-            canvas.chunkedCardBinding = settings.widgetPanelOpenAnimation && !editMode
+            // 切页（selectPageById）到这里来的 bind 不分帧，页面一次建完。
+            val suppressChunk = suppressChunkedBindPageId == page.id.toString()
+            if (suppressChunk) suppressChunkedBindPageId = null
+            canvas.chunkedCardBinding = settings.widgetPanelOpenAnimation && !editMode && !suppressChunk
             // 二级菜单的全局布局（所有容器共用列数/行数/偏移）。
             canvas.globalSubMenuLayout = com.slideindex.app.widget.WidgetPanelSubMenuConfig(
               columns = settings.widgetSubmenuColumns,

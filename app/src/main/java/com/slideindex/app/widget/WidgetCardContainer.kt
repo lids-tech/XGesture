@@ -489,6 +489,15 @@ class WidgetCardContainer(
           if (item.itemType == ITEM_TYPE_ACTION) {
             val action = com.slideindex.app.launcher.QuickLauncherItemCodec.parseActionPayload(item.intentUri)
             if (action != null) {
+              // 「打开小组件面板」是自反动作：面板已经开着时**直接切页**，不关窗口也不重开窗口。
+              // 之前先 dismiss 再 show 会在同一消息循环里制造「旧清理抹掉新会话」的竞态，
+              // 真机表现：面板显示异常（部分页变全屏）、且再也关不掉。
+              if (action is com.slideindex.app.gesture.GestureAction.WidgetPopupOverlay) {
+                if (com.slideindex.app.overlay.WidgetPopupOverlayWindow.selectPage(action.panelId)) {
+                  return@setOnClickListener
+                }
+                // 面板不在（理论上面板内不会出现）→ 退回下面的正常打开逻辑。
+              }
               com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
               // ⚠️ 必须走和快捷轮盘/浮球同一个执行器：
               // 直接调 AccessibilityService.perform 时，「快捷轮盘 / 快捷启动器 / 小组件面板」

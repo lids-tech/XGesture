@@ -157,7 +157,12 @@ fun WidgetPickerScreen(
   val requestOpenLink = com.slideindex.app.ui.composite.rememberOpenLinkRequester()
   var pendingMacroPick by remember { mutableStateOf<((GestureAction) -> Unit)?>(null) }
   var shellPageVisible by remember { mutableStateOf(false) }
-  val submitConfiguredAction: (GestureAction, String?) -> Unit = { action, label ->
+  var pendingWidgetPanelPick by remember { mutableStateOf<((GestureAction) -> Unit)?>(null) }
+  // 需要在动作提交前读到面板页列表（「打开小组件面板」要绑定具体页），
+  // 所以 settings 提前到这里取。
+  val settingsRepository = com.slideindex.app.ui.compose.rememberSettingsRepository()
+  val appSettings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = com.slideindex.app.settings.AppSettings())
+  fun doSubmitConfiguredAction(action: GestureAction, label: String?) {
     val key = QuickLauncherItemCodec.actionKey(action)
     addedActionKeys = addedActionKeys + key
     when {
@@ -166,6 +171,30 @@ fun WidgetPickerScreen(
       onToggleAction != null -> onToggleAction(action, false)
       else -> onActionSelected?.invoke(action)
     }
+  }
+
+  /**
+   * 「打开小组件面板」动作必须先绑定要打开的具体页。
+   * 悬浮窗版选择器（[com.slideindex.app.overlay.WidgetPickerOverlayWindow]）以前
+   * 直接提交 panelId = ""，真机反馈：添加后点开永远是第一页。
+   * 单页直接绑，多页弹选择；其它动作原样放行。
+   */
+  fun resolveWidgetPanelPage(action: GestureAction, onPicked: (GestureAction) -> Unit) {
+    if (action !is GestureAction.WidgetPopupOverlay || action.panelId.isNotBlank()) {
+      onPicked(action)
+      return
+    }
+    val pages = com.slideindex.app.widget.WidgetPanelDefaults.effectivePages(appSettings.widgetPanelPages)
+    val single = pages.singleOrNull()
+    if (single != null) {
+      onPicked(GestureAction.WidgetPopupOverlay(single.id.toString()))
+      return
+    }
+    pendingWidgetPanelPick = onPicked
+  }
+
+  val submitConfiguredAction: (GestureAction, String?) -> Unit = { action, label ->
+    resolveWidgetPanelPage(action) { resolved -> doSubmitConfiguredAction(resolved, label) }
   }
   val openActionConfig = rememberActionConfigController { action ->
     submitConfiguredAction(action, gestureActionLabelText(context, action))
@@ -181,8 +210,6 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
 )
 
 
-  val settingsRepository = com.slideindex.app.ui.compose.rememberSettingsRepository()
-  val appSettings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = com.slideindex.app.settings.AppSettings())
   if (shellPageVisible) {
     com.slideindex.app.ui.GestureExecuteShellCommandScreen(
       initialCommand = "",
@@ -197,6 +224,35 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
       },
     )
     return
+  }
+
+  val widgetPanelPending = pendingWidgetPanelPick
+  if (widgetPanelPending != null) {
+    val pickPages = com.slideindex.app.widget.WidgetPanelDefaults.effectivePages(appSettings.widgetPanelPages)
+    if (overlayMode) {
+      // 悬浮窗（window type 2038）里弹不了平台 Dialog，只能整块换内容。
+      com.slideindex.app.ui.gesturepicker.WidgetPanelPagePickOverlay(
+        pages = pickPages,
+        initialPageId = null,
+        listHeight = 420.dp,
+        onBack = { pendingWidgetPanelPick = null },
+        onConfirm = { page ->
+          pendingWidgetPanelPick = null
+          widgetPanelPending(GestureAction.WidgetPopupOverlay(page.id.toString()))
+        },
+      )
+      return
+    }
+    com.slideindex.app.ui.gesturepicker.WidgetPanelPagePickDialog(
+      show = true,
+      pages = pickPages,
+      selectedPageId = null,
+      onDismissRequest = { pendingWidgetPanelPick = null },
+      onPick = { page ->
+        pendingWidgetPanelPick = null
+        widgetPanelPending(GestureAction.WidgetPopupOverlay(page.id.toString()))
+      },
+    )
   }
 
   val activityShortcuts = appSettings.activityShortcuts
@@ -736,13 +792,16 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
           onToggleItem = { item, added ->
             val action = QuickLauncherItemCodec.parseActionPayload(item.payload)
             if (action != null) {
-              val key = QuickLauncherItemCodec.actionKey(action)
-              addedActionKeys = if (added) addedActionKeys - key else addedActionKeys + key
-              if (onToggleAction != null) {
-                onToggleAction(action, added)
-              } else if (onActionSelected != null) {
-                onActionSelected(action)
+              fun commit(a: GestureAction) {
+                val key = QuickLauncherItemCodec.actionKey(a)
+                addedActionKeys = if (added) addedActionKeys - key else addedActionKeys + key
+                if (onToggleAction != null) {
+                  onToggleAction(a, added)
+                } else if (onActionSelected != null) {
+                  onActionSelected(a)
+                }
               }
+              if (added) commit(action) else resolveWidgetPanelPage(action) { commit(it) }
             }
           },
           onOpenExecuteShellCommand = { openActionConfig(GestureAction.ExecuteShellCommand("")) },

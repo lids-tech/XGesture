@@ -330,6 +330,21 @@ object WidgetPopupOverlayWindow {
     return true
   }
 
+  /**
+   * 面板内「打开小组件面板」动作：直接切到目标页，**不关窗口也不重开窗口**。
+   *
+   * 以前这条动作走「先 dismiss 再 show」：同一消息循环里新旧会话打架，
+   * 旧会话推迟一帧的清理会砸在新窗口上（真机表现：面板显示异常、僵尸窗口关不掉）。
+   * 这里只让面板内部翻页，窗口一个都不动，时序竞态从根上消失。
+   *
+   * @return false 表示面板当前不在（调用方退回正常「打开面板」逻辑）。
+   */
+  fun selectPage(pageId: String?): Boolean {
+    val card = cardLayout ?: return false
+    card.selectPageById(pageId)
+    return true
+  }
+
   fun dismiss() {
     if (Looper.myLooper() != Looper.getMainLooper()) {
       mainHandler.post { dismiss() }

@@ -38,6 +38,7 @@ open class ClipboardListenerService : IClipboardListenerService.Stub() {
         stopped = false
         isRootMode = useRoot
         this.useHiddenApi = useHiddenApi
+        killLeftoverListenerProcesses()
         val success = if (useHiddenApi) {
             tryRunProcess(callback, useRoot, filePath)
         } else {
@@ -46,6 +47,35 @@ open class ClipboardListenerService : IClipboardListenerService.Stub() {
         if (!success) {
             Log.d(tag, "listener error, useHiddenApi=$useHiddenApi")
         }
+    }
+
+    /**
+     * 起新的监听子进程前，清掉可能已经孤儿化的旧监听进程。
+     *
+     * 本服务跑在 Shizuku 用户服务进程里（shell / root uid）：用户服务进程被系统杀掉时，
+     * 它起的 `logcat` / `app_process` 子进程会孤儿化（ppid=1）继续常驻，一直读日志流。
+     * 宿主侧 `ClipboardMonitorForegroundService.killLeftoverListenerProcesses()` 在 **app 进程
+     * uid** 里执行同样的 pkill —— 杀不掉 shell uid 的孤儿（权限不足，等于白杀）。
+     * 只有这里（同 uid）的 pkill 才真正清得掉。
+     *
+     * 真机抓到的现场（2026-12-04）：38 个 shell uid 的孤儿 `logcat -T ... ClipboardService:E`
+     * 同时常驻，logd 被拖到 ~25% CPU、累计 460+ 分钟，表现为整机越来越卡、GPU 模糊全部消失。
+     * 时间戳与我们每次装包重启 app 的时刻一一对应 —— 即"服务重启一次就漏一个"。
+     */
+    private fun killLeftoverListenerProcesses() {
+        val pattern = if (useHiddenApi) {
+            LISTENER_ZIP_ASSET
+        } else {
+            // 精确匹配本服务的 logcat 命令行（logcat -T <timestamp> ClipboardService:E *:S），
+            // 避免误杀其它工具的同名参数。
+            "logcat -T .* ClipboardService:E"
+        }
+        runCatching {
+            ProcessBuilder("sh", "-c", "pkill -f '$pattern' || true")
+                .redirectErrorStream(true)
+                .start()
+                .waitFor()
+        }.onFailure { Log.w(tag, "kill leftover listeners failed (pattern=$pattern)", it) }
     }
 
     private fun tryRunProcess(
