@@ -158,7 +158,8 @@ object WidgetPopupOverlayWindow {
       root = retainedRoot
       card = retainedCard
       // 重装设置与页数据（releaseAllPageViews 已把 adapter/页数据拆掉）。
-      card.rebindForReuse(settings, initialPageIndex)
+      // 镜像跟着本次呼出侧重设：不变的话左边呼出会沿用上次右边的非镜像布局。
+      card.rebindForReuse(settings, initialPageIndex, mirrored = side == PanelSide.LEFT)
       root.visibility = View.VISIBLE
     } else {
       root = WidgetPopupRootLayout(hostContext, onDismissOutside = { dismiss() })

@@ -302,6 +302,23 @@ fun QuickWheelOverlayContent(
             hoverToken++
             // 「划过容器」的触觉：只在命中目标真的变化时震，同一容器内微动不重复。
             hapticSlotEnter(hit)
+            // 持续触发没有独立的「按下」事件：首次 move 常常还落在轮盘外/中心空白上，
+            // 只靠 pressAt 会漏掉之后「滑进容器」那一下 —— 真机反馈就是「触摸触发要等松手」。
+            // 因此外部模式下把「滑入容器」也当作触摸触发的时机（与跟手高亮同一套命中判定）。
+            if (externalTracking) {
+                val entered = slotOf(hit)
+                if (entered != null && entered.isConfigured &&
+                    entered.tapTrigger == QuickWheelTapTrigger.ON_TOUCH
+                ) {
+                    // 先清空悬停：避免计时器之后把这个容器再判成长按目标（它会二次执行）。
+                    hoverHit = QuickWheelHit.NONE
+                    hoverToken++
+                    hapticConfirm()
+                    onExecuteTap(entered)
+                    onDismiss()
+                    return
+                }
+            }
         }
         // 二级展开时是否收起，交给引擎的纯判定（便于单测）：
         // 命中父容器 / 任意二级容器 → 保持；其余命中 → 只有真正离开「父容器 + 全部二级容器」

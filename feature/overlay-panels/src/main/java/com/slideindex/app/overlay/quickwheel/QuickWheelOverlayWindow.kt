@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -617,7 +618,22 @@ object QuickWheelOverlayWindow {
         }
         // ⚠️ 先收起轮盘再执行：「全局复制」执行后**立刻**截屏分析，轮盘还没收掉就会被拍进截图，
         // 界面会出现一排排轮盘容器的空方块（真机反馈）。只针对它加这一步，其它动作行为不变。
-        val needsCleanScreen = action.type == GestureActionType.UNIVERSAL_COPY
+        //
+        // 返回 / Home / 最近任务（含「模拟按键 → 返回键/Home/多任务」）同理必须**先收起**：
+        // 这些动作最终由无障碍 `GLOBAL_ACTION_BACK` 或 `input keyevent` 注入系统按键，注入时如果
+        // 轮盘窗口还挂在视窗里（它是 NOT_FOCUSABLE 的浮窗，但挂着 `OverlayViewBackHandler`），
+        // BACK 会被轮盘窗自己的返回链消费掉 —— 真机表现就是「动作好像执行了（轮盘退出了），
+        // 但下面那个 App 没返回」。所以这几类动作先收起、等一帧再注入，让按键真的落到下层 App。
+        val needsCleanScreen = action.type == GestureActionType.UNIVERSAL_COPY ||
+            action.type == GestureActionType.BACK ||
+            action.type == GestureActionType.HOME ||
+            action.type == GestureActionType.RECENTS ||
+            (action is GestureAction.SimulateKeyEvent &&
+                action.keyCode in intArrayOf(
+                    KeyEvent.KEYCODE_BACK,
+                    KeyEvent.KEYCODE_HOME,
+                    KeyEvent.KEYCODE_APP_SWITCH,
+                ))
 
         val runAction = {
             runCatching {

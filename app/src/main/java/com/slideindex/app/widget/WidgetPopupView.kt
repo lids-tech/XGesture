@@ -177,8 +177,8 @@ class WidgetPopupCardLayout(
     /** 打开时停在哪一页（动作里指定的页 index）；越界按第 0 页处理。 */
     initialPageIndex: Int = 0,
     private val onDismiss: () -> Unit,
-    /** 从左边缘呼出 → 主格子 / 二级菜单镜像布局。 */
-    private val isMirrored: Boolean = false,
+    /** 从左边缘呼出 → 主格子 / 二级菜单镜像布局。复用窗口时按本次呼出侧更新。 */
+    private var isMirrored: Boolean = false,
     private val onSavePages: (List<WidgetPanelPage>) -> Unit,
 ) : FrameLayout(context) {
 
@@ -291,8 +291,11 @@ class WidgetPopupCardLayout(
    * 这里按 init 的原样装回并重新绑定页数据 —— 等价于一次全新 bind，
    * 但复用同一个窗口/ViewRootImpl，避免"每次新建窗口泄漏一套 VRI + UI 骨架"。
    */
-  fun rebindForReuse(newSettings: AppSettings, pageIndex: Int) {
+  fun rebindForReuse(newSettings: AppSettings, pageIndex: Int, mirrored: Boolean) {
     settings = newSettings
+    // 复用同一个窗口时，呼出侧可能和上次不同（左↔右），镜像必须跟着本次呼出重设：
+    // isMirrored 只在构造时传一次的话，左边呼出会沿用上次右边的非镜像布局。
+    isMirrored = mirrored
     pages = WidgetPanelDefaults.effectivePages(newSettings.widgetPanelPages)
       .map { WidgetPanelGridLogic.fitPageToGrid(it) }
       .toMutableList()
