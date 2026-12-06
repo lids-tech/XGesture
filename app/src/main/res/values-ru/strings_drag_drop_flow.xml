@@ -95,6 +95,8 @@
     <string name="drag_drop_flow_convert_empty">Текст не распознан</string>
     <string name="drag_drop_flow_toast_image_generated">Изображение создано, открыто окно отправки</string>
     <string name="drag_drop_flow_toast_image_generate_failed">Не удалось преобразовать текст в изображение</string>
+    <string name="drag_drop_flow_toast_converted_to_text">Преобразовано в текст</string>
+    <string name="drag_drop_flow_toast_converted_to_image">Преобразовано в изображение</string>
     <string name="drag_drop_flow_section_global_press">Глобальное перетаскивание с удержанием (Shizuku)</string>
     <string name="drag_drop_flow_global_press_title">Включить глобальное перетаскивание с удержанием</string>
     <string name="drag_drop_flow_global_press_summary">Отслеживает глобальные касания через Shizuku, прерывает исходное приложение при удержании, считывает текст и открывает панель потока</string>
@@ -111,4 +113,9 @@
     <string name="drag_drop_flow_global_press_whitelist_summary">Включено приложений: %1$d</string>
     <string name="drag_drop_flow_global_press_need_shizuku">Для глобального перетаскивания с удержанием требуется разрешение Shizuku</string>
     <string name="file_share_engine_add_target">Добавить цель для отправки</string>
+    <!-- 2026-12-05：流转栏「保存图片」与内置动作顺序补齐多语（与 values-zh 对齐） -->
+    <string name="drag_drop_flow_action_order_title">Порядок встроенных действий</string>
+    <string name="drag_drop_flow_action_save_image">Сохранить изображение</string>
+    <string name="drag_drop_flow_toast_image_saved">Изображение сохранено</string>
+    <string name="drag_drop_flow_toast_image_saved_temporary">Сохранено; будет удалено через 5 минут</string>
 </resources>

@@ -102,6 +102,8 @@ fun SettingsCardScope.SettingExpandableRow(
     expanded: Boolean,
     enabled: Boolean = true,
     onExpandedChange: (Boolean) -> Unit,
+    /** 标题行右侧、箭头之前的附加控件（如开关）。 */
+    endActions: (@Composable () -> Unit)? = null,
     expandedContent: @Composable () -> Unit,
 ) {
     SettingsCardRow(key = "$title-expandable") { position ->
@@ -117,6 +119,10 @@ fun SettingsCardScope.SettingExpandableRow(
                 enabled = enabled,
                 onClick = { if (enabled) onExpandedChange(!expanded) },
                 endActions = {
+                    if (endActions != null) {
+                        endActions()
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
@@ -149,6 +155,8 @@ fun SettingsCardScope.SettingExpandableSwitchRow(
     checked: Boolean,
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
+    /** false = 开关**关掉**时展开（例如「跟随全局」关闭后才出现自定义项）。 */
+    expandWhenChecked: Boolean = true,
     expandedContent: @Composable () -> Unit,
 ) {
     SettingsCardRow(key = title) { position ->
@@ -161,8 +169,9 @@ fun SettingsCardScope.SettingExpandableSwitchRow(
                 onCheckedChange = onCheckedChange,
                 startAction = icon?.let { { SettingIconContainer { it(title) } } },
             )
+            val expanded = if (expandWhenChecked) checked else !checked
             AnimatedVisibility(
-                visible = checked && enabled,
+                visible = expanded && enabled,
                 enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
                 exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
             ) {

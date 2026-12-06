@@ -66,11 +66,10 @@ fun NavEntryBuilder.notificationNavEntries(ctx: MainNavContext) {
                 messageSettings.hasAnyStyleEnabled(),
             messageReminderSettings = messageSettings,
             notificationHistoryCount = visibleHistoryCount,
+            onBack = { ctx.navigateBackTo(AppNavKey.ExtensionHub) },
             onOpenNotificationHistory = { ctx.navigate(AppNavKey.NotificationHistory) },
             onOpenOtpHub = { ctx.navigate(AppNavKey.OtpHub) },
             onOpenMessageReminder = { ctx.navigate(AppNavKey.MessageReminder) },
-            bottomContentPadding = ctx.rootBottomContentPadding,
-            bottomNavReselectCount = ctx.bottomNavReselectCount,
         )
     }
 
@@ -80,7 +79,7 @@ fun NavEntryBuilder.notificationNavEntries(ctx: MainNavContext) {
         NotificationHistoryScreen(
             viewModel = viewModel,
             listenerEnabled = permissions.notificationListenerEnabled,
-            onBack = { ctx.navigateBackTo(AppNavKey.NotificationHub) },
+            onBack = { ctx.navigateBack() },
             onOpenRules = { ctx.navigate(AppNavKey.NotificationFilterRules) },
             onOpenSettings = { ctx.navigate(AppNavKey.NotificationFilterSettings) },
             onRequestListenerAccess = { ctx.openNotificationListenerSettings() },
@@ -143,7 +142,7 @@ fun NavEntryBuilder.notificationNavEntries(ctx: MainNavContext) {
             settings = messageSettings,
             notificationListenerEnabled = permissions.notificationListenerEnabled,
             bottomContentPadding = ctx.rootBottomContentPadding,
-            onBack = { ctx.navigateBackTo(AppNavKey.NotificationHub) },
+            onBack = { ctx.navigateBack() },
             onEnabledChange = viewModel::setMessageReminderEnabled,
             onInterceptNotificationsChange = viewModel::setMessageInterceptNotifications,
             onOpenLastMessageOnUnlockChange = viewModel::setMessageOpenLastOnUnlock,
@@ -480,7 +479,7 @@ fun NavEntryBuilder.notificationNavEntries(ctx: MainNavContext) {
         OtpHubScreen(
             settings = settings,
             accessibilityGranted = permissions.accessibilityGranted,
-            onExit = { ctx.navigateBackTo(AppNavKey.NotificationHub) },
+            onExit = { ctx.navigateBack() },
             onRequestAccessibility = requestAccessibility,
             onOpenExtraction = { ctx.navigate(AppNavKey.OtpExtraction) },
             onOpenAutoFill = { ctx.navigate(AppNavKey.OtpAutoFill) },

@@ -578,6 +578,11 @@ fun NavEntryBuilder.homeNavEntries(ctx: MainNavContext) {
             onShowSelectedNameChange = viewModel::setCornerGestureShowSelectedName,
             onShowEditButtonChange = viewModel::setCornerGestureShowEditButton,
             onSelectedHintIconSizeChange = viewModel::setCornerGestureSelectedHintIconSizeDp,
+            onBackgroundStyleChange = viewModel::setCornerGestureBackgroundStyle,
+            onBlurDpChange = viewModel::setCornerGestureBlurDp,
+            onDimPercentChange = viewModel::setCornerGestureDimPercent,
+            onFollowGlobalMaterialChange = viewModel::setCornerGestureFollowGlobalMaterial,
+            onBlurWheelOnlyChange = viewModel::setCornerGestureBlurWheelOnly,
         )
     }
 

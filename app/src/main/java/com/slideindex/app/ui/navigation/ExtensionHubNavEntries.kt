@@ -25,7 +25,11 @@ import com.slideindex.app.gesture.GestureActionPermissionAuditor
 import com.slideindex.app.gesture.GestureActionType
 import com.slideindex.app.settings.AppSettings
 import com.slideindex.app.ui.ActionCenterCatalog
+import com.slideindex.app.activity.ActivityShortcutFileSupport
+import com.slideindex.app.activity.ActivityShortcutImageSupport
 import com.slideindex.app.ui.ActionCenterScreen
+import com.slideindex.app.ui.LibraryScreen
+import com.slideindex.app.ui.viewmodel.ActivityShortcutPickerViewModel
 import com.slideindex.app.ui.ActionDetailScreen
 import com.slideindex.app.ui.AppCarouselSwitcherSettingsScreen
 import com.slideindex.app.ui.CloudBackupScreen
@@ -66,6 +70,7 @@ import com.slideindex.app.ui.viewmodel.CloudBackupViewModel
 import com.slideindex.app.ui.viewmodel.CloudStorageSettingsViewModel
 import com.slideindex.app.ui.viewmodel.DiagnosticLogViewModel
 import com.slideindex.app.ui.viewmodel.ExtensionHubViewModel
+import com.slideindex.app.ui.viewmodel.NotificationHubViewModel
 import com.slideindex.app.ui.viewmodel.ExtensionSettingsViewModel
 import com.slideindex.app.ui.viewmodel.HomeDetailSettingsViewModel
 import com.slideindex.app.ui.viewmodel.MultiTouchGestureViewModel
@@ -82,35 +87,35 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
         val permissions = ctx.collectPermissions()
         val viewModel: ExtensionHubViewModel = hiltViewModel()
         val hubSettings by viewModel.extensionHubSettings.collectAsStateWithLifecycle()
-        val gestureSettings by viewModel.gestureSettings.collectAsStateWithLifecycle()
         val stashEntryCount by viewModel.stashEntryCount.collectAsStateWithLifecycle()
+        // 消息中心并入扩展后，这一屏直接复用消息页的统计口径（提醒开关 / 滤盒条数）。
+        val messageViewModel: NotificationHubViewModel = hiltViewModel()
+        val messageSettings by messageViewModel.messageReminderSettings.collectAsStateWithLifecycle()
+        val visibleHistoryCount by messageViewModel.visibleHistoryCount.collectAsStateWithLifecycle()
         ExtensionHubScreen(
             settings = hubSettings,
-            gestureActive = ctx.gestureActive(gestureSettings.serviceEnabled, permissions),
             stashEntryCount = stashEntryCount,
+            messageReminderEnabled = messageSettings.enabled &&
+                messageSettings.hasAnyStyleEnabled(),
+            messageReminderSettings = messageSettings,
+            notificationHistoryCount = visibleHistoryCount,
+            notificationListenerEnabled = permissions.notificationListenerEnabled,
             bottomContentPadding = ctx.rootBottomContentPadding,
             bottomNavReselectCount = ctx.bottomNavReselectCount,
-            onOpenActionCenter = { ctx.navigate(AppNavKey.ActionCenter) },
-            onOpenLayoutSettings = { ctx.navigate(AppNavKey.HomeLayout) },
-            onOpenQuickLauncher = { ctx.navigate(AppNavKey.QuickLauncher) },
-            onOpenQuickWheel = { ctx.navigate(AppNavKey.QuickWheelList) },
-            onOpenHoneycombLauncher = { ctx.navigate(AppNavKey.HoneycombLauncher) },
-            onOpenRingLauncher = { ctx.navigate(AppNavKey.RingLauncherSettings) },
-            onOpenHolographicLauncher = { ctx.navigate(AppNavKey.HolographicLauncherSettings) },
-            onOpenActivityShortcuts = { ctx.navigate(AppNavKey.ActivityShortcuts) },
+            onOpenMessageReminder = { ctx.navigate(AppNavKey.MessageReminder) },
+            onOpenNotificationHistory = { ctx.navigate(AppNavKey.NotificationHistory) },
+            onOpenOtpHub = { ctx.navigate(AppNavKey.OtpHub) },
             onOpenExternalInvocations = { ctx.navigate(AppNavKey.ExtensionExternalInvocations) },
-            onOpenShellCommands = { ctx.navigate(AppNavKey.ShellCommands) },
-            onOpenWidgetPanel = { ctx.navigate(AppNavKey.WidgetPanel) },
             onOpenStashClipboard = { ctx.navigate(AppNavKey.StashClipboard) },
             onOpenDragDropFlow = { ctx.navigate(AppNavKey.DragDropFlowSettings) },
             onOpenShareSheet = { ctx.navigate(AppNavKey.ShareSheetSettings) },
             onOpenFreezer = { ctx.navigate(AppNavKey.ExtensionFreezer) },
+            onOpenWidgetPanel = { ctx.navigate(AppNavKey.WidgetPanel) },
             onOpenMacro = { ctx.navigate(AppNavKey.MacroList) },
             onOpenCompositePresets = { ctx.navigate(AppNavKey.ExtensionCompositePresets) },
             onOpenSettingsBackup = { ctx.navigate(AppNavKey.ExtensionBackup) },
             onOpenNativeEnginePacks = { ctx.navigate(AppNavKey.NativeEnginePacks) },
             onOpenDiagnosticLogs = { ctx.navigate(AppNavKey.ExtensionDiagnosticLogs) },
-            onOpenShortcutTest = { ctx.navigate(AppNavKey.ExtensionShortcutTest) },
             onOpenLinkDispatch = { ctx.navigate(AppNavKey.LinkDispatchSettings) },
             onOpenIconLibrary = { ctx.navigate(AppNavKey.GlobalIconLibrary) },
             onOpenIconTheme = { ctx.navigate(AppNavKey.IconThemeSettings) },
@@ -183,10 +188,34 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
     }
 
     hiltEntry<AppNavKey.ActionCenter> {
-        ActionCenterScreen(
-            onBack = { ctx.navigateBack() },
+        val viewModel: ExtensionSettingsViewModel = hiltViewModel()
+        val pickerViewModel: ActivityShortcutPickerViewModel = hiltViewModel(ctx.activity)
+        val gestureSettings by viewModel.gestureSettings.collectAsStateWithLifecycle()
+        val settings = gestureSettings.toMinimalAppSettings()
+        LibraryScreen(
+            bottomContentPadding = ctx.rootBottomContentPadding,
+            bottomNavReselectCount = ctx.bottomNavReselectCount,
             onOpenActionDetail = { action ->
                 ctx.navigate(AppNavKey.ActionDetail(action.type.name))
+            },
+            savedShortcuts = settings.activityShortcuts,
+            onSaveShortcuts = viewModel::setActivityShortcuts,
+            activityShortcutSettings = settings,
+            onAddDirectShortcut = { ctx.navigate(AppNavKey.ActivityShortcutPickApp) },
+            onAddDirectAppShortcut = { ctx.navigate(AppNavKey.ActivityShortcutPickAppShortcut) },
+            onAddDirectShellCommand = { ctx.navigate(AppNavKey.ActivityShortcutPickShell) },
+            onAddDirectImage = { ctx.navigate(AppNavKey.ActivityShortcutAddImage) },
+            onAddDirectFile = { ctx.navigate(AppNavKey.ActivityShortcutAddFile) },
+            onOpenDirectPresets = { ctx.navigate(AppNavKey.ActivityShortcutPresets) },
+            onEditDirectShortcut = { shortcut ->
+                pickerViewModel.consume()
+                if (ActivityShortcutImageSupport.isImageShortcut(shortcut)) {
+                    ctx.navigate(AppNavKey.ActivityShortcutEditImage(shortcut.id))
+                } else if (ActivityShortcutFileSupport.isFileShortcut(shortcut)) {
+                    ctx.navigate(AppNavKey.ActivityShortcutEditFile(shortcut.id))
+                } else {
+                    ctx.navigate(AppNavKey.ActivityShortcutEdit(shortcut.id))
+                }
             },
         )
     }
@@ -216,6 +245,18 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
                 onTaskSwitcherCloseModeChange = viewModel::setTaskSwitcherCloseMode,
                 previousAppMode = settings.previousAppMode,
                 onPreviousAppModeChange = viewModel::setPreviousAppMode,
+                screenshotTrimStatusBar = settings.screenshotTrimStatusBar,
+                onScreenshotTrimStatusBarChange = viewModel::setScreenshotTrimStatusBar,
+                screenOffAnimationEnabled = settings.screenOffAnimationEnabled,
+                onScreenOffAnimationEnabledChange = viewModel::setScreenOffAnimationEnabled,
+                screenOffAnimationStyle = settings.screenOffAnimationStyle,
+                onScreenOffAnimationStyleChange = viewModel::setScreenOffAnimationStyle,
+                screenOffAnimationDurationMs = settings.screenOffAnimationDurationMs,
+                onScreenOffAnimationDurationChange = viewModel::setScreenOffAnimationDurationMs,
+                remindPresetMinutes = settings.remindPresetMinutes,
+                onRemindPresetMinutesChange = viewModel::setRemindPresetMinutes,
+                remindUseSystemTimer = settings.remindUseSystemTimer,
+                onRemindUseSystemTimerChange = viewModel::setRemindUseSystemTimer,
                 appCarouselSwitcher = settings.appCarouselSwitcher,
                 onAppCarouselSwitcherChange = viewModel::setAppCarouselSwitcherSettings,
                 freeWindowSwapExisting = settings.freeWindowSwapExisting,
@@ -252,6 +293,7 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
             onRingOffsetYChange = viewModel::setDragDropFlowRingOffsetYDp,
             onHapticChange = viewModel::setDragDropFlowHapticEnabled,
             onActionsInlineChange = viewModel::setDragDropFlowActionsInline,
+            onActionOrderChange = viewModel::setDragDropFlowActionOrder,
             onGlobalPressEnabledChange = viewModel::setDragDropFlowGlobalPressEnabled,
             onGlobalPressTimeoutChange = viewModel::setDragDropFlowGlobalPressTimeout,
             onGlobalPressVibrateChange = viewModel::setDragDropFlowGlobalPressVibrate,
@@ -305,17 +347,6 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
 
     hiltEntry<AppNavKey.IconThemeSettings> {
         com.slideindex.app.ui.IconThemeSettingsScreen(
-            onBack = { ctx.navigateBackTo(AppNavKey.ExtensionHub) },
-        )
-    }
-
-    hiltEntry<AppNavKey.ExtensionShortcutTest> {
-        val viewModel: ExtensionSettingsViewModel = hiltViewModel()
-        val gestureSettings by viewModel.gestureSettings.collectAsStateWithLifecycle()
-        val settings = gestureSettings.toMinimalAppSettings()
-        ShortcutTestScreen(
-            shortcuts = settings.activityShortcuts,
-            onSaveShortcuts = viewModel::setActivityShortcuts,
             onBack = { ctx.navigateBackTo(AppNavKey.ExtensionHub) },
         )
     }

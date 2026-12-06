@@ -325,6 +325,9 @@
     <string name="drag_drop_flow_action_pin">Pin to screen</string>
     <string name="drag_drop_flow_action_text_to_image">Convert to image</string>
     <string name="drag_drop_flow_target_copy_image">Copy image</string>
+    <string name="drag_drop_flow_action_save_image">Save image</string>
+    <string name="drag_drop_flow_toast_image_saved">Image saved</string>
+    <string name="drag_drop_flow_toast_image_saved_temporary">Saved; will be deleted in 5 minutes</string>
     <string name="drag_drop_flow_target_share_image">Share image</string>
     <string name="drag_drop_flow_target_share_file">Share file</string>
     <string name="drag_drop_flow_target_translate">Translate</string>
@@ -345,6 +348,10 @@
     <string name="drag_drop_flow_toast_ocr_unavailable">No OCR engine is available</string>
     <string name="drag_drop_flow_toast_image_generated">Image generated and share opened</string>
     <string name="drag_drop_flow_toast_image_generate_failed">Failed to convert text to image</string>
+    <string name="drag_drop_flow_converting_to_text">Recognizing text from image…</string>
+    <string name="drag_drop_flow_converting_to_image">Converting to image…</string>
+    <string name="drag_drop_flow_toast_converted_to_text">Converted to text</string>
+    <string name="drag_drop_flow_toast_converted_to_image">Converted to image</string>
     <string name="shortcut_panel_open_failed">Could not open panel. Make sure XGesture is enabled.</string>
     <string name="clipboard_float_paste_failed">Paste failed. No pasteable input field found.</string>
     <string name="clipboard_float_paste_no_window">Paste failed. No active input window found.</string>
@@ -756,11 +763,11 @@
     <string name="drag_drop_flow_action_convert_to_text">Convert to text</string>
     <string name="drag_drop_flow_action_convert_to_image">Convert to image</string>
     <string name="drag_drop_flow_convert_empty">No text recognized</string>
-    <string name="pick_word_granularity_word">分词</string>
-    <string name="pick_word_granularity_character">按字</string>
-    <string name="clipboard_float_multi_select">多选</string>
-    <string name="clipboard_float_selected_count">已选 %1$d 条</string>
-    <string name="clipboard_float_select_all">全选</string>
-    <string name="clipboard_float_delete_selected">删除</string>
-    <string name="clipboard_float_selection_done">完成</string>
+    <string name="pick_word_granularity_word">Words</string>
+    <string name="pick_word_granularity_character">Characters</string>
+    <string name="clipboard_float_multi_select">Select multiple</string>
+    <string name="clipboard_float_selected_count">%1$d selected</string>
+    <string name="clipboard_float_select_all">Select all</string>
+    <string name="clipboard_float_delete_selected">Delete</string>
+    <string name="clipboard_float_selection_done">Done</string>
 </resources>

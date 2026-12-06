@@ -36,6 +36,7 @@
     <string name="drag_drop_flow_image_engines_summary">拖拽图片时呼出的以图搜图及购物、社交分享目标</string>
     <string name="drag_drop_flow_file_engines_title">文件分享引擎</string>
     <string name="drag_drop_flow_file_engines_summary">管理拖拽音频或文件时的流转分享应用与排序</string>
+    <string name="drag_drop_flow_action_order_title">内置动作顺序</string>
     <string name="drag_drop_flow_guide">• 触发方式：在支持系统拖拽的应用里长按文字或图片拖起，屏幕边缘会滑出流转栏；不是所有 App 都支持——长按只弹菜单就说明拖不起来。\n• 边缘滚动：当引擎项目较多时，拖拽至流转栏两侧边缘即可自动平滑滚动。\n• 放弃与取消：拖动到「取消」按钮松手，可直接取消本次流转且不打扰原应用；拖至「恢复」可保持原状态。</string>
 
     <!-- 扩展中心入口状态副标题 -->
@@ -72,6 +73,9 @@
     <!-- 流转目标 -->
     <string name="drag_drop_flow_target_image_search">以图搜图</string>
     <string name="drag_drop_flow_target_copy_image">复制图片</string>
+    <string name="drag_drop_flow_action_save_image">保存图片</string>
+    <string name="drag_drop_flow_toast_image_saved">已保存图片</string>
+    <string name="drag_drop_flow_toast_image_saved_temporary">已保存，5 分钟后自动删除</string>
     <string name="drag_drop_flow_target_share_image">分享图片</string>
     <string name="drag_drop_flow_target_share_file">分享文件</string>
     <string name="drag_drop_flow_target_translate">翻译</string>
@@ -82,7 +86,6 @@
     <string name="drag_drop_flow_toast_cancelled">已取消拖拽</string>
     <string name="drag_drop_flow_toast_restored">已恢复</string>
     <string name="drag_drop_flow_toast_image_unreadable">无法读取拖放的图片</string>
-    <string name="drag_drop_flow_need_media_permission">需要「相册访问」权限才能读取拖入的图片，授权后会自动重试</string>
     <string name="drag_drop_flow_toast_file_unreadable">无法读取拖放的文件</string>
     <string name="drag_drop_flow_toast_launch_failed">无法唤起目标应用</string>
     <string name="drag_drop_flow_toast_target_missing">这个目标已不在流转栏里</string>
@@ -94,6 +97,8 @@
     <string name="drag_drop_flow_toast_ocr_unavailable">没有可用的 OCR 引擎</string>
     <string name="drag_drop_flow_toast_image_generated">已生成长图并拉起分享</string>
     <string name="drag_drop_flow_toast_image_generate_failed">文字转图片失败</string>
+    <string name="drag_drop_flow_toast_converted_to_text">已转为文字</string>
+    <string name="drag_drop_flow_toast_converted_to_image">已转为图片</string>
 
     <!-- 全局长按触摸强行拖拽（Shizuku） -->
     <string name="drag_drop_flow_section_global_press">全局长按强行拖拽 (Shizuku)</string>

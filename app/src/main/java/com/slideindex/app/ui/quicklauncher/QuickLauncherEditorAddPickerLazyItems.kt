@@ -113,6 +113,8 @@ fun LazyListScope.quickLauncherAddPickerActionItems(
     liveRingerMode: Int? = null,
     /** 网格列数：自适应计算，默认 4 列（竖屏）；横屏/平板自动扩展。 */
     columns: Int = ACTION_GRID_COLUMNS,
+    /** 非空时只渲染库的该 tab（沿用库的 tab 分类与 subGroups 小标题）；null = 旧行为。 */
+    libraryTab: com.slideindex.app.ui.ActionCenterTab? = null,
 ) {
     if (filtered.isEmpty()) {
         item(key = "actions_empty") {
@@ -126,25 +128,55 @@ fun LazyListScope.quickLauncherAddPickerActionItems(
         return
     }
 
-    val sections = GestureActionCatalog.groupIntoSections(filtered)
+    val actionByType = filtered.associateBy { it.type }
+    val groups: List<Pair<Int, List<GestureAction>>> = if (libraryTab != null) {
+        val tabActions = filtered.filter {
+            com.slideindex.app.ui.ActionCenterCatalog.tabFor(it.type) == libraryTab
+        }
+        if (libraryTab == com.slideindex.app.ui.ActionCenterTab.OTHER) {
+            if (tabActions.isEmpty()) emptyList() else listOf(0 to tabActions)
+        } else {
+            com.slideindex.app.ui.ActionCenterCatalog.subGroups(
+                libraryTab,
+                com.slideindex.app.ui.ActionCenterCatalog.entriesOfTypes(tabActions.map { it.type }),
+                includeFallback = false,
+            ).map { (titleRes, entries) -> titleRes to entries.mapNotNull { actionByType[it.type] } }
+        }
+    } else {
+        GestureActionCatalog.groupIntoSections(filtered).map { it.category.titleRes to it.actions }
+    }
+    if (groups.isEmpty()) {
+        item(key = "ql-actions-empty-tab") {
+            Text(
+                text = stringResource(R.string.search_no_actions),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
+            )
+        }
+        return
+    }
     // 带「操作方式」的动作按「动作族」记已添加：一个面板里同一个开关只留一个模式。
     // 只从 configuredActionKeys 反解，避免再加一个平行参数。
     val boundByType: Map<GestureActionType, GestureAction> = configuredActionKeys.mapNotNull { raw ->
         QuickLauncherItemCodec.parseActionPayload(raw)?.let { parsed -> parsed.type to parsed }
     }.toMap()
-    sections.forEach { section ->
-        item(key = "ql-action-cat-${section.category.name}") {
-            com.slideindex.app.ui.Md3PickerSectionHeader(stringResource(section.category.titleRes))
+    groups.forEachIndexed { groupIndex, (titleRes, actions) ->
+        if (titleRes != 0) {
+            item(key = "ql-action-cat-$groupIndex-$titleRes") {
+                com.slideindex.app.ui.Md3PickerSectionHeader(stringResource(titleRes))
+            }
         }
         // 整个分类封装为一张标准的 MIUIX 大卡片（CardSegment，12dp 外边距），内部整齐排布动作网格
-        item(key = "ql-action-card-${section.category.name}") {
+        item(key = "ql-action-card-$groupIndex-$titleRes") {
             CardSegment(
                 isFirst = true,
                 isLast = true,
                 outerHorizontalPadding = 12.dp,
+                outerBottomPadding = com.slideindex.app.ui.miuix.MiuixCardSpacing.BetweenCards,
                 insidePadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
             ) {
-                val rows = section.actions.chunked(columns)
+                val rows = actions.chunked(columns)
                 rows.forEachIndexed { rowIndex, rowActions ->
                     if (rowIndex > 0) {
                         Spacer(Modifier.height(6.dp))
@@ -174,6 +206,14 @@ fun LazyListScope.quickLauncherAddPickerActionItems(
                         // 组合动作的落库形态是 CompositeRef(id)，和占位动作的 key 对不上；
                         // 这里按产品要求不显示勾选（否则每次都会亮）。
                         false
+                    } else if (
+                        action.type == GestureActionType.WIDGET_POPUP_OVERLAY &&
+                        onRequestWidgetPanel != null
+                    ) {
+                        // 接了选页之后落库正文是页 id，和占位动作的 key 对不上：
+                        // - 单选槽位页按类型显示「已绑定」（点一下仍是重选，onToggleItem 传 false）；
+                        // - 多选添加页不显示勾选，避免「再加一个跳不同页的项」被误判成取消。
+                        if (singleSelect) bound != null else false
                     } else if (modeOptions != null) {
                         bound != null
                     } else {

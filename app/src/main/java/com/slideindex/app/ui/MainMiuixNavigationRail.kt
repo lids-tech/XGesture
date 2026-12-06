@@ -16,9 +16,6 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationRail
 import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationRailState
-import top.yukonga.miuix.kmp.icon.symbol.HomeButton
-import top.yukonga.miuix.kmp.icon.symbol.Notifications
-import top.yukonga.miuix.kmp.icon.symbol.Widget
 
 /** 宽屏玻璃侧栏展开面板占用的起始空间（面板宽 + 外边距）。 */
 val GlassRailContentStartInset = GlassNavigationRailDefaults.ExpandedWidth + GlassNavigationRailDefaults.Margin
@@ -39,28 +36,26 @@ fun MainMiuixNavigationRail(
     state: GlassNavigationRailState,
     modifier: Modifier = Modifier,
 ) {
-    val shakeSelectedIcon = ImageVector.vectorResource(R.drawable.ic_nav_shake)
-    val shakeUnselectedIcon = ImageVector.vectorResource(R.drawable.ic_nav_shake_outlined)
     val destinations = MainBottomNavDestination.entries
 
     val items = listOf(
         GlassNavigationItem(
-            icon = materialSymbol("Home"),
+            icon = miuixNavIcon(MainBottomNavDestination.Home, selected == MainBottomNavDestination.Home),
             label = stringResource(R.string.main_nav_home),
             contentDescription = stringResource(R.string.main_nav_home),
         ),
         GlassNavigationItem(
-            icon = if (selected == MainBottomNavDestination.Shake) shakeSelectedIcon else shakeUnselectedIcon,
+            icon = miuixNavIcon(MainBottomNavDestination.Shake, selected == MainBottomNavDestination.Shake),
             label = stringResource(R.string.main_nav_shake),
             contentDescription = stringResource(R.string.main_nav_shake),
         ),
         GlassNavigationItem(
-            icon = materialSymbol("Notifications"),
-            label = stringResource(R.string.main_nav_notification),
-            contentDescription = stringResource(R.string.main_nav_notification),
+            icon = miuixNavIcon(MainBottomNavDestination.Library, selected == MainBottomNavDestination.Library),
+            label = stringResource(R.string.main_nav_library),
+            contentDescription = stringResource(R.string.main_nav_library),
         ),
         GlassNavigationItem(
-            icon = materialSymbol("Widgets"),
+            icon = miuixNavIcon(MainBottomNavDestination.Extension, selected == MainBottomNavDestination.Extension),
             label = stringResource(R.string.main_nav_extension),
             contentDescription = stringResource(R.string.main_nav_extension),
         ),

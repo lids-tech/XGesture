@@ -23,6 +23,8 @@ data class WidgetPanelUiState(
     val selectedPageIndex: Int = 0,
     val blurEnabled: Boolean = false,
     val blurRadiusDp: Int = 16,
+    /** 面板自己的暗色遮罩浓度（0–60）；仅在关掉「跟随全局材质」后生效。 */
+    val dimPercent: Int = 22,
     val closeOnClickMode: Int = 0,
     /** 图标下方是否显示名称；关闭后只画图标（名称仍用于无障碍朗读）。 */
     val showLabels: Boolean = true,
@@ -35,6 +37,8 @@ data class WidgetPanelUiState(
     val openAnimation: Boolean = true,
     val openAnimationMs: Int = 240,
     val openAnimationTranslateDp: Int = 12,
+    /** 外观是否跟随「悬浮窗材质」；关掉后模糊/半径只认面板自己的设置。 */
+    val followGlobalMaterial: Boolean = true,
     val isGridInteractionActive: Boolean = false,
     val isLoading: Boolean = false,
 ) {
@@ -65,6 +69,7 @@ class WidgetPanelEditorViewModel @Inject constructor(
             selectedPageIndex = safeIndex,
             blurEnabled = currentSettings.widgetPanelBlurEnabled,
             blurRadiusDp = currentSettings.widgetPanelBlurRadiusDp,
+            dimPercent = currentSettings.widgetPanelDimPercent,
             closeOnClickMode = currentSettings.widgetPanelCloseOnClickMode,
             showLabels = currentSettings.widgetPanelShowLabels,
             submenuColumns = currentSettings.widgetSubmenuColumns,
@@ -74,6 +79,7 @@ class WidgetPanelEditorViewModel @Inject constructor(
             openAnimation = currentSettings.widgetPanelOpenAnimation,
             openAnimationMs = currentSettings.widgetPanelOpenAnimationMs,
             openAnimationTranslateDp = currentSettings.widgetPanelOpenAnimationTranslateDp,
+            followGlobalMaterial = currentSettings.widgetPanelFollowGlobalMaterial,
             isGridInteractionActive = gridActive,
             isLoading = false,
         )
@@ -103,9 +109,21 @@ class WidgetPanelEditorViewModel @Inject constructor(
         }
     }
 
+    fun setFollowGlobalMaterial(enabled: Boolean) {
+        launchSettingsWrite {
+            settingsRepository.setWidgetPanelFollowGlobalMaterial(enabled)
+        }
+    }
+
     fun setBlurRadius(radiusDp: Int) {
         launchSettingsWrite {
             settingsRepository.setWidgetPanelBlurRadiusDp(radiusDp)
+        }
+    }
+
+    fun setDimPercent(percent: Int) {
+        launchSettingsWrite {
+            settingsRepository.setWidgetPanelDimPercent(percent)
         }
     }
 

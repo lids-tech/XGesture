@@ -93,6 +93,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.slideindex.app.ui.miuix.MiuixSettingsTipCard
 import com.slideindex.app.R
 import com.slideindex.app.ui.miuix.MiuixConfirmDialog
 import com.slideindex.app.link.BrowserAppOption
@@ -123,6 +124,9 @@ import com.slideindex.app.ui.miuix.MiuixLabeledTextField
 import com.slideindex.app.ui.miuix.MiuixRadioSelectDialog
 import com.slideindex.app.ui.miuix.MiuixTopBarIconButton
 import com.slideindex.app.ui.settings.components.SettingsScreenScaffold
+import com.slideindex.app.ui.miuix.groupedCardItems
+import com.slideindex.app.ui.settings.components.SettingExpandableRow
+import com.slideindex.app.ui.settings.components.SettingsCardScopeContent
 import com.slideindex.app.ui.settings.components.settingsCardScopeItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -192,7 +196,6 @@ fun LinkDispatchSettingsScreen(
     }
 
     // Gevo 风格全折叠仪表盘状态（默认全部折叠）
-    var rulesExpanded by rememberSaveable { mutableStateOf(false) }
     var behaviorExpanded by rememberSaveable { mutableStateOf(false) }
     var fallbackExpanded by rememberSaveable { mutableStateOf(false) }
     var toolsExpanded by rememberSaveable { mutableStateOf(false) }
@@ -203,7 +206,6 @@ fun LinkDispatchSettingsScreen(
     var showBuiltinImportDialog by remember { mutableStateOf(false) }
     var clipboardParsedBackup by remember { mutableStateOf<LinkConfigBackup?>(null) }
     var showExemptsSheet by remember { mutableStateOf(false) }
-    var showExtractsSheet by remember { mutableStateOf(false) }
     var showBrowserPickerSheet by remember { mutableStateOf(false) }
     var showHoldPickerSheet by remember { mutableStateOf(false) }
     var appNamesVersion by remember { mutableStateOf(0) }
@@ -256,11 +258,9 @@ fun LinkDispatchSettingsScreen(
     ) {
         // 页面简述
         item(key = "link_dispatch_desc_tip") {
-            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                MiuixText(
-                    text = "全功能链接分发中枢：支持规则精准重定向、短链深度追踪、指针与屏幕雷达感知，并具备系统默认浏览器与备选兜底能力。",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            Column(modifier = Modifier.padding(bottom = 12.dp)) {
+                MiuixSettingsTipCard(
+                    text = stringResource(R.string.link_dispatch_desc),
                 )
             }
         }
@@ -273,7 +273,7 @@ fun LinkDispatchSettingsScreen(
                 isFirst = true,
                 isLast = true,
                 outerHorizontalPadding = 12.dp,
-                modifier = Modifier.padding(bottom = 8.dp),
+                outerBottomPadding = 12.dp,
             ) {
                 BasicComponent(
                     modifier = Modifier.fillMaxWidth(),
@@ -295,51 +295,31 @@ fun LinkDispatchSettingsScreen(
         // ==========================================
         // 模块 2：【分发与雷达行为】（折叠控制台）
         // ==========================================
-        item(key = "collapsible_block_behavior") {
-            val holdText = if (radarHoverHoldMs == 0) "始终保持" else "${radarHoverHoldMs}ms"
-            val behaviorSummary = "指针: ${if (radarPointer) "开" else "关"} · 屏幕: ${if (radarScreenContent) "开" else "关"} · 停留 $holdText · 小窗: ${if (openInSmallWindow) "开" else "关"}"
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .animateContentSize(animationSpec = tween(250)),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                CardSegment(
-                    isFirst = true,
-                    isLast = !behaviorExpanded,
-                    outerHorizontalPadding = 12.dp,
-                ) {
-                    BasicComponent(
-                        modifier = Modifier.fillMaxWidth(),
-                        title = stringResource(R.string.link_dispatch_behavior_title),
-                        summary = behaviorSummary,
-                        onClick = { behaviorExpanded = !behaviorExpanded },
-                        endActions = {
-                            Icon(
-                                imageVector = if (behaviorExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                contentDescription = null,
-                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                        },
+        groupedCardItems(
+            keyPrefix = "link-behavior",
+            items = listOf(
+                settingsCardScopeItem("block") {
+                    val stateOn = stringResource(R.string.link_dispatch_state_on)
+                    val stateOff = stringResource(R.string.link_dispatch_state_off)
+                    val holdText = if (radarHoverHoldMs == 0) {
+                        stringResource(R.string.link_dispatch_hold_always)
+                    } else {
+                        "${radarHoverHoldMs}ms"
+                    }
+                    val behaviorSummary = stringResource(
+                        R.string.link_dispatch_behavior_summary,
+                        if (radarPointer) stateOn else stateOff,
+                        if (radarScreenContent) stateOn else stateOff,
+                        holdText,
+                        if (openInSmallWindow) stateOn else stateOff,
                     )
-                }
-
-                AnimatedVisibility(
-                    visible = behaviorExpanded,
-                    enter = expandVertically(tween(250)) + fadeIn(),
-                    exit = shrinkVertically(tween(250)) + fadeOut(),
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        CardSegment(
-                            isFirst = false,
-                            isLast = false,
-                            outerHorizontalPadding = 12.dp,
-                        ) {
+                    // 共享折叠卡：点击标题行展开，内容在同卡内动画展开，段间没有空隙。
+                    SettingExpandableRow(
+                        title = stringResource(R.string.link_dispatch_behavior_title),
+                        subtitle = behaviorSummary,
+                        expanded = behaviorExpanded,
+                        onExpandedChange = { behaviorExpanded = it },
+                        expandedContent = {
                             BasicComponent(
                                 modifier = Modifier.fillMaxWidth(),
                                 title = stringResource(R.string.link_dispatch_radar_pointer),
@@ -356,27 +336,20 @@ fun LinkDispatchSettingsScreen(
                                     )
                                 },
                             )
-                        }
+                            val holdDropdownEntry = remember(radarHoverHoldMs) {
+                                DropdownEntry(
+                                    items = holdValues.mapIndexed { idx, ms ->
+                                        DropdownItem(
+                                            text = holdLabels[idx],
+                                            selected = radarHoverHoldMs == ms,
+                                            onClick = {
+                                                scope.launch { LinkRuleRepository.setRadarHoverHoldMs(context, ms) }
+                                            },
+                                        )
+                                    },
+                                )
+                            }
 
-                        val holdDropdownEntry = remember(radarHoverHoldMs) {
-                            DropdownEntry(
-                                items = holdValues.mapIndexed { idx, ms ->
-                                    DropdownItem(
-                                        text = holdLabels[idx],
-                                        selected = radarHoverHoldMs == ms,
-                                        onClick = {
-                                            scope.launch { LinkRuleRepository.setRadarHoverHoldMs(context, ms) }
-                                        },
-                                    )
-                                },
-                            )
-                        }
-
-                        CardSegment(
-                            isFirst = false,
-                            isLast = false,
-                            outerHorizontalPadding = 12.dp,
-                        ) {
                             BasicComponent(
                                 modifier = Modifier.fillMaxWidth(),
                                 title = stringResource(R.string.link_dispatch_radar_hold_title),
@@ -407,13 +380,7 @@ fun LinkDispatchSettingsScreen(
                                     }
                                 },
                             )
-                        }
 
-                        CardSegment(
-                            isFirst = false,
-                            isLast = false,
-                            outerHorizontalPadding = 12.dp,
-                        ) {
                             BasicComponent(
                                 modifier = Modifier.fillMaxWidth(),
                                 title = stringResource(R.string.link_dispatch_radar_screen_title),
@@ -430,13 +397,7 @@ fun LinkDispatchSettingsScreen(
                                     )
                                 },
                             )
-                        }
 
-                        CardSegment(
-                            isFirst = false,
-                            isLast = true,
-                            outerHorizontalPadding = 12.dp,
-                        ) {
                             BasicComponent(
                                 modifier = Modifier.fillMaxWidth(),
                                 title = stringResource(R.string.link_dispatch_small_window_title),
@@ -453,63 +414,29 @@ fun LinkDispatchSettingsScreen(
                                     )
                                 },
                             )
-                        }
-                    }
-                }
-            }
-        }
-
-        // ==========================================
-        // 模块 3：【系统默认与兜底设置】（折叠控制台）
-        // ==========================================
-        item(key = "collapsible_block_fallback") {
-            val fallbackSummary = if (fallbackBrowser.isNullOrBlank()) {
-                "未设兜底备选浏览器（未匹配时现场选择）"
-            } else {
-                "兜底备选: $fallbackAppDisplayName · $fallbackBrowser"
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .animateContentSize(animationSpec = tween(250)),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                CardSegment(
-                    isFirst = true,
-                    isLast = !fallbackExpanded,
-                    outerHorizontalPadding = 12.dp,
-                ) {
-                    BasicComponent(
-                        modifier = Modifier.fillMaxWidth(),
-                        title = stringResource(R.string.link_dispatch_fallback_title),
-                        summary = fallbackSummary,
-                        onClick = { fallbackExpanded = !fallbackExpanded },
-                        endActions = {
-                            Icon(
-                                imageVector = if (fallbackExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                contentDescription = null,
-                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
                         },
                     )
-                }
+                },
+            ),
+        )
 
-                AnimatedVisibility(
-                    visible = fallbackExpanded,
-                    enter = expandVertically(tween(250)) + fadeIn(),
-                    exit = shrinkVertically(tween(250)) + fadeOut(),
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        CardSegment(
-                            isFirst = false,
-                            isLast = false,
-                            outerHorizontalPadding = 12.dp,
-                        ) {
+        // 模块 3：【系统默认与兜底设置】（折叠控制台）
+        // ==========================================
+        groupedCardItems(
+            keyPrefix = "link-fallback",
+            items = listOf(
+                settingsCardScopeItem("block") {
+                    val fallbackSummary = if (fallbackBrowser.isNullOrBlank()) {
+                        "未设兜底备选浏览器（未匹配时现场选择）"
+                    } else {
+                        "兜底备选: $fallbackAppDisplayName · $fallbackBrowser"
+                    }
+                    SettingExpandableRow(
+                        title = stringResource(R.string.link_dispatch_fallback_title),
+                        subtitle = fallbackSummary,
+                        expanded = fallbackExpanded,
+                        onExpandedChange = { fallbackExpanded = it },
+                        expandedContent = {
                             BasicComponent(
                                 modifier = Modifier.fillMaxWidth(),
                                 title = stringResource(R.string.link_dispatch_default_browser_title),
@@ -537,13 +464,7 @@ fun LinkDispatchSettingsScreen(
                                     }
                                 },
                             )
-                        }
 
-                        CardSegment(
-                            isFirst = false,
-                            isLast = !fallbackBrowser.isNullOrBlank(),
-                            outerHorizontalPadding = 12.dp,
-                        ) {
                             BasicComponent(
                                 modifier = Modifier.fillMaxWidth(),
                                 title = stringResource(R.string.link_dispatch_fallback_browser_title),
@@ -571,15 +492,8 @@ fun LinkDispatchSettingsScreen(
                                 } else null,
                                 onClick = { showBrowserPickerSheet = true },
                             )
-                        }
+                            if (fallbackBrowser.isNullOrBlank()) {
 
-                        // 未指定备选浏览器时，弹出选择器支持倒计时控制
-                        if (fallbackBrowser.isNullOrBlank()) {
-                            CardSegment(
-                                isFirst = false,
-                                isLast = !selectorTimerEnabled,
-                                outerHorizontalPadding = 12.dp,
-                            ) {
                                 BasicComponent(
                                     modifier = Modifier.fillMaxWidth(),
                                     title = stringResource(R.string.link_dispatch_selector_timer_title),
@@ -600,30 +514,24 @@ fun LinkDispatchSettingsScreen(
                                         )
                                     },
                                 )
-                            }
+                                if (selectorTimerEnabled) {
+                                    val timerOptions = listOf(3 to "3 秒 (推荐)", 5 to "5 秒", 8 to "8 秒")
+                                    val timerDropdownEntry = remember(selectorTimerSeconds) {
+                                        DropdownEntry(
+                                            items = timerOptions.map { (sec, label) ->
+                                                DropdownItem(
+                                                    text = label,
+                                                    selected = selectorTimerSeconds == sec,
+                                                    onClick = {
+                                                        scope.launch {
+                                                            LinkRuleRepository.setSelectorTimerSeconds(context, sec)
+                                                        }
+                                                    },
+                                                )
+                                            },
+                                        )
+                                    }
 
-                            if (selectorTimerEnabled) {
-                                val timerOptions = listOf(3 to "3 秒 (推荐)", 5 to "5 秒", 8 to "8 秒")
-                                val timerDropdownEntry = remember(selectorTimerSeconds) {
-                                    DropdownEntry(
-                                        items = timerOptions.map { (sec, label) ->
-                                            DropdownItem(
-                                                text = label,
-                                                selected = selectorTimerSeconds == sec,
-                                                onClick = {
-                                                    scope.launch {
-                                                        LinkRuleRepository.setSelectorTimerSeconds(context, sec)
-                                                    }
-                                                },
-                                            )
-                                        },
-                                    )
-                                }
-                                CardSegment(
-                                    isFirst = false,
-                                    isLast = true,
-                                    outerHorizontalPadding = 12.dp,
-                                ) {
                                     BasicComponent(
                                         modifier = Modifier.fillMaxWidth(),
                                         title = stringResource(R.string.link_dispatch_selector_seconds_title),
@@ -638,7 +546,9 @@ fun LinkDispatchSettingsScreen(
                                                         .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.5f))
                                                         .padding(horizontal = 8.dp, vertical = 4.dp),
                                                 ) {
-                                                    val currentLabel = timerOptions.firstOrNull { it.first == selectorTimerSeconds }?.second ?: "${selectorTimerSeconds} 秒"
+                                                    val currentLabel = timerOptions
+                                                        .firstOrNull { it.first == selectorTimerSeconds }?.second
+                                                        ?: "${selectorTimerSeconds} 秒"
                                                     MiuixText(
                                                         text = currentLabel,
                                                         style = MiuixTheme.textStyles.footnote1,
@@ -657,55 +567,25 @@ fun LinkDispatchSettingsScreen(
                                     )
                                 }
                             }
-                        }
-                    }
-                }
-            }
-        }
-
-        // ==========================================
-        // 模块 5：【工具与数据管理】（折叠控制台）
-        // ==========================================
-        item(key = "collapsible_block_tools") {
-            val toolsSummary = "常用模板 · 豁免域名 (${exempts.size}) · 提取 (${extracts.size}) · 备份与还原"
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .animateContentSize(animationSpec = tween(250)),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                CardSegment(
-                    isFirst = true,
-                    isLast = !toolsExpanded,
-                    outerHorizontalPadding = 12.dp,
-                ) {
-                    BasicComponent(
-                        modifier = Modifier.fillMaxWidth(),
-                        title = stringResource(R.string.link_dispatch_tools_title),
-                        summary = toolsSummary,
-                        onClick = { toolsExpanded = !toolsExpanded },
-                        endActions = {
-                            Icon(
-                                imageVector = if (toolsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                contentDescription = null,
-                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
                         },
                     )
-                }
+                },
+            ),
+        )
 
-                AnimatedVisibility(
-                    visible = toolsExpanded,
-                    enter = expandVertically(tween(250)) + fadeIn(),
-                    exit = shrinkVertically(tween(250)) + fadeOut(),
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        CardSegment(isFirst = false, isLast = false, outerHorizontalPadding = 12.dp) {
+        // 模块 5：【工具与数据管理】（折叠控制台）
+        // ==========================================
+        groupedCardItems(
+            keyPrefix = "link-tools",
+            items = listOf(
+                settingsCardScopeItem("block") {
+                    val toolsSummary = "常用模板 · 豁免域名 (${exempts.size}) · 提取 (${extracts.size}) · 备份与还原"
+                    SettingExpandableRow(
+                        title = stringResource(R.string.link_dispatch_tools_title),
+                        subtitle = toolsSummary,
+                        expanded = toolsExpanded,
+                        onExpandedChange = { toolsExpanded = it },
+                        expandedContent = {
                             BasicComponent(
                                 modifier = Modifier.fillMaxWidth(),
                                 title = stringResource(R.string.link_dispatch_templates_title),
@@ -726,9 +606,7 @@ fun LinkDispatchSettingsScreen(
                                 },
                                 onClick = { showBuiltinImportDialog = true },
                             )
-                        }
 
-                        CardSegment(isFirst = false, isLast = false, outerHorizontalPadding = 12.dp) {
                             BasicComponent(
                                 modifier = Modifier.fillMaxWidth(),
                                 title = stringResource(R.string.link_dispatch_exempt_domains_title),
@@ -749,9 +627,7 @@ fun LinkDispatchSettingsScreen(
                                 },
                                 onClick = { showExemptsSheet = true },
                             )
-                        }
 
-                        CardSegment(isFirst = false, isLast = false, outerHorizontalPadding = 12.dp) {
                             BasicComponent(
                                 modifier = Modifier.fillMaxWidth(),
                                 title = stringResource(R.string.link_dispatch_export_clipboard),
@@ -774,9 +650,7 @@ fun LinkDispatchSettingsScreen(
                                     }
                                 },
                             )
-                        }
 
-                        CardSegment(isFirst = false, isLast = true, outerHorizontalPadding = 12.dp) {
                             BasicComponent(
                                 modifier = Modifier.fillMaxWidth(),
                                 title = stringResource(R.string.link_dispatch_import_title),
@@ -797,11 +671,11 @@ fun LinkDispatchSettingsScreen(
                                     }
                                 },
                             )
-                        }
-                    }
-                }
-            }
-        }
+                        },
+                    )
+                },
+            ),
+        )
 
         item(key = "link_dispatch_bottom_spacer") {
             Spacer(Modifier.navigationBarsPadding())
@@ -874,44 +748,6 @@ fun LinkDispatchSettingsScreen(
         },
     )
 
-    // 链接提取正则弹窗
-    LinkExtractsBottomSheet(
-        show = showExtractsSheet,
-        extracts = extracts,
-        onDismissRequest = { showExtractsSheet = false },
-        onAdd = { newExtract ->
-            scope.launch {
-                LinkRuleRepository.updateExtractPatterns(context) { it + newExtract }
-            }
-        },
-        onUpdate = { updated ->
-            scope.launch {
-                LinkRuleRepository.updateExtractPatterns(context) { list ->
-                    list.map { if (it.id == updated.id) updated else it }
-                }
-            }
-        },
-        onDelete = { toDelete ->
-            scope.launch {
-                LinkRuleRepository.updateExtractPatterns(context) { list ->
-                    list.filterNot { it.id == toDelete.id }
-                }
-            }
-        },
-        onToggle = { target, enabled ->
-            scope.launch {
-                LinkRuleRepository.updateExtractPatterns(context) { list ->
-                    list.map { if (it.id == target.id) it.copy(isEnabled = enabled) else it }
-                }
-            }
-        },
-        onResetDefaults = {
-            scope.launch {
-                LinkRuleRepository.updateExtractPatterns(context) { LinkExtractPattern.builtinDefaults() }
-            }
-        },
-    )
-
     // 兜底备选浏览器选择弹窗
     if (showBrowserPickerSheet) {
         var installedBrowsers by remember { mutableStateOf<List<BrowserAppOption>>(emptyList()) }
@@ -937,7 +773,7 @@ fun LinkDispatchSettingsScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        
                         contentPadding = LocalMiuixSheetHeaderPadding.current,
                     ) {
                         items(items = installedBrowsers, key = { it.packageName }) { browser ->
@@ -1036,7 +872,7 @@ private fun LinkExemptsBottomSheet(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    
                 ) {
                     items(items = exempts, key = { it.domain }) { item ->
                         CardSegment(isFirst = true, isLast = true, outerHorizontalPadding = 0.dp) {
@@ -1059,287 +895,6 @@ private fun LinkExemptsBottomSheet(
                                         }
                                     }
                                 },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LinkExtractsBottomSheet(
-    show: Boolean,
-    extracts: List<LinkExtractPattern>,
-    onDismissRequest: () -> Unit,
-    onAdd: (LinkExtractPattern) -> Unit,
-    onUpdate: (LinkExtractPattern) -> Unit = {},
-    onDelete: (LinkExtractPattern) -> Unit,
-    onToggle: (LinkExtractPattern, Boolean) -> Unit,
-    onResetDefaults: () -> Unit,
-) {
-    if (!show) return
-    var showAddDialog by remember { mutableStateOf(false) }
-
-    MiuixBottomSheet(
-        show = true,
-        title = "链接提取规则",
-        onDismissRequest = onDismissRequest,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                MiuixText(
-                    text = "从长文本或屏幕中嗅探 URL 的正则规则库",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.weight(1f),
-                )
-                MiuixTextButton(
-                    text = "恢复默认",
-                    onClick = onResetDefaults,
-                )
-            }
-
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(items = extracts, key = { it.id }) { item ->
-                    ExtractPatternAccordionItem(
-                        pattern = item,
-                        onToggle = { onToggle(item, it) },
-                        onDelete = { onDelete(item) },
-                        onSave = { updated -> onUpdate(updated) },
-                    )
-                }
-
-                // 底部添加项：纯净大圆角卡片
-                item(key = "add_new_extract_rule") {
-                    CardSegment(
-                        isFirst = true,
-                        isLast = true,
-                        outerHorizontalPadding = 0.dp,
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { showAddDialog = true }
-                                .padding(vertical = 14.dp, horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = null,
-                                tint = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            MiuixText(
-                                text = "添加链接提取规则",
-                                style = MiuixTheme.textStyles.body2,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MiuixTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // 新增提取规则弹窗
-    if (showAddDialog) {
-        var addName by remember { mutableStateOf("") }
-        var addRegex by remember { mutableStateOf("") }
-        MiuixBottomSheet(
-            show = true,
-            title = "添加提取规则",
-            onDismissRequest = { showAddDialog = false },
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                MiuixLabeledTextField(
-                    value = addName,
-                    onValueChange = { addName = it },
-                    label = "规则名称（例如：磁力链接、微博短链）",
-                    useLabelAsPlaceholder = false,
-                    singleLine = true,
-                )
-                MiuixLabeledTextField(
-                    value = addRegex,
-                    onValueChange = { addRegex = it },
-                    label = "正则表达式",
-                    useLabelAsPlaceholder = false,
-                    singleLine = false,
-                    minLines = 2,
-                    maxLines = 4,
-                )
-                GlassDialogButton(
-                    role = GlassDialogButtonRole.Primary,
-                    enabled = addRegex.trim().isNotBlank(),
-                    onClick = {
-                        val trimmedRegex = addRegex.trim()
-                        val trimmedName = addName.trim().ifBlank { trimmedRegex }
-                        if (trimmedRegex.isNotEmpty()) {
-                            onAdd(LinkExtractPattern(name = trimmedName, pattern = trimmedRegex))
-                            showAddDialog = false
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                ) {
-                    MiuixText(
-                        text = "确认添加",
-                        style = MiuixTheme.textStyles.button,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * 深度对齐 LinkGo 源码的单条提取规则风琴折叠展开卡片项：
- * 1. 日常态：纯净展示，无外露垃圾桶，右侧为开关；
- * 2. 点击卡片：原地展开编辑名称、正则表达式与底栏操作（删除、保存）。
- */
-@Composable
-private fun ExtractPatternAccordionItem(
-    pattern: LinkExtractPattern,
-    onToggle: (Boolean) -> Unit,
-    onDelete: () -> Unit,
-    onSave: (LinkExtractPattern) -> Unit,
-) {
-    var isExpanded by remember { mutableStateOf(false) }
-    var editedName by remember(pattern.name) { mutableStateOf(pattern.name) }
-    var editedPattern by remember(pattern.pattern) { mutableStateOf(pattern.pattern) }
-
-    CardSegment(
-        isFirst = true,
-        isLast = true,
-        outerHorizontalPadding = 0.dp,
-        modifier = Modifier.animateContentSize(tween(200)),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { isExpanded = !isExpanded }
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // 首行：规则名称 + 正则缩略标签 + 开关
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    MiuixText(
-                        text = pattern.name,
-                        style = MiuixTheme.textStyles.body1,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.08f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    ) {
-                        MiuixText(
-                            text = pattern.pattern,
-                            style = MiuixTheme.textStyles.footnote2,
-                            fontFamily = FontFamily.Monospace,
-                            color = MiuixTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-
-                Spacer(Modifier.width(10.dp))
-
-                Switch(
-                    checked = pattern.isEnabled,
-                    onCheckedChange = onToggle,
-                )
-            }
-
-            // 原地风琴展开编辑面板
-            AnimatedVisibility(visible = isExpanded) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    MiuixLabeledTextField(
-                        value = editedName,
-                        onValueChange = { editedName = it },
-                        label = "规则名称",
-                        useLabelAsPlaceholder = false,
-                        singleLine = true,
-                    )
-
-                    MiuixLabeledTextField(
-                        value = editedPattern,
-                        onValueChange = { editedPattern = it },
-                        label = "正则表达式",
-                        useLabelAsPlaceholder = false,
-                        singleLine = false,
-                        minLines = 2,
-                        maxLines = 4,
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        GlassDialogButton(
-                            role = GlassDialogButtonRole.Normal,
-                            onClick = onDelete,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            MiuixText(
-                                text = "删除此规则",
-                                style = MiuixTheme.textStyles.button,
-                                maxLines = 1,
-                            )
-                        }
-
-                        GlassDialogButton(
-                            role = GlassDialogButtonRole.Primary,
-                            enabled = editedPattern.trim().isNotBlank(),
-                            onClick = {
-                                val trimmedPattern = editedPattern.trim()
-                                val trimmedName = editedName.trim().ifBlank { trimmedPattern }
-                                onSave(pattern.copy(name = trimmedName, pattern = trimmedPattern))
-                                isExpanded = false
-                            },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            MiuixText(
-                                text = "完成并收起",
-                                style = MiuixTheme.textStyles.button,
-                                maxLines = 1,
                             )
                         }
                     }

@@ -15,8 +15,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -43,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,6 +75,8 @@ import com.slideindex.app.overlay.CloneAppsIndex
 import com.slideindex.app.launcher.QuickLauncherItemCodec
 import com.slideindex.app.ui.compose.rememberAppRepository
 import com.slideindex.app.ui.picker.AppPickerTabRow
+import com.slideindex.app.ui.miuix.MiuixTabRowBottomContent
+import com.slideindex.app.ui.miuix.MiuixGlassGroupTabRow
 import com.slideindex.app.ui.miuix.MiuixExpandableSearchIconAction
 import com.slideindex.app.ui.miuix.MiuixScaffoldSearchTabBottomContent
 import com.slideindex.app.ui.miuix.consumeExpandableSearchBack
@@ -226,13 +231,25 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
     return
   }
 
+  val widgetPanelPages = remember(appSettings.widgetPanelPages) {
+    com.slideindex.app.widget.WidgetPanelDefaults.effectivePages(appSettings.widgetPanelPages)
+  }
+  // 上游统一入口：子界面拿到它，只有一页时直接绑页，多页才让用户挑。
+  val requestWidgetPanel: (((GestureAction) -> Unit) -> Unit) = { onPicked ->
+    val only = widgetPanelPages.singleOrNull()
+    if (widgetPanelPages.size <= 1) {
+      onPicked(GestureAction.WidgetPopupOverlay(only?.id?.toString().orEmpty()))
+    } else {
+      pendingWidgetPanelPick = onPicked
+    }
+  }
+
   val widgetPanelPending = pendingWidgetPanelPick
   if (widgetPanelPending != null) {
-    val pickPages = com.slideindex.app.widget.WidgetPanelDefaults.effectivePages(appSettings.widgetPanelPages)
     if (overlayMode) {
       // 悬浮窗（window type 2038）里弹不了平台 Dialog，只能整块换内容。
       com.slideindex.app.ui.gesturepicker.WidgetPanelPagePickOverlay(
-        pages = pickPages,
+        pages = widgetPanelPages,
         initialPageId = null,
         listHeight = 420.dp,
         onBack = { pendingWidgetPanelPick = null },
@@ -245,7 +262,7 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
     }
     com.slideindex.app.ui.gesturepicker.WidgetPanelPagePickDialog(
       show = true,
-      pages = pickPages,
+      pages = widgetPanelPages,
       selectedPageId = null,
       onDismissRequest = { pendingWidgetPanelPick = null },
       onPick = { page ->
@@ -526,6 +543,21 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
     filterShortcutCatalog(loadedCatalog.catalog, searchQuery)
   }
   val filteredActions = rememberQuickLauncherFilteredActions(searchQuery)
+  val groupTabs = remember(filteredActions) {
+    com.slideindex.app.ui.ActionCenterTab.entries.filter { tab ->
+      filteredActions.any { com.slideindex.app.ui.ActionCenterCatalog.tabFor(it.type) == tab }
+    }
+        .sortedBy { if (it == com.slideindex.app.ui.ActionCenterTab.ENTRY_ONLY) 0 else 1 }
+  }
+  var selectedGroupKey by rememberSaveable { mutableStateOf("") }
+  val groupKeys = remember(groupTabs) { groupTabs.map { it.name } }
+  val resolvedGroupKey = selectedGroupKey.takeIf { it in groupKeys } ?: groupKeys.firstOrNull()
+  val resolvedGroupTab = groupTabs.firstOrNull { it.name == resolvedGroupKey }
+  val showGroupTabs = selectedTab == 3 && searchQuery.isBlank() && groupKeys.size > 1
+  val groupLabels = groupTabs.map { tab ->
+        "${stringResource(tab.labelRes)} ${filteredActions.count { ActionCenterCatalog.tabFor(it.type) == tab }}"
+    }
+
   val appsByPackage = remember(allApps) { allApps.associateBy { it.packageName } }
 
   val handleBack: () -> Unit = {
@@ -545,6 +577,7 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
   // 所以这里必须显式给 12dp，否则分组标题与卡片会贴边（选择小部件/我的直达）。
   val listHPadding = PickerListOverlayHorizontalPadding
 
+  Box(modifier = Modifier.fillMaxSize()) {
   SettingsLazyScreenScaffold(
     title = stringResource(R.string.widget_picker_title),
     onBack = handleBack,
@@ -566,16 +599,39 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
         focusRequester = searchFocusRequester,
         hintResId = R.string.widget_picker_search_hint,
         tabContent = {
-          AppPickerTabRow(
-            tabs = listOf(
-              stringResource(R.string.widget_picker_title),
-              stringResource(R.string.widget_tab_apps),
-              stringResource(R.string.widget_tab_shortcuts),
-              stringResource(R.string.action_picker_tab_actions),
-            ),
-            selectedTabIndex = selectedTab,
-            onTabSelected = { selectedTab = it },
-          )
+          Column {
+            AppPickerTabRow(
+              tabs = listOf(
+                stringResource(R.string.widget_tab_widgets),
+                stringResource(R.string.widget_tab_apps),
+                stringResource(R.string.widget_tab_shortcuts),
+                stringResource(R.string.action_picker_tab_actions),
+              ),
+              selectedTabIndex = selectedTab,
+              onTabSelected = { selectedTab = it },
+              // 4 个 tab 在玻璃分段行里会被挤成省略号（每槽 78dp、文字只剩 46dp），
+              // 且放不下时不能滚。这里改走轮廓行：等分铺满、溢出横向滚动；
+              // 玻璃栏上用 surfaceContainer 半透明轨道，胶囊可见且保留一点栏的模糊。
+              scrollable = true,
+              // 胶囊：40dp 行高、上下各 5dp 内边距 → 内块 30dp，半径 15 = 30/2；
+              // 外层轨道 15 + 5 = 20 = 40/2。
+              height = 40.dp,
+              cornerRadius = 15.dp,
+            )
+            if (showGroupTabs) {
+              MiuixTabRowBottomContent(
+                horizontalPadding = 0.dp,
+                topPadding = 12.dp,
+                bottomPadding = 0.dp,
+              ) {
+                MiuixGlassGroupTabRow(
+                  labels = groupLabels,
+                  selectedIndex = groupKeys.indexOf(resolvedGroupKey),
+                  onSelect = { index -> selectedGroupKey = groupKeys[index] },
+                )
+              }
+            }
+          }
         },
       )
     },
@@ -788,6 +844,7 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
       selectedTab == 3 -> {
         quickLauncherAddPickerActionItems(
           filtered = filteredActions,
+          libraryTab = if (showGroupTabs) resolvedGroupTab else null,
           configuredActionKeys = addedActionKeys,
           onToggleItem = { item, added ->
             val action = QuickLauncherItemCodec.parseActionPayload(item.payload)
@@ -810,11 +867,13 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
           onRequestOpenLink = requestOpenLink,
           onRequestComposite = requestComposite,
           onRequestRunMacro = { onPicked -> pendingMacroPick = onPicked },
+          onRequestWidgetPanel = requestWidgetPanel,
           onOpenSimulateKeyEvent = { openActionConfig(GestureAction.SimulateKeyEvent()) },
           searchQuery = searchQuery,
         )
       }
     }
+  }
   }
     }
   }

@@ -8,7 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.slideindex.app.R
 import com.slideindex.app.settings.AppSettings
+import com.slideindex.app.settings.CornerGestureSettings
 import com.slideindex.app.ui.miuix.groupedCardItems
+import com.slideindex.app.ui.settings.components.SettingDropdownRow
 import com.slideindex.app.ui.settings.components.SettingNavigationRow
 import com.slideindex.app.ui.settings.components.SettingsScreenScaffold
 import com.slideindex.app.ui.settings.components.settingsCardScopeItem
@@ -22,7 +24,7 @@ fun CornerGestureSettingsScreen(
     onLeftEnabledChange: (Boolean) -> Unit,
     onRightEnabledChange: (Boolean) -> Unit,
     onOpenInteractionAppearance: () -> Unit,
-    onOpenSlots: () -> Unit
+    onOpenSlots: () -> Unit,
 ) {
     val corner = settings.cornerGestureSettings
     val subSettingsEnabled = serviceEnabled && corner.enabled

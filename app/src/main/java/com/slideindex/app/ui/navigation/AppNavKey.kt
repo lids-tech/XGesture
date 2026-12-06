@@ -469,7 +469,6 @@ sealed interface AppNavKey : NavKey {
 @Serializable data object GlobalIconLibrary : AppNavKey
 @Serializable data object IconThemeSettings : AppNavKey
     @Serializable data object ExtensionDiagnosticLogs : AppNavKey
-    @Serializable data object ExtensionShortcutTest : AppNavKey
     @Serializable data class ExtensionDiagnosticLogDetail(val fileName: String) : AppNavKey
     @Serializable data object ExtensionFreezer : AppNavKey
     @Serializable data object ExtensionFreezerApps : AppNavKey
@@ -572,7 +571,6 @@ sealed interface AppNavKey : NavKey {
     /** 全息启动器「自添加应用」列表（用户自己挑球面上显示哪些应用）。 */
     @Serializable data object HolographicLauncherApps : AppNavKey
     @Serializable data object ShellCommands : AppNavKey
-    @Serializable data object ActivityShortcuts : AppNavKey
     @Serializable data object ActivityShortcutPresets : AppNavKey
     @Serializable data class ActivityShortcutEdit(val shortcutId: String) : AppNavKey
     @Serializable data class ActivityShortcutEditPickApp(
@@ -609,6 +607,8 @@ sealed interface AppNavKey : NavKey {
     @Serializable data class ShellCommandEditor(val commandId: String = "") : AppNavKey
     @Serializable data object ShellCommandResult : AppNavKey
     @Serializable data object WidgetPanel : AppNavKey
+    /** 编辑指定小组件面板（列表页点进来）。 */
+    @Serializable data class WidgetPanelEdit(val pageId: Long = 0L) : AppNavKey
     @Serializable data object FloatingPointer : AppNavKey
     @Serializable data object StashClipboard : AppNavKey
     @Serializable data object ClipboardHistorySettings : AppNavKey
@@ -785,7 +785,7 @@ enum class FloatingPointerRadialActionTarget {
 fun AppNavKey.isRootDestination(): Boolean = when (this) {
     AppNavKey.HomeMain,
     AppNavKey.ShakeGestures,
-    AppNavKey.NotificationHub,
+    AppNavKey.ActionCenter,
     AppNavKey.ExtensionHub,
     -> true
     else -> false
@@ -793,15 +793,17 @@ fun AppNavKey.isRootDestination(): Boolean = when (this) {
 
 fun AppNavKey.toBottomNavDestination(): MainBottomNavDestination = when (this) {
     AppNavKey.ShakeGestures -> MainBottomNavDestination.Shake
-    AppNavKey.NotificationHub -> MainBottomNavDestination.Notification
-    AppNavKey.ExtensionHub -> MainBottomNavDestination.Extension
+    AppNavKey.ActionCenter -> MainBottomNavDestination.Library
+    AppNavKey.ExtensionHub,
+    AppNavKey.NotificationHub,
+    -> MainBottomNavDestination.Extension
     else -> MainBottomNavDestination.Home
 }
 
 fun MainBottomNavDestination.toRootNavKey(): AppNavKey = when (this) {
     MainBottomNavDestination.Home -> AppNavKey.HomeMain
     MainBottomNavDestination.Shake -> AppNavKey.ShakeGestures
-    MainBottomNavDestination.Notification -> AppNavKey.NotificationHub
+    MainBottomNavDestination.Library -> AppNavKey.ActionCenter
     MainBottomNavDestination.Extension -> AppNavKey.ExtensionHub
 }
 

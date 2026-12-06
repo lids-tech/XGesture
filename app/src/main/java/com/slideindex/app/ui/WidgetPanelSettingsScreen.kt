@@ -62,6 +62,7 @@ import com.slideindex.app.ui.settings.components.SettingsCardScope
 import com.slideindex.app.ui.settings.components.SettingsLazyScreenScaffold
 import com.slideindex.app.ui.settings.components.SettingExpandableSwitchRow
 import com.slideindex.app.ui.settings.components.SettingSwitchRow
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import com.slideindex.app.ui.widgetpanel.WidgetPanelPageManagementSection
 import com.slideindex.app.ui.settings.components.SettingsSliderRow
 import com.slideindex.app.ui.settings.components.SETTINGS_SLIDER_PERCENT_KEY_POINTS_01
@@ -86,14 +87,25 @@ fun WidgetPanelSettingsScreen(
   onBack: () -> Unit,
   onWidthFractionChange: (Float) -> Unit = {},
   onPreviewWidget: () -> Unit = {},
+  /** 从列表页点进来的面板 id：0 = 沿用上次选中（直接走页签入口的旧路径）。 */
+  initialPageId: Long = 0L,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  androidx.compose.runtime.LaunchedEffect(initialPageId, uiState.pages) {
+    if (initialPageId == 0L) return@LaunchedEffect
+    val index = uiState.pages.indexOfFirst { it.id == initialPageId }
+    if (index >= 0 && index != uiState.selectedPageIndex) {
+      viewModel.selectPage(index)
+    }
+  }
   WidgetPanelSettingsContent(
     uiState = uiState,
     onBack = onBack,
     onSavePages = viewModel::setPages,
     onSelectPage = viewModel::selectPage,
     onBlurEnabledChange = viewModel::setBlurEnabled,
+    onFollowGlobalMaterialChange = viewModel::setFollowGlobalMaterial,
+    onDimPercentChange = viewModel::setDimPercent,
     onBlurRadiusChange = viewModel::setBlurRadius,
     onCloseOnClickModeChange = viewModel::setCloseOnClickMode,
     onSubmenuLayoutChange = viewModel::setSubmenuLayout,
@@ -102,6 +114,7 @@ fun WidgetPanelSettingsScreen(
     onOpenAnimationTranslateChange = viewModel::setOpenAnimationTranslateDp,
     onGridInteractionActiveChange = viewModel::setGridInteractionActive,
     onPreviewWidget = onPreviewWidget,
+    showPageManagement = initialPageId == 0L,
   )
 }
 
@@ -117,6 +130,8 @@ fun WidgetPanelSettingsScreen(
   onSavePages: (List<WidgetPanelPage>) -> Unit,
   onBlurEnabledChange: (Boolean) -> Unit = {},
   onBlurRadiusChange: (Int) -> Unit = {},
+  onFollowGlobalMaterialChange: (Boolean) -> Unit = {},
+  onDimPercentChange: (Int) -> Unit = {},
   onCloseOnClickModeChange: (Int) -> Unit = {},
   onSubmenuLayoutChange: (columns: Int, rows: Int, offsetXDp: Int, offsetYDp: Int) -> Unit =
     { _, _, _, _ -> },
@@ -134,6 +149,7 @@ fun WidgetPanelSettingsScreen(
     selectedPageIndex = safeIndex,
     blurEnabled = settings.widgetPanelBlurEnabled,
     blurRadiusDp = settings.widgetPanelBlurRadiusDp,
+    dimPercent = settings.widgetPanelDimPercent,
     closeOnClickMode = settings.widgetPanelCloseOnClickMode,
   )
   WidgetPanelSettingsContent(
@@ -162,6 +178,8 @@ fun WidgetPanelSettingsContent(
   onBlurEnabledChange: (Boolean) -> Unit,
   onPreviewWidget: () -> Unit = {},
   onBlurRadiusChange: (Int) -> Unit = {},
+  onFollowGlobalMaterialChange: (Boolean) -> Unit = {},
+  onDimPercentChange: (Int) -> Unit = {},
   onCloseOnClickModeChange: (Int) -> Unit = {},
   onSubmenuLayoutChange: (columns: Int, rows: Int, offsetXDp: Int, offsetYDp: Int) -> Unit =
     { _, _, _, _ -> },
@@ -169,6 +187,8 @@ fun WidgetPanelSettingsContent(
   onOpenAnimationMsChange: (Int) -> Unit = {},
   onOpenAnimationTranslateChange: (Int) -> Unit = {},
   onGridInteractionActiveChange: (Boolean) -> Unit = {},
+  /** 从列表页进来时隐藏页签/新建/删除：那些已经在列表页做完。 */
+  showPageManagement: Boolean = true,
 ) {
   val settingsDesc = stringResource(R.string.widget_panel_settings_desc)
   val previewTitle = stringResource(R.string.widget_panel_preview_title)
@@ -241,15 +261,74 @@ fun WidgetPanelSettingsContent(
         },
       ),
     )
+    groupedCardItems(
+      keyPrefix = "widget-panel-material",
+      items = listOf(
+        settingsCardScopeItem("widget-panel-follow-global") {
+          // 关掉「跟随全局」后才需要自定义项：四行跟着开关展开/收起。
+          SettingExpandableSwitchRow(
+            title = stringResource(R.string.widget_panel_follow_global_title),
+            subtitle = stringResource(R.string.widget_panel_follow_global_desc),
+            checked = uiState.followGlobalMaterial,
+            enabled = true,
+            onCheckedChange = onFollowGlobalMaterialChange,
+            expandWhenChecked = false,
+            expandedContent = {
+              Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                SwitchPreference(
+                  title = stringResource(R.string.widget_panel_blur_title),
+                  summary = stringResource(R.string.widget_panel_blur_follow_desc),
+                  checked = uiState.blurEnabled,
+                  enabled = true,
+                  onCheckedChange = onBlurEnabledChange,
+                )
+                SettingsSliderRow(
+                  title = stringResource(R.string.widget_panel_blur_strength_title),
+                  value = uiState.blurRadiusDp.toFloat(),
+                  valueRange = AppSettings.WIDGET_PANEL_BLUR_RADIUS_MIN_DP.toFloat()..
+                    AppSettings.WIDGET_PANEL_BLUR_RADIUS_MAX_DP.toFloat(),
+                  steps = AppSettings.WIDGET_PANEL_BLUR_RADIUS_MAX_DP -
+                    AppSettings.WIDGET_PANEL_BLUR_RADIUS_MIN_DP - 1,
+                  enabled = uiState.blurEnabled,
+                  label = stringResource(
+                    R.string.widget_panel_blur_strength_value,
+                    uiState.blurRadiusDp,
+                  ),
+                  onValueChange = { onBlurRadiusChange(it.roundToInt()) },
+                )
+                SettingsSliderRow(
+                  title = stringResource(R.string.widget_panel_dim_title),
+                  value = uiState.dimPercent.toFloat(),
+                  valueRange = AppSettings.WIDGET_PANEL_DIM_MIN_PERCENT.toFloat()..
+                    AppSettings.WIDGET_PANEL_DIM_MAX_PERCENT.toFloat(),
+                  steps = AppSettings.WIDGET_PANEL_DIM_MAX_PERCENT -
+                    AppSettings.WIDGET_PANEL_DIM_MIN_PERCENT - 1,
+                  enabled = true,
+                  label = stringResource(R.string.widget_panel_dim_value, uiState.dimPercent),
+                  onValueChange = { onDimPercentChange(it.roundToInt()) },
+                )
+              }
+            },
+          )
+        },
+      ),
+    )
     item(key = "widget-panel-pages") {
       Column(modifier = Modifier.fillMaxWidth()) {
-        WidgetPanelPageManagementSection(
-          pages = uiState.pages,
-          selectedIndex = uiState.selectedPageIndex,
-          onPagesChange = onSavePages,
-          onSelectedIndexChange = onSelectPage,
-          modifier = Modifier.fillMaxWidth(),
-        )
+        if (showPageManagement) {
+          // 从列表页进来（initialPageId != 0）时不再显示页签/新建/删除：
+          // 新建、排序、选择已经在列表页做完了，这里只编辑当前面板。
+          WidgetPanelPageManagementSection(
+            pages = uiState.pages,
+            selectedIndex = uiState.selectedPageIndex,
+            onPagesChange = onSavePages,
+            onSelectedIndexChange = onSelectPage,
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
         Box(
           modifier = Modifier.fillMaxWidth(),
           contentAlignment = Alignment.Center,

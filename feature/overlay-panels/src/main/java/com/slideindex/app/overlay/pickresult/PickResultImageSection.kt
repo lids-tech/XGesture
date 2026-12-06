@@ -63,7 +63,7 @@ fun PickResultImageSection(
     /** 长按分享键 = 把当前这张图起成系统拖拽；null 时不挂。 */
     onStartDrag: (() -> Unit)? = null,
     onImageSearch: () -> Unit,
-    onShareEngineClick: (com.slideindex.app.settings.SearchEngineConfig) -> Unit,
+    onShareEngineClick: (com.slideindex.app.settings.SearchEngineConfig, Boolean) -> Unit,
     onPinToScreen: () -> Unit,
     onStash: () -> Unit,
     onImageClick: () -> Unit,
@@ -132,7 +132,7 @@ fun PickResultImageSectionGallery(
     /** 长按分享键 = 把当前这张图起成系统拖拽；null 时不挂。 */
     onStartDrag: (() -> Unit)? = null,
     onImageSearch: () -> Unit,
-    onShareEngineClick: (com.slideindex.app.settings.SearchEngineConfig) -> Unit,
+    onShareEngineClick: (com.slideindex.app.settings.SearchEngineConfig, Boolean) -> Unit,
     onPinToScreen: () -> Unit,
     onStash: () -> Unit,
     onImageClick: () -> Unit,
@@ -315,22 +315,29 @@ fun PickResultImageSectionGallery(
                 val shareEngines = com.slideindex.app.settings.SearchEngineStore
                     .imageSharePanelEngines(searchEngines)
                 if (shareEngines.isNotEmpty()) {
-                    androidx.compose.foundation.lazy.LazyRow(
+                    // 整排居中：面板在大屏/平板上被限宽前是整屏宽，靠左排会让右侧空一大片。
+                    // 外层 Box 负责居中；LazyRow 不写 fillMaxWidth 时按内容宽度测量，内容超出时仍会被
+                    // 约束夹住并保持横滑能力，所以这里不需要再判宽度。
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        contentAlignment = Alignment.Center,
                     ) {
-                        items(shareEngines.size, key = { shareEngines[it].id }) { index ->
-                            val engine = shareEngines[index]
-                            SearchEngineIcon(
-                                engine = engine,
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onShareEngineClick(engine) },
-                            )
+                        androidx.compose.foundation.lazy.LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            items(shareEngines.size, key = { shareEngines[it].id }) { index ->
+                                val engine = shareEngines[index]
+                                SearchEngineIcon(
+                                    engine = engine,
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { onShareEngineClick(engine, false) },
+                                )
+                            }
                         }
                     }
                 }

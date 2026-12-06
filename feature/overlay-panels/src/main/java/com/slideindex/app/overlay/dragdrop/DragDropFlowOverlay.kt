@@ -24,6 +24,7 @@ import android.widget.Toast
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.ImageSearch
 import androidx.compose.material.icons.outlined.PushPin
@@ -55,6 +56,7 @@ import com.slideindex.app.overlay.pickresult.PickResultTextMode
 import com.slideindex.app.overlay.screenshot.ScreenshotStorage
 import com.slideindex.app.overlay.share.ShareSheetLauncher
 import com.slideindex.app.overlay.share.ShareSheetPayload
+import com.slideindex.app.overlay.pickresult.resolveSearchEngineBitmap
 import com.slideindex.app.settings.AppSettings
 import com.slideindex.app.settings.DragDropFlowPosition
 import com.slideindex.app.settings.SearchEngineCatalog
@@ -62,6 +64,7 @@ import com.slideindex.app.settings.SearchEngineConfig
 import com.slideindex.app.settings.SearchEngineStore
 import com.slideindex.app.settings.SearchEngineType
 import com.slideindex.app.settings.SettingsRepository
+import com.slideindex.app.settings.effectiveLongPressDurationMs
 import com.slideindex.app.stash.StashCoordinator
 import com.slideindex.app.ui.theme.OverlayAwareModuleTheme
 import kotlinx.coroutines.CoroutineScope
@@ -151,9 +154,81 @@ class DragDropFlowController(
     private var internalDragClip: ClipData? = null
     var onContentConverted: ((ClipData, Bitmap?) -> Unit)? = null
     private var conversionHoverJob: Job? = null
+
+    /** 第二指轻点触发的转换任务：单独跟踪，拖拽一结束就取消，避免松手后状态"复活"。 */
+    private var conversionJob: Job? = null
     private var isConverting = false
     private var conversionLockedUntilExit = false
     private var conversionCooldownUntil = 0L
+
+    /** 本次拖拽的会话号：转换任务回来时用它确认还是同一轮。 */
+    private var contentDragSerial = 0
+
+    /**
+     * 流转栏的「同坐标停住」长按。
+     *
+     * 判定基准是**坐标**不是格子：手指停住那一刻记下锚点，位移超过 touchSlop 就清零重计；
+     * 成立后锁到当时命中的目标，手指挪到别的目标即解除。
+     */
+    private var holdTargetId: String? = null
+    private var holdAnchorX = 0f
+    private var holdAnchorY = 0f
+    private var holdArmed = false
+    private var holdJob: Job? = null
+
+    private fun holdSlopPx(): Float =
+        android.view.ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+
+    private fun clearHold() {
+        holdJob?.cancel()
+        holdJob = null
+        holdTargetId = null
+        holdArmed = false
+    }
+
+    private fun updateHoldTracking(targetId: String?) {
+        if (targetId == null) {
+            clearHold()
+            return
+        }
+        if (targetId != holdTargetId) {
+            holdTargetId = targetId
+            holdArmed = false
+            val pos = dragPositionState.value
+            holdAnchorX = pos?.x ?: 0f
+            holdAnchorY = pos?.y ?: 0f
+            restartHoldJob()
+        } else if (!holdArmed) {
+            restartHoldJob()
+        }
+    }
+
+    private fun updateHoldCoordinate(x: Float, y: Float) {
+        if (holdTargetId == null || holdArmed) return
+        if (kotlin.math.hypot(x - holdAnchorX, y - holdAnchorY) > holdSlopPx()) {
+            holdAnchorX = x
+            holdAnchorY = y
+            restartHoldJob()
+        }
+    }
+
+    private fun restartHoldJob() {
+        holdJob?.cancel()
+        val id = holdTargetId ?: return
+        holdJob = scope.launch {
+            kotlinx.coroutines.delay(latestSettings.effectiveLongPressDurationMs().toLong())
+            if (holdTargetId == id && currentHoveredId == id) {
+                holdArmed = true
+                triggerConversionHaptic()
+            }
+        }
+    }
+
+    /**
+     * 本次拖拽里已经用第二指转过一次：松手落在转换格上时不再执行那套「直接转/分享」动作，
+     * 否则松手会二次执行（例如图转文后松手又拉起分享面板）。手指移出转换格后自动解除。
+     */
+    private var convertCellConsumedByTap = false
 
     fun start() {
         settingsJob?.cancel()
@@ -215,6 +290,15 @@ class DragDropFlowController(
             return false
         }
 
+        // 新一轮拖拽：清掉上一轮可能残留的转换任务/闸门。源端在 begin 前已经 cancel 过，
+        // 这里只是兜底，避免异常收尾把 isConverting / 冷却带进下一轮。
+        conversionJob?.cancel()
+        conversionJob = null
+        contentDragSerial++
+        conversionLockedUntilExit = false
+        conversionCooldownUntil = 0L
+        convertCellConsumedByTap = false
+
         internalDragClip = clip
         actionItems = if (hasImage || hasText) {
             buildActionItems(hasImage = hasImage, allowConvert = true)
@@ -269,6 +353,8 @@ class DragDropFlowController(
         val inBounds = localX >= 0 && localY >= 0 && localX < view.width && localY < view.height
         if (inBounds) {
             dragPositionState.value = Offset(localX, localY)
+            // 强行拖拽这条路径没有 DragEvent，位置更新只能从这里喂给长按判定。
+            updateHoldCoordinate(localX, localY)
         } else {
             dragPositionState.value = null
             collapseHub()
@@ -277,16 +363,21 @@ class DragDropFlowController(
         if (release) {
             val targetId = currentHoveredId
             if (targetId != null && targetId != DRAG_DROP_FLOW_HUB_ID) {
-                isHandlingDrop = true
-                when (targetId) {
-                    "__cancel__" -> {
-                        Toast.makeText(context, context.getString(R.string.drag_drop_flow_toast_cancelled), Toast.LENGTH_SHORT).show()
-                    }
-                    "__restore__" -> {
-                        Toast.makeText(context, context.getString(R.string.drag_drop_flow_toast_restored), Toast.LENGTH_SHORT).show()
-                    }
-                    else -> {
-                        processDrop(targetId, clip)
+                if (DragConversionPolicy.isConversionTarget(targetId) && convertCellConsumedByTap) {
+                    // 这一格刚被第二指转过：本次松手不再执行另一套「直接转/分享」动作。
+                    EdgeDiag.log(DIAG_TAG, "skip convert drop after extra tap target=$targetId")
+                } else {
+                    isHandlingDrop = true
+                    when (targetId) {
+                        "__cancel__" -> {
+                            Toast.makeText(context, context.getString(R.string.drag_drop_flow_toast_cancelled), Toast.LENGTH_SHORT).show()
+                        }
+                        "__restore__" -> {
+                            Toast.makeText(context, context.getString(R.string.drag_drop_flow_toast_restored), Toast.LENGTH_SHORT).show()
+                        }
+                        else -> {
+                            processDrop(targetId, clip)
+                        }
                     }
                 }
             }
@@ -295,6 +386,11 @@ class DragDropFlowController(
     }
 
     fun cancelContentDrag() {
+        conversionJob?.cancel()
+        conversionJob = null
+        contentDragSerial++
+        convertCellConsumedByTap = false
+        clearHold()
         if (internalDragClip == null) return
         internalDragClip = null
         dragPositionState.value = null
@@ -346,6 +442,7 @@ class DragDropFlowController(
                         ringOffsetYDp = latestSettings.dragDropFlowRingOffsetYDp,
                         onHoverChanged = { id ->
                             currentHoveredId = id
+                            updateHoldTracking(id)
                             handleConversionHover(id)
                         },
                         onHubHoverChanged = { active -> handleHubHover(active) },
@@ -483,13 +580,21 @@ class DragDropFlowController(
                     return false
                 }
 
-                // 系统原生 Drag & Drop（含第三方应用与本应用面板的 startDragAndDrop）统一不显示「图文转换」按钮，
-                // 仅在 beginContentDrag（全局长按强行拖放）时显示。
+                // 系统原生 Drag & Drop 同样给「提取文字 / 转图片」：拖拽期间拿不到 ClipData，
+                // 但落格时能拿到，转换就在落格那一刻做（见 processDrop 的 CONVERT_* 分支）。
+                // 系统原生拖拽拿不到内容，但**自家源**（剪贴板 / 闪念 / 屏幕绘制 / 取词）在
+                // startDragAndDrop 之前把完整 ClipData 登记进了 DragFlowSession。取回来之后
+                // 「文字↔图片互转」才能像应用内拖拽一样工作；外部应用的拖拽仍然只能落格时处理。
                 cancelSourceWatchdog()
                 claimedSource = DragFlowSession.claim()
-                internalDragClip = null
+                internalDragClip = if (claimedSource != null) {
+                    DragFlowSession.peekClipData()
+                } else {
+                    null
+                }
                 conversionLockedUntilExit = false
                 conversionCooldownUntil = 0L
+                convertCellConsumedByTap = false
                 restoreAvailableState.value = claimedSource != null
                 claimedSource?.let { source ->
                     val runnable = Runnable {
@@ -507,7 +612,7 @@ class DragDropFlowController(
                 // 准备候选项目列表：收起态默认是「操作枢纽 + 用户目标」，展开态是动作菜单。
                 // 动作菜单在两处都要用（枢纽展开后 / 开关打开时直接平铺），所以先构建它。
                 actionItems = if (hasImage || hasText) {
-                    buildActionItems(hasImage = hasImage, allowConvert = false)
+                    buildActionItems(hasImage = hasImage, allowConvert = true)
                 } else {
                     emptyList()
                 }
@@ -516,7 +621,7 @@ class DragDropFlowController(
                     hasText = hasText,
                     hasFile = hasFile,
                     actions = actionItems,
-                    allowConvert = false,
+                    allowConvert = true,
                 )
                 cancelDwell()
                 hubExpandedState.value = false
@@ -544,6 +649,8 @@ class DragDropFlowController(
                 val position = Offset(event.x, event.y)
                 if (dragAnchorState.value == null) dragAnchorState.value = position
                 dragPositionState.value = position
+                // 「同坐标停住」长按：靠位置事件判定，而不是靠"还停在这一格里"。
+                updateHoldCoordinate(position.x, position.y)
                 return true
             }
 
@@ -600,10 +707,14 @@ class DragDropFlowController(
             DragEvent.ACTION_DRAG_ENDED -> {
                 dragPositionState.value = null
                 internalDragClip = null
+                clearHold()
                 conversionHoverJob?.cancel()
                 conversionHoverJob = null
+                conversionJob?.cancel()
+                conversionJob = null
                 conversionLockedUntilExit = false
                 conversionCooldownUntil = 0L
+                convertCellConsumedByTap = false
                 cancelDwell()
                 cancelSourceWatchdog()
                 hubExpandedState.value = false
@@ -835,6 +946,8 @@ class DragDropFlowController(
             conversionHoverJob = null
             if (!isConverting) {
                 conversionLockedUntilExit = false
+                // 手指已经离开转换格：下一次落到格上松手，恢复「直接转/分享」的原有语义。
+                convertCellConsumedByTap = false
             }
             return
         }
@@ -853,35 +966,110 @@ class DragDropFlowController(
         }
     }
 
+    /**
+     * 第二根手指轻点：在当前拖拽内容上做一次图文反向转换（继续拖着，不结束本次拖拽）。
+     *
+     * 与悬停路径共用 [performContentConversion]，但它把「悬停计时」和「松手直接转」两条旧路径
+     * 都先按住：否则主指恰好停在转换格上时，500ms 悬停会立刻转回去，松手还会再执行一次 drop。
+     *
+     * @return true = 已受理（转换在后台进行）；false = 当前不可转换 / 正在转换 / 冷却中。
+     */
+    fun toggleContentConversion(): Boolean {
+        val clip = internalDragClip ?: return false
+        if (!visibleState.value || isConverting) return false
+        if (conversionJob?.isActive == true) return false
+        if (android.os.SystemClock.uptimeMillis() < conversionCooldownUntil) return false
+        val desc = clip.description ?: return false
+        val hasImage = desc.hasMimeType("image/*")
+        val hasText = desc.hasMimeType("text/*") ||
+            desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
+            desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML)
+        val targetId = DragConversionPolicy.targetFor(hasImage = hasImage, hasText = hasText) ?: return false
+        if (targetId == DragConversionPolicy.CONVERT_TO_TEXT &&
+            (0 until clip.itemCount).none { index -> clip.getItemAt(index).uri != null }
+        ) {
+            // 纯文字描述图片的 ClipData 没有 URI：不提前拦下就会"点了没反应"。
+            Toast.makeText(context, R.string.drag_drop_flow_toast_image_unreadable, Toast.LENGTH_SHORT).show()
+            return false
+        }
+
+        // 主指可能正压在转换格上：先撤掉悬停计时并上锁，避免 500ms 后又被悬停路径转一次。
+        conversionHoverJob?.cancel()
+        conversionHoverJob = null
+        conversionLockedUntilExit = true
+        convertCellConsumedByTap = true
+        Toast.makeText(
+            context,
+            if (targetId == DragConversionPolicy.CONVERT_TO_TEXT) {
+                R.string.drag_drop_flow_converting_to_text
+            } else {
+                R.string.drag_drop_flow_converting_to_image
+            },
+            Toast.LENGTH_SHORT,
+        ).show()
+        EdgeDiag.log(DIAG_TAG, "extra tap conversion target=$targetId")
+
+        val serial = contentDragSerial
+        conversionJob?.cancel()
+        conversionJob = scope.launch(Dispatchers.Main) {
+            try {
+                performContentConversion(targetId)
+            } finally {
+                if (serial == contentDragSerial) conversionJob = null
+            }
+        }
+        return true
+    }
+
     private suspend fun performContentConversion(targetId: String) {
         val clip = internalDragClip ?: return
         isConverting = true
         try {
             when (targetId) {
-                "convert_to_image" -> {
+                DragConversionPolicy.CONVERT_TO_IMAGE -> {
                     val text = withContext(Dispatchers.IO) {
                         (0 until clip.itemCount).mapNotNull {
                             clip.getItemAt(it).coerceToText(context)?.toString()
                         }.filter { it.isNotBlank() }.joinToString("\n")
                     }
-                    if (text.isBlank()) return
-                    val bitmap = withContext(Dispatchers.IO) { DragTextImageRenderer.render(text) } ?: return
-                    val uri = ScreenshotStorage.createShareUri(context, bitmap) ?: return
+                    if (text.isBlank()) {
+                        Toast.makeText(context, R.string.drag_drop_flow_toast_text_unreadable, Toast.LENGTH_SHORT).show()
+                        return
+                    }
+                    val bitmap = withContext(Dispatchers.IO) { DragTextImageRenderer.render(text) }
+                    if (bitmap == null) {
+                        Toast.makeText(context, R.string.drag_drop_flow_toast_image_generate_failed, Toast.LENGTH_SHORT).show()
+                        return
+                    }
+                    val uri = ScreenshotStorage.createShareUri(context, bitmap)
+                    if (uri == null) {
+                        Toast.makeText(context, R.string.drag_drop_flow_toast_image_generate_failed, Toast.LENGTH_SHORT).show()
+                        return
+                    }
                     val newClip = ClipData.newUri(context.contentResolver, "image", uri)
                     internalDragClip = newClip
+                    releaseTapDropSuppressionIfFingerLeftConvertCell()
                     conversionCooldownUntil = android.os.SystemClock.uptimeMillis() + 650L
                     val newActions = buildActionItems(hasImage = true, allowConvert = true)
                     actionItems = newActions
                     dockItems = buildDockItems(hasImage = true, hasText = false, hasFile = false, actions = newActions, allowConvert = true)
                     itemsState.value = if (hubExpandedState.value) newActions else dockItems
                     triggerConversionHaptic()
-                    Toast.makeText(context, R.string.drag_drop_flow_toast_image_generated, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, R.string.drag_drop_flow_toast_converted_to_image, Toast.LENGTH_SHORT).show()
                     DragFlowSession.updateDragShadow(newClip, bitmap)
                     onContentConverted?.invoke(newClip, bitmap)
                 }
-                "convert_to_text" -> {
-                    val uri = (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }.firstOrNull() ?: return
-                    val bitmap = decodeBitmapFromUri(uri) ?: return
+                DragConversionPolicy.CONVERT_TO_TEXT -> {
+                    val uri = (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }.firstOrNull()
+                    if (uri == null) {
+                        Toast.makeText(context, R.string.drag_drop_flow_toast_image_unreadable, Toast.LENGTH_SHORT).show()
+                        return
+                    }
+                    val bitmap = decodeBitmapFromUri(uri)
+                    if (bitmap == null) {
+                        Toast.makeText(context, R.string.drag_drop_flow_toast_image_unreadable, Toast.LENGTH_SHORT).show()
+                        return
+                    }
                     val recognizedText = withContext(Dispatchers.IO) {
                         runCatching { com.slideindex.app.ocr.MlKitTextRecognizer.recognize(bitmap) }.getOrNull()
                     }
@@ -891,13 +1079,14 @@ class DragDropFlowController(
                     }
                     val newClip = ClipData.newPlainText("text", recognizedText)
                     internalDragClip = newClip
+                    releaseTapDropSuppressionIfFingerLeftConvertCell()
                     conversionCooldownUntil = android.os.SystemClock.uptimeMillis() + 650L
                     val newActions = buildActionItems(hasImage = false, allowConvert = true)
                     actionItems = newActions
                     dockItems = buildDockItems(hasImage = false, hasText = true, hasFile = false, actions = newActions, allowConvert = true)
                     itemsState.value = if (hubExpandedState.value) newActions else dockItems
                     triggerConversionHaptic()
-                    Toast.makeText(context, R.string.drag_drop_flow_toast_text_copied, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, R.string.drag_drop_flow_toast_converted_to_text, Toast.LENGTH_SHORT).show()
                     DragFlowSession.updateDragShadow(newClip, null)
                     onContentConverted?.invoke(newClip, null)
                 }
@@ -907,15 +1096,24 @@ class DragDropFlowController(
         }
     }
 
+    /**
+     * 转换成功后，主指已经不在转换格上时，解除这次轻点留下的两道闸门：
+     * 松手不再执行「直接转/分享」的抑制、以及悬停路径的锁定。
+     *
+     * 主指还压着转换格时必须保留，否则轻微抖动后悬停会立刻转回去、松手还会二次执行。
+     */
+    private fun releaseTapDropSuppressionIfFingerLeftConvertCell() {
+        if (DragConversionPolicy.isConversionTarget(currentHoveredId)) return
+        convertCellConsumedByTap = false
+        conversionLockedUntilExit = false
+    }
+
     private fun triggerConversionHaptic() {
         if (!hapticEnabledState.value) return
-        val v = context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            v?.vibrate(android.os.VibrationEffect.createOneShot(50, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
-        } else {
-            @Suppress("DEPRECATION")
-            v?.vibrate(50)
-        }
+        val view = composeView ?: return
+        // 用 View 的 HapticFeedbackConstants（线性马达的清脆反馈），不要用 Vibrator 原始脉冲
+        // —— 后者在真机上就是"嗡"的一声长震，用户能明显分辨。
+        com.slideindex.app.util.HapticHelper.longPress(view, latestSettings)
     }
 
     /**
@@ -961,12 +1159,14 @@ class DragDropFlowController(
      * 开关打开时整列会直接平铺到流转栏上：底栏一屏大约只放得下 5 格，
      * 所以把「分词 / 钉住」这两个别处没有入口的动作排在最前，别让它们落进滚动区。
      */
-    private fun buildActionItems(hasImage: Boolean, allowConvert: Boolean = false): List<DragDropFlowItem> =
-        if (hasImage) {
+    private fun buildActionItems(hasImage: Boolean, allowConvert: Boolean = false): List<DragDropFlowItem> {
+        val base = if (hasImage) {
             listOfNotNull(
                 if (allowConvert) actionDrawableItem("convert_to_text", R.string.drag_drop_flow_action_convert_to_text, R.drawable.ic_text_image_convert_24, Color(0xFF009688)) else null,
                 actionItem("segment_image", R.string.drag_drop_flow_action_segment, Icons.Outlined.TextFields, Color(0xFF3F51B5)),
                 actionItem("copy_image", R.string.drag_drop_flow_target_copy_image, Icons.Outlined.ContentCopy, Color(0xFF4CAF50)),
+                // 短按 = 临时保存（5 分钟后自动删除）；同一坐标停住再松手 = 长久保存。
+                actionItem("save_image", R.string.drag_drop_flow_action_save_image, Icons.Outlined.Save, Color(0xFF795548)),
                 actionItem("search_image", R.string.drag_drop_flow_action_search, Icons.Outlined.ImageSearch, Color(0xFF2196F3)),
                 actionItem("system_share_image", R.string.drag_drop_flow_target_share_image, Icons.Outlined.Share, Color(0xFFFF9800)),
                 actionItem("pin_image", R.string.drag_drop_flow_action_pin, Icons.Outlined.PushPin, Color(0xFFE91E63)),
@@ -982,20 +1182,34 @@ class DragDropFlowController(
                 actionItem("system_share_text", R.string.drag_drop_flow_target_share_text, Icons.Outlined.Share, Color(0xFFFF9800)),
             )
         }
+        // 用户在「流转栏预览」里排过序就按它显示；没排过的动作保持默认位次、排在后面。
+        val order = latestSettings.dragDropFlowActionOrder
+        if (order.isEmpty()) return base
+        return base.sortedBy { item ->
+            order.indexOf(item.id).let { if (it < 0) Int.MAX_VALUE else it }
+        }
+    }
 
     private fun buildTargetItems(hasImage: Boolean, hasText: Boolean, hasFile: Boolean): List<DragDropFlowItem> {
-        val pm = context.packageManager
         val list = mutableListOf<DragDropFlowItem>()
 
         if (hasImage) {
             // 图片：这里只放用户配置的图搜/分享引擎。复制、分享、以图搜图是内置动作，
             // 开关关着时收在「操作」菜单里，开着时由 buildDockItems 平铺到前面。
             for (engine in SearchEngineStore.imageFlowEngines(latestSettings.searchEngines)) {
-                val pkg = engine.targetPackage?.takeIf { it.isNotBlank() } ?: continue
-                val icon = (!engine.iconPath.isNullOrBlank()).let { hasPath ->
-                    if (hasPath) runCatching { android.graphics.BitmapFactory.decodeFile(engine.iconPath) }.getOrNull() else null
-                } ?: com.slideindex.app.overlay.panels.PanelRuntimeHooks.iconOverrideBitmap?.invoke(context, pkg, 96)
-                ?: runCatching { pm.getApplicationIcon(pkg).toBitmap(96, 96) }.getOrNull()
+                if (engine.targetPackage.isNullOrBlank()) continue
+                // 图片目标：优先「应用当前图标」（图标库/主题一改立刻跟），取不到才退回引擎快照。
+                // 旧主题快照不该再赢过当前图标——用户恢复默认图标后看到的仍是旧图就是这个原因。
+                val livePkgIcon = engine.targetPackage
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { pkg ->
+                        com.slideindex.app.overlay.panels.PanelRuntimeHooks
+                            .iconOverrideBitmap?.invoke(context, pkg, 96)
+                            ?: runCatching {
+                                context.packageManager.getApplicationIcon(pkg).toBitmap(96, 96)
+                            }.getOrNull()
+                    }
+                val icon = livePkgIcon ?: resolveSearchEngineBitmap(context, engine)
                 if (icon != null) {
                     list.add(
                         DragDropFlowItem(
@@ -1010,11 +1224,8 @@ class DragDropFlowController(
             // 通用文件/音频流转项：动态读取用户配置的文件分享引擎
             val engines = SearchEngineStore.fileSharePanelEngines(latestSettings.searchEngines)
             for (engine in engines) {
-                val pkg = engine.targetPackage ?: continue
-                val icon = (!engine.iconPath.isNullOrBlank()).let { hasPath ->
-                    if (hasPath) runCatching { android.graphics.BitmapFactory.decodeFile(engine.iconPath) }.getOrNull() else null
-                } ?: com.slideindex.app.overlay.panels.PanelRuntimeHooks.iconOverrideBitmap?.invoke(context, pkg, 96)
-                ?: runCatching { pm.getApplicationIcon(pkg).toBitmap(96, 96) }.getOrNull()
+                if (engine.targetPackage == null) continue
+                val icon = resolveSearchEngineBitmap(context, engine)
                 if (icon != null) {
                     list.add(
                         DragDropFlowItem(
@@ -1039,16 +1250,17 @@ class DragDropFlowController(
             // 文本：只放用户在「文字搜索引擎」页配置的命令（独立副本，按卡内顺序）。
             // 复制、翻译、分享、分词同样是内置动作，开关关着时收在「操作」菜单里。
             for (engine in latestSettings.dragFlowTextEngines.sortedBy { it.sortOrder }) {
-                val pkgIcon = engine.targetPackage?.let { pkg ->
-                    com.slideindex.app.overlay.panels.PanelRuntimeHooks.iconOverrideBitmap?.invoke(context, pkg, 96)
-                        ?: runCatching { pm.getApplicationIcon(pkg).toBitmap(96, 96) }.getOrNull()
-                }
+                // 副本只保存 id 与顺序；名字/图标取全局引擎的**当前值**。
+                // 以前副本把 icon 字段也一起拷死了，在「文字搜索引擎」页换完图标，
+                // 拖拽栏仍然显示旧图（用户实测）。
+                val live = latestSettings.searchEngines.firstOrNull { it.id == engine.id } ?: engine
+                val icon = resolveSearchEngineBitmap(context, live)
                 list.add(
                     DragDropFlowItem(
                         id = "engine_${engine.id}",
-                        title = engine.name,
-                        iconBitmap = pkgIcon,
-                        iconVector = if (pkgIcon == null) Icons.Outlined.Search else null,
+                        title = live.name,
+                        iconBitmap = icon,
+                        iconVector = if (icon == null) Icons.Outlined.Search else null,
                         iconTintColor = Color(0xFF2196F3),
                     )
                 )
@@ -1059,6 +1271,17 @@ class DragDropFlowController(
     }
 
     private fun processDrop(targetId: String, clipData: ClipData) {
+        // 松手这一刻的手势语义：在同一坐标停住够久、且落的就是成立时那格 → 按"长按"处理（小窗）。
+        val longPressed = holdArmed && targetId == holdTargetId
+        // 自家源有完整内容时，"落在转换格上"就是一次真正的转换（转换后流转栏继续可用），
+        // 不能走下面那条只给系统拖拽用的一次性副作用分支。
+        if (internalDragClip != null && DragConversionPolicy.isConversionTarget(targetId)) {
+            scope.launch(Dispatchers.Main) {
+                performContentConversion(targetId)
+                conversionCooldownUntil = android.os.SystemClock.uptimeMillis() + 650L
+            }
+            return
+        }
         scope.launch(Dispatchers.IO) {
             val item = clipData.getItemAt(0) ?: return@launch
             val uri = item.uri
@@ -1069,6 +1292,44 @@ class DragDropFlowController(
 
             withContext(Dispatchers.Main) {
                 when {
+                    // 系统拖拽落到「提取文字 / 转图片」：拖拽期间只有 ClipDescription、没有内容，
+                    // 所以转换只能在落格这一刻做。不接这两个分支，那两格就是"点了没反应"的死按钮。
+                    targetId == DragConversionPolicy.CONVERT_TO_TEXT &&
+                        internalDragClip == null && uri != null -> {
+                        val bitmap = decodeBitmapFromUri(uri)
+                        if (bitmap == null) {
+                            handleImageDecodeFailure { processDrop(targetId, clipData) }
+                        } else {
+                            val recognized = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    com.slideindex.app.ocr.MlKitTextRecognizer.recognize(bitmap)
+                                }.getOrNull()
+                            }
+                            if (recognized.isNullOrBlank()) {
+                                Toast.makeText(context, R.string.drag_drop_flow_convert_empty, Toast.LENGTH_SHORT).show()
+                            } else {
+                                com.slideindex.app.overlay.panels.PanelStashWriteHooks.copyText?.invoke(context, recognized)
+                                Toast.makeText(context, R.string.drag_drop_flow_toast_converted_to_text, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                    targetId == DragConversionPolicy.CONVERT_TO_IMAGE &&
+                        internalDragClip == null && !text.isNullOrBlank() -> {
+                        val rendered = withContext(Dispatchers.IO) { DragTextImageRenderer.render(text) }
+                        if (rendered == null) {
+                            Toast.makeText(context, R.string.drag_drop_flow_toast_image_generate_failed, Toast.LENGTH_SHORT).show()
+                        } else {
+                            // 系统拖拽换不了拖拽载荷，转换只能做成「一次结果交付」：
+                            // 文字→图片必须把图放进剪贴板，否则只是存了个没人用的临时文件。
+                            com.slideindex.app.overlay.panels.PanelStashWriteHooks
+                                .copyImage?.invoke(context, rendered)
+                            Toast.makeText(
+                                context,
+                                R.string.drag_drop_flow_toast_converted_to_image,
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }
                     targetId == "builtin_image_search" && uri != null -> {
                         val bitmap = decodeBitmapFromUri(uri)
                         if (bitmap != null) {
@@ -1088,6 +1349,7 @@ class DragDropFlowController(
                                 engine,
                                 bitmap,
                                 latestSettings.searchEngines,
+                                longPressed,
                             ) == true
                             if (!launched) {
                                 Toast.makeText(context, context.getString(R.string.drag_drop_flow_toast_launch_failed), Toast.LENGTH_SHORT).show()
@@ -1144,6 +1406,32 @@ class DragDropFlowController(
                             handleImageDecodeFailure { processDrop(targetId, clipData) }
                         }
                     }
+                    targetId == "save_image" && uri != null -> {
+                        val bitmap = decodeBitmapFromUri(uri)
+                        if (bitmap == null) {
+                            handleImageDecodeFailure { processDrop(targetId, clipData) }
+                        } else {
+                            // 长按（同一坐标停住）→ 长久保存；否则临时保存 5 分钟。
+                            val saved = if (longPressed) {
+                                com.slideindex.app.overlay.screenshot.DragFlowImageSaver.savePermanently(context, bitmap)
+                            } else {
+                                com.slideindex.app.overlay.screenshot.DragFlowImageSaver.saveTemporarily(context, bitmap)
+                            }
+                            Toast.makeText(
+                                context,
+                                context.getString(
+                                    if (!saved) {
+                                        R.string.drag_drop_flow_toast_image_unreadable
+                                    } else if (longPressed) {
+                                        R.string.drag_drop_flow_toast_image_saved
+                                    } else {
+                                        R.string.drag_drop_flow_toast_image_saved_temporary
+                                    },
+                                ),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }
                     targetId == "system_share_image" && uri != null -> {
                         val bitmap = decodeBitmapFromUri(uri)
                         if (bitmap != null) {
@@ -1167,7 +1455,9 @@ class DragDropFlowController(
                         if (engine != null) {
                             // 统一走 launchText：「分享到 App」的引擎由它转去 launchTextShare。
                             // 这里再自己判断 engineType 就会再次漏掉分享类（历史 bug：拖到 QQ 松手没反应）。
-                            val launched = com.slideindex.app.overlay.panels.PanelRuntimeHooks.launchTextSearch?.invoke(context, engine, text, latestSettings) == true
+                            // longPressed = 在同一坐标停住够久，交给「应用启动方式」决定这次全屏还是小窗。
+                            val launched = com.slideindex.app.overlay.panels.PanelRuntimeHooks.launchTextSearchWithLongPress
+                                ?.invoke(context, engine, text, latestSettings, longPressed) == true
                             EdgeDiag.log(
                                 DIAG_TAG,
                                 "engine id=${engine.id} type=${engine.engineType} " +

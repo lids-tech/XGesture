@@ -60,7 +60,6 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -86,6 +85,8 @@ internal fun MiuixGlassTopBar(
     actions: @Composable RowScope.() -> Unit,
     bottomContent: @Composable () -> Unit = {},
     contentUnderBar: Boolean? = null,
+    /** 背景带向顶栏下方延伸的距离；0 = 模糊带止于栏底。见 [AdaptiveTopAppBar]。 */
+    bandOverhang: Dp = 0.dp,
     /** 顶栏前景（标题/图标/动作）的附加转场，如首页搜索态的缩放 + 模糊；不动顶栏背景。 */
     topBarContentModifier: Modifier = Modifier,
 ) {
@@ -101,6 +102,7 @@ internal fun MiuixGlassTopBar(
             titleAlpha = LocalMainNavTitleAlpha.current,
             scrollBehavior = scrollBehavior,
             contentUnderBar = contentUnderBar,
+            bandOverhang = bandOverhang,
             navigationIcon = navigationIcon,
             actions = actions,
             bottomContent = bottomContent,
@@ -110,9 +112,10 @@ internal fun MiuixGlassTopBar(
 
 private fun PaddingValues.withListContentPadding(
     layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+    contentTopPadding: Dp = 0.dp,
 ): PaddingValues = PaddingValues(
     start = calculateStartPadding(layoutDirection),
-    top = calculateTopPadding(),
+    top = calculateTopPadding() + contentTopPadding,
     end = calculateEndPadding(layoutDirection),
     bottom = calculateBottomPadding(),
 )
@@ -135,18 +138,17 @@ fun LazyListScope.settingsPageHeaderItems(
     }
 }
 
-/** TabRow 置于 [TopAppBar.bottomContent] 时的标准边距，与列表内容水平对齐。 */
+/**
+ * TabRow 置于 [TopAppBar.bottomContent] 时的标准边距，与列表内容水平对齐。
+ *
+ * 间距与参考项目一致（miuix 示例 `GlassPage`、Mishka `ProviderScreen` 都是 6/12）：
+ * miuix 自己在标题下留 4dp，这里再补 6dp，行下方留 12dp。
+ */
 @Composable
 fun MiuixScaffoldTabRowBottomContent(
     content: @Composable () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
-    ) {
-        content()
-    }
+    MiuixTabRowBottomContent(content = content)
 }
 
 @Composable
@@ -160,6 +162,8 @@ fun MiuixListScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     bottomContent: @Composable () -> Unit = {},
+    /** 背景带向顶栏下方延伸的距离；0 = 模糊带止于栏底。 */
+    bandOverhang: Dp = 0.dp,
     /** 顶栏前景的附加转场（如首页搜索态缩放 + 模糊），透传给 [MiuixGlassTopBar]。 */
     topBarContentModifier: Modifier = Modifier,
     userScrollEnabled: Boolean = true,
@@ -176,6 +180,11 @@ fun MiuixListScaffold(
     /** 悬浮按钮需要预留的底部空间，见 [MiuixSettingsFabInset]；默认 0 = 不做任何预留。 */
     fabInset: Dp = 0.dp,
     bottomBar: @Composable () -> Unit = {},
+    /**
+     * 顶栏与列表第一张卡之间的额外间距。默认取统一定义；首项本身是 `SmallTitle`
+     * （自带 8dp）的页面传 0，避免 12 + 8 = 20。
+     */
+    contentTopPadding: Dp = 0.dp,
     content: LazyListScope.() -> Unit,
 ) {
     val resolvedListState = listState ?: rememberLazyListState()
@@ -207,6 +216,7 @@ fun MiuixListScaffold(
                     navigationIcon = { navigationIcon?.invoke() },
                     actions = actions,
                     bottomContent = bottomContent,
+                    bandOverhang = bandOverhang,
                     topBarContentModifier = topBarContentModifier,
                 )
             },
@@ -226,7 +236,7 @@ fun MiuixListScaffold(
                     .scrollEndHaptic()
                     .miuixOverScrollVertical(resolvedScrollBehavior)
                     .nestedScroll(resolvedScrollBehavior.nestedScrollConnection),
-                contentPadding = innerPadding.withListContentPadding(layoutDirection),
+                contentPadding = innerPadding.withListContentPadding(layoutDirection, contentTopPadding),
                 overscrollEffect = null,
                 userScrollEnabled = userScrollEnabled,
             ) {
@@ -272,6 +282,7 @@ fun MiuixSettingsScreenScaffold(
     bottomBar: @Composable () -> Unit = {},
     /** 外部持有的滚动状态（可拖拽排序的卡片段需要它来定位 from/to 项）。 */
     listState: LazyListState? = null,
+    contentTopPadding: Dp = 0.dp,
     content: LazyListScope.() -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -339,7 +350,7 @@ fun MiuixSettingsScreenScaffold(
                 LazyColumn(
                     state = resolvedListState,
                     modifier = listModifier,
-                    contentPadding = innerPadding.withListContentPadding(layoutDirection),
+                    contentPadding = innerPadding.withListContentPadding(layoutDirection, contentTopPadding),
                     overscrollEffect = null,
                     userScrollEnabled = scrollContent,
                     content = lazyContent,
@@ -348,7 +359,7 @@ fun MiuixSettingsScreenScaffold(
                 LazyColumn(
                     state = resolvedListState,
                     modifier = listModifier,
-                    contentPadding = innerPadding.withListContentPadding(layoutDirection),
+                    contentPadding = innerPadding.withListContentPadding(layoutDirection, contentTopPadding),
                     overscrollEffect = null,
                     userScrollEnabled = scrollContent,
                     content = lazyContent,
@@ -378,6 +389,8 @@ fun MiuixHubScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     /** 盖在整页之上的浮层（首页的设置搜索层）。 */
     overlay: @Composable BoxScope.() -> Unit = {},
+    /** 背景带向顶栏下方延伸的距离；0 = 模糊带止于栏底。 */
+    bandOverhang: Dp = 0.dp,
     content: LazyListScope.() -> Unit,
 ) {
     // 浮层必须画在 Scaffold 之外、同一个 Box 里：`Scaffold` 的 topBar 是后画的，
@@ -388,6 +401,7 @@ fun MiuixHubScaffold(
             modifier = Modifier.fillMaxSize().then(scaffoldModifier),
             listState = listState,
             actions = actions,
+            bandOverhang = bandOverhang,
             topBarContentModifier = topBarContentModifier,
             bottomContentPadding = 8.dp + bottomContentPadding,
             content = content,

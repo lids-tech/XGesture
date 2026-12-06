@@ -190,6 +190,9 @@ class EdgeOverlayHost(
                     dragDropFlowController?.cancelContentDrag()
                 }
 
+                override fun toggleContentConversion(): Boolean =
+                    dragDropFlowController?.toggleContentConversion() == true
+
                 override fun setOnContentConvertedListener(listener: ((android.content.ClipData, android.graphics.Bitmap?) -> Unit)?) {
                     dragDropFlowController?.onContentConverted = listener
                 }
@@ -512,8 +515,7 @@ class EdgeOverlayHost(
         refreshOverlaySuppression()
     }
 
-    fun reloadApps() {
-        overlayManager?.reloadApps()
+    fun reloadApps() {        overlayManager?.reloadApps()
     }
 
     fun setPreviewMode(

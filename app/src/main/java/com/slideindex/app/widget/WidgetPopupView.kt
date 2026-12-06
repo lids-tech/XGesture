@@ -506,7 +506,19 @@ class WidgetPopupCardLayout(
     fun applyCardBackground() {
         val spec = OverlayMaterialSpec.fromContext(context)
         val isDark = OverlayPanelTheme.isDarkTheme(context)
-        val blurActive = spec.isWidgetPanelCardBlurEnabled && isHardwareAccelerated
+        val followGlobal = settings.widgetPanelFollowGlobalMaterial
+        // 关掉「跟随全局」后，模糊与半径只认面板自己的设置：全局材质那层不能漏进来。
+        val cardBlurEnabled = if (followGlobal) {
+            spec.isWidgetPanelCardBlurEnabled
+        } else {
+            settings.widgetPanelBlurEnabled
+        }
+        val blurRadiusPx = if (followGlobal) {
+            spec.blurRadiusPx(density)
+        } else {
+            (settings.widgetPanelBlurRadiusDp * density).toInt().coerceAtLeast(1)
+        }
+        val blurActive = cardBlurEnabled && isHardwareAccelerated
         val finalCornerRadius = spec.cornerRadiusPx(density)
         cornerRadiusPx = finalCornerRadius
         invalidateOutline()
@@ -521,6 +533,12 @@ class WidgetPopupCardLayout(
                 if (isDark) 20 else 235,
                 if (isDark) 22 else 237
             )
+        } else if (!followGlobal) {
+            // 关掉「跟随全局」后，面板自己的暗色遮罩说了算：不再借 spec 的 tint。
+            Color.argb(
+                (255f * settings.widgetPanelDimPercent / 100f).toInt().coerceIn(0, 255),
+                0, 0, 0,
+            )
         } else {
             spec.tintColor(isDark)
         }
@@ -529,7 +547,7 @@ class WidgetPopupCardLayout(
             setupBackgroundBlur(
                 view = this,
                 cornerRadiusPx = finalCornerRadius,
-                blurRadiusPx = spec.blurRadiusPx(density),
+                blurRadiusPx = blurRadiusPx,
                 tintColor = surfaceColor,
             )
             foreground = OverlayGlassForegroundDrawable(

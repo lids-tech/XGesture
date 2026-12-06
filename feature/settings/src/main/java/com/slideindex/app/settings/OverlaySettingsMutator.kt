@@ -991,9 +991,22 @@ class OverlaySettingsMutator @Inject constructor(
         prefs[SettingsPreferenceKeys.WIDGET_PANEL_BLUR] = enabled
     }
 
+    /** 小组件面板是否跟随「悬浮窗材质」。 */
+    suspend fun setWidgetPanelFollowGlobalMaterial(enabled: Boolean) = editor.edit { prefs ->
+        prefs[SettingsPreferenceKeys.WIDGET_PANEL_FOLLOW_GLOBAL_MATERIAL] = enabled
+    }
+
     suspend fun setWidgetPanelBlurRadiusDp(radiusDp: Int) = editor.edit { prefs ->
         prefs[SettingsPreferenceKeys.WIDGET_PANEL_BLUR_RADIUS_DP] =
             radiusDp.coerceIn(AppSettings.WIDGET_PANEL_BLUR_RADIUS_MIN_DP, AppSettings.WIDGET_PANEL_BLUR_RADIUS_MAX_DP)
+    }
+
+    /** 面板自己的暗色遮罩浓度。 */
+    suspend fun setWidgetPanelDimPercent(percent: Int) = editor.edit { prefs ->
+        prefs[SettingsPreferenceKeys.WIDGET_PANEL_DIM_PERCENT] = percent.coerceIn(
+            AppSettings.WIDGET_PANEL_DIM_MIN_PERCENT,
+            AppSettings.WIDGET_PANEL_DIM_MAX_PERCENT,
+        )
     }
 
     suspend fun setWidgetPanelCloseOnClickMode(mode: Int) = editor.edit { prefs ->
@@ -2232,6 +2245,16 @@ class OverlaySettingsMutator @Inject constructor(
         it[SettingsPreferenceKeys.CORNER_GESTURE_BLUR_DP] = CornerGestureSettings.clampBlurDp(value)
     }
 
+    /** 轮盘背景模糊是否只覆盖轮盘区域。 */
+    suspend fun setCornerGestureBlurWheelOnly(enabled: Boolean) = editor.edit {
+        it[SettingsPreferenceKeys.CORNER_GESTURE_BLUR_WHEEL_ONLY] = enabled
+    }
+
+    /** 角轮盘背景是否跟随全局「全屏背景虚化」。 */
+    suspend fun setCornerGestureFollowGlobalMaterial(enabled: Boolean) = editor.edit {
+        it[SettingsPreferenceKeys.CORNER_GESTURE_FOLLOW_GLOBAL_MATERIAL] = enabled
+    }
+
     suspend fun setCornerGestureDimPercent(value: Int) = editor.edit {
         it[SettingsPreferenceKeys.CORNER_GESTURE_DIM_PERCENT] = CornerGestureSettings.clampDimPercent(value)
     }
@@ -2479,6 +2502,12 @@ class OverlaySettingsMutator @Inject constructor(
 
     suspend fun setDragDropFlowActionsInline(enabled: Boolean) = editor.edit {
         it[SettingsPreferenceKeys.DRAG_DROP_FLOW_ACTIONS_INLINE] = enabled
+    }
+
+    /** 流转栏内置动作的展示顺序（action id 列表）。 */
+    suspend fun setDragDropFlowActionOrder(order: List<String>) = editor.edit {
+        it[SettingsPreferenceKeys.DRAG_DROP_FLOW_ACTION_ORDER] =
+            order.filter { id -> id.isNotBlank() }.joinToString(",")
     }
 
     suspend fun setDragDropFlowGlobalPressEnabled(enabled: Boolean) = editor.edit {
