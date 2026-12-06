@@ -562,6 +562,18 @@ class GestureSession(
             OverlayPanelMode.SHELL_COMMANDS -> finishLeaveOpenFingerTracking()
 
             OverlayPanelMode.NONE -> {
+                // 「移动屏幕」是排他按住态（接管后轮盘/其它持续面板都已收起），必须先判断：
+                // 否则松手会被下面某个 continuousPick 分支先消费，导致"松手/双击/长按都不触发"。
+                if (sessionMoveScreenActive) {
+                    sessionMoveScreenActive = false
+                    val target = actionExecutor.finishMoveScreen(rawX, rawY)
+                    endSession()
+                    if (target != null) {
+                        actionExecutor.dispatchMoveScreenTarget(target)
+                    }
+                    return
+                }
+
                 if (sessionContinuousPick.honeycombActive()) {
                     sessionContinuousPick.clearHoneycomb()
                     callbacks.onHoneycombLauncherContinuousRelease(rawX, rawY)
@@ -629,16 +641,6 @@ class GestureSession(
                 if (sessionMagnifierHoldActive) {
                     stopMagnifierHold()
                     endSession()
-                    return
-                }
-
-                if (sessionMoveScreenActive) {
-                    sessionMoveScreenActive = false
-                    val target = actionExecutor.finishMoveScreen(rawX, rawY)
-                    endSession()
-                    if (target != null) {
-                        actionExecutor.dispatchMoveScreenTarget(target)
-                    }
                     return
                 }
 
@@ -1062,6 +1064,10 @@ class GestureSession(
         val started = actionExecutor.beginMoveScreen(rawX, rawY, sessionSettings)
         if (!started) return
         sessionMoveScreenActive = true
+        // 轮盘点选「移动屏幕」时轮盘窗口已经收起；若不清掉轮盘的持续选择态，
+        // 松手会先命中轮盘的 quickWheel 分支（confirmContinuousRelease），移动屏幕的
+        // "松手点击"永远轮不到（真机表现：准星能移动，但松手/双击/长按都不触发）。
+        sessionContinuousPick.clearQuickWheel()
         // 移动屏幕一旦接管，长按判定不应再补发。
         sessionCallbacks.cancelDelayed(sessionLongPressCheckRunnable)
         sessionPathRecognizer.disqualifyLongPress()
