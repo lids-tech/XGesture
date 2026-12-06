@@ -158,7 +158,18 @@ internal fun GestureSession.trackContinuousGesture(
                     wheelId = action.wheelId,
                     anchorRawX = rawX,
                     anchorRawY = rawY,
-                    actionExecutor = sessionActionExecutor.asGestureActionRunner(),
+                    // 「移动屏幕」容器点选：此时手势会话还按着（持续触发 + 容器触摸触发），
+                    // 把后续 move/up 交给会话的持续拖动状态机（抓屏跟手、松手在准星落点点击）。
+                    // 通用 executor 不处理这个动作（contextOnly），必须走这里。
+                    // 坐标要用会话跟踪的**最新手指位置**：轮盘回调给的是它的布局锚点
+                    // （屏幕边缘），直接用准星会跑到屏幕外。
+                    actionExecutor = sessionActionExecutor.asGestureActionRunner(
+                        onBeginMoveScreenHold = { _, _ ->
+                            val (rawX, rawY) = latestRawPosition()
+                            enterMoveScreenHold(rawX, rawY)
+                            sessionMoveScreenActive
+                        },
+                    ),
                     externalTracking = true,
                     shape = action.shape,
                     manualSectorMask = action.manualSectorMask,

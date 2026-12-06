@@ -157,6 +157,14 @@ class GestureSession(
     private var lastRawY = 0f
 
     /**
+     * 会话跟踪的**最新手指位置**（raw 坐标）。
+     *
+     * 供扩展函数里的"按住态"入口使用（如轮盘上的「移动屏幕」）：轮盘执行时给的是它自己的
+     * 布局锚点（屏幕边缘），不是手指实际位置，直接用会把准星放到屏幕外。
+     */
+    internal fun latestRawPosition(): Pair<Float, Float> = lastRawX to lastRawY
+
+    /**
      * 本次手势的**按下点**（raw 坐标）。
      *
      * 轮盘「按下的位置」锚点用：它稳定、不随滑动距离 / 触发模式漂移。

@@ -40,8 +40,22 @@ fun ActionPickerCatalogPolicy.slotPickerKindOrNull(): SlotPickerKind? = when (th
 }
 
 fun GestureAction.isEligibleForSlotPicker(kind: SlotPickerKind): Boolean {
-    if (requiresContinuousTriggerOnly()) return false
-    if (this is GestureAction.FloatingPointer && kind != SlotPickerKind.QuickLauncher) return false
+    // 持续拖动类动作默认不进点选槽位（点了没有拖动阶段）。唯一例外：「移动屏幕」允许绑到
+    // 边角轮盘 —— 轮盘可以由持续触发呼出、容器设成「触摸触发」，滑入容器执行时手指仍按着，
+    // 正好满足它「按住拖动屏幕、松手在准星落点点击」的前提（其它槽位没有这个执行时机）。
+    if (requiresContinuousTriggerOnly() &&
+        !(this is GestureAction.MoveScreen && kind == SlotPickerKind.CornerWheel)
+    ) {
+        return false
+    }
+    // 「悬浮指针」是面板控制动作：快速启动器 / 蜂窝的添加快捷项页、边角轮盘槽位都允许
+    // （点一下就呼出悬浮指针，语义完整）。其它槽位（音量扩展槽、指尖环、角落内区等）仍剔除。
+    if (this is GestureAction.FloatingPointer &&
+        kind != SlotPickerKind.QuickLauncher &&
+        kind != SlotPickerKind.CornerWheel
+    ) {
+        return false
+    }
     // 指尖环仅允许绑定侧滑触钮（ActionPickerCatalogPolicy.EdgeGesture），所有槽位点选场景禁止。
     if (this is GestureAction.FingertipRing) return false
     // 快捷轮盘跟其它启动器动作一样允许嵌套；只排除没有实际触发语义的槽位。

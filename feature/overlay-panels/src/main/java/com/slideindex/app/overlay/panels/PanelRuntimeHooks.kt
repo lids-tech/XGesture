@@ -594,6 +594,17 @@ fun interface GestureActionRunner {
         anchorRawY: Float?,
         panelSide: com.slideindex.app.overlay.PanelSide?,
     )
+
+    /**
+     * 可选能力：进入「移动屏幕」的持续拖动模式（抓一帧屏 → 画面跟手平移 → 松手在准星落点点击）。
+     *
+     * 这个动作不是"点一下就完"，它必须接管手势会话后续的 move / up 事件，所以不能在
+     * [run] 里一次性执行。只有「按住状态下点选」才有意义 —— 典型场景：轮盘由持续触发呼出、
+     * 容器设成「触摸触发」，手指滑到容器上执行时还按着屏幕。
+     *
+     * @return true = 已接管后续指针事件；false = 当前会话不支持（调用点应提示用户）。
+     */
+    fun beginMoveScreenHold(anchorRawX: Float, anchorRawY: Float): Boolean = false
 }
 
 /** 见 [PanelRuntimeHooks.ringSlotConfigSheetContent]。 */

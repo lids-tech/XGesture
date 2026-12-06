@@ -624,10 +624,12 @@ object QuickWheelOverlayWindow {
         // 轮盘窗口还挂在视窗里（它是 NOT_FOCUSABLE 的浮窗，但挂着 `OverlayViewBackHandler`），
         // BACK 会被轮盘窗自己的返回链消费掉 —— 真机表现就是「动作好像执行了（轮盘退出了），
         // 但下面那个 App 没返回」。所以这几类动作先收起、等一帧再注入，让按键真的落到下层 App。
+        // 「移动屏幕」：抓一帧屏后整屏跟手平移，轮盘窗口必须先收掉（否则会盖在抓屏画面上）。
         val needsCleanScreen = action.type == GestureActionType.UNIVERSAL_COPY ||
             action.type == GestureActionType.BACK ||
             action.type == GestureActionType.HOME ||
             action.type == GestureActionType.RECENTS ||
+            action.type == GestureActionType.MOVE_SCREEN ||
             (action is GestureAction.SimulateKeyEvent &&
                 action.keyCode in intArrayOf(
                     KeyEvent.KEYCODE_BACK,
@@ -637,14 +639,27 @@ object QuickWheelOverlayWindow {
 
         val runAction = {
             runCatching {
-                executor.run(
-                    action,
-                    effectiveSettings,
-                    longPress,
-                    anchorX,
-                    anchorY,
-                    null,
-                )
+                if (action is GestureAction.MoveScreen) {
+                    // 「移动屏幕」不是一次性动作：它要抓屏后接管后续 move/up（整屏跟手、松手在
+                    // 准星落点点击），通用执行器不处理它。走「按住接管」入口 —— 只有轮盘由
+                    // 持续触发呼出、容器设成触摸触发时手指还按着，才能接管成功。
+                    val started = executor.beginMoveScreenHold(anchorX, anchorY)
+                    if (!started) {
+                        Log.w(
+                            TAG,
+                            "executeSlot: 移动屏幕未接管（需要按住状态：轮盘持续触发呼出 + 容器触摸触发）",
+                        )
+                    }
+                } else {
+                    executor.run(
+                        action,
+                        effectiveSettings,
+                        longPress,
+                        anchorX,
+                        anchorY,
+                        null,
+                    )
+                }
             }.onFailure { Log.w(TAG, "executeSlot 失败", it) }
         }
 
