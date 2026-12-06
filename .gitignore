@@ -83,3 +83,5 @@ __pycache__/
 .ohc_jadx.log
 PowerShell 7.6.6/
 null/
+
+*.log
