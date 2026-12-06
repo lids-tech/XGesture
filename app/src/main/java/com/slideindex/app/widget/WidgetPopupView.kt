@@ -218,6 +218,103 @@ class WidgetPopupCardLayout(
   }
 
   /**
+   * 收起面板时**主动拆掉整个页面 View 树**。
+   *
+   * 只摘窗口不够：ViewRootImpl / RecyclerView 的适配器与 ViewHolder 池会把
+   * 整个卡片树（每页几十到上百张 WidgetCardContainer，每张又含 AppWidgetHostView
+   * 与图标/占位/缩放把手的子 View）继续攥在进程里。实测开一次面板关掉后
+   * 进程内会残留 1500+ 张卡片（hprof 计数），累积到几千个 View 后整机掉帧。
+   * 这里在 removeView 之前把 adapter / ViewHolder 池 / 页面数据全部断开。
+   */
+
+  /**
+   * 取消整棵子树上的所有动画。
+   *
+   * 面板关闭时如果有卡片动画（card.animate() 的淡入/缩放）正在播，它的
+   * ViewPropertyAnimator 会挂在系统的全局 AnimationHandler 里，回调里强引用着卡片；
+   * 动画帧调度一旦停摆（窗口已摘），这个 animator 就一直挂着不结束，
+   * 卡片随之永不释放（实测每次开关泄漏 ~7 张卡 + 7 个 ValueAnimator）。
+   * animate().cancel() 会把它从 AnimationHandler 移除并清掉视图引用。
+   */
+  private fun cancelAnimationsDeep(view: android.view.View) {
+    runCatching { view.animate().cancel() }
+    if (view is android.view.ViewGroup) {
+      for (i in 0 until view.childCount) cancelAnimationsDeep(view.getChildAt(i))
+    }
+  }
+
+  fun releaseAllPageViews() {
+    // RecyclerView 除了 children 与 RecycledViewPool，还有内部 mCachedViews（detached ViewHolder）
+    // 缓存：hideSurface 后它仍攥着 itemView → ScrollView → WidgetCanvasLayout → 全部卡片。
+    // 顺序很关键：必须在 adapter 置空前把每个页 ScrollView 的内容树整棵摘掉，
+    // 否则 setAdapter(null) 会把 child 收进池、页面 ViewHolder 又被 mCachedViews 卡住。
+    android.util.Log.i("WidgetPopupView", "releaseAllPageViews: children=" + recyclerView.childCount + " recyclerContainer=" + recyclerContainer.childCount)
+    runCatching {
+      for (i in 0 until recyclerView.childCount) cancelAnimationsDeep(recyclerView.getChildAt(i))
+    }
+    runCatching { recyclerView.setItemViewCacheSize(0) }
+    runCatching {
+      for (i in 0 until recyclerView.childCount) {
+        val page = recyclerView.getChildAt(i)
+        val canvas = (page as? android.view.ViewGroup)?.getChildAt(0)
+        android.util.Log.i("WidgetPopupView", "releaseAllPageViews: page[" + i + "]=" + page.javaClass.simpleName + " canvas=" + canvas?.javaClass?.simpleName + " canvasChildren=" + ((canvas as? android.view.ViewGroup)?.childCount ?: -1))
+        // 先清 canvas 自己的子树（78 张卡全在这里），再摘 ScrollView 的子。
+        // 只摘 ScrollView 的话，canvas 一旦被别处攥住（如某个 HashMap/回调），
+        // 它 mChildren 里的整页卡片就全部跟着泄漏（实测 78 张/次）。
+        //
+        // 再把每张卡自己的子树也摘空：卡对象与它的子 View 会形成一个孤立的环
+        // （卡 → mChildren/mAnimator/监听器 → 卡），GC 收不掉（实测每次开关残留
+        // 约 7 张卡、~57 个 View）。把子 View 摘掉后，残留的只是"空壳卡"（每张
+        // 仅 1 个 View），View 计数与内存都不再随开关次数线性增长。
+        (canvas as? android.view.ViewGroup)?.let { cardsHost ->
+          for (j in 0 until cardsHost.childCount) {
+            (cardsHost.getChildAt(j) as? android.view.ViewGroup)?.removeAllViews()
+          }
+        }
+        (canvas as? android.view.ViewGroup)?.removeAllViews()
+        (page as? android.view.ViewGroup)?.removeAllViews()
+      }
+    }
+    runCatching { recyclerView.adapter = null }
+    runCatching { recyclerView.recycledViewPool.clear() }
+    runCatching { recyclerView.removeAllViews() }
+    runCatching { recyclerContainer.removeAllViews() }
+    pages = mutableListOf()
+    currentPageId = null
+    suppressChunkedBindPageId = null
+  }
+
+  /**
+   * 复用一个隐藏中的面板视图（dismiss 只隐藏不销毁时为下次 show 调用）。
+   *
+   * [releaseAllPageViews] 会把 adapter 置空、把 recyclerView 从容器里摘掉，
+   * 这里按 init 的原样装回并重新绑定页数据 —— 等价于一次全新 bind，
+   * 但复用同一个窗口/ViewRootImpl，避免"每次新建窗口泄漏一套 VRI + UI 骨架"。
+   */
+  fun rebindForReuse(newSettings: AppSettings, pageIndex: Int) {
+    settings = newSettings
+    pages = WidgetPanelDefaults.effectivePages(newSettings.widgetPanelPages)
+      .map { WidgetPanelGridLogic.fitPageToGrid(it) }
+      .toMutableList()
+    currentPageIndex = pageIndex.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
+    currentPageId = pages.getOrNull(currentPageIndex)?.id?.toString()
+    suppressChunkedBindPageId = null
+    if (recyclerView.parent == null) {
+      recyclerContainer.addView(
+        recyclerView,
+        LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+      )
+    }
+    recyclerView.scrollToPosition(currentPageIndex)
+    recyclerView.adapter = adapter
+    adapter.notifyDataSetChanged()
+    updateDots()
+    updateHeader()
+    applyCardBackground()
+    applyPageMetrics(pages.getOrElse(currentPageIndex) { WidgetPanelPage() })
+  }
+
+  /**
    * 面板**已经显示**时，动作还要求「打开第 X 页」：直接切过去。
    *
    * 以前 `WidgetPopupOverlayWindow.show()` 在这种场景下只 `return true` 什么都不做，

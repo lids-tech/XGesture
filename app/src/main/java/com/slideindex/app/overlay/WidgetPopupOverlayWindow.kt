@@ -100,10 +100,9 @@ object WidgetPopupOverlayWindow {
     }
     // 性能打点：adb logcat -s WidgetPopup 可直接看到呼出/收起的各段耗时。
     val showStartNs = System.nanoTime()
-    if (isShowing) {
-      if (isVisible) return true
-      cleanup()
-    }
+    // isShowing 已包含 isVisible：命中就是"正在显示"，直接返回。
+    // （隐藏中的窗口走下面的复用分支，不再 cleanup 销毁。）
+    if (isShowing) return true
     if (!PermissionHelper.isAccessibilityServiceEnabledForOverlays(context)) {
       Log.w(TAG, "show: accessibility service not enabled")
       return false
@@ -145,21 +144,39 @@ object WidgetPopupOverlayWindow {
       screenHeightPx = hostContext.resources.displayMetrics.heightPixels,
     )
 
-    val root = WidgetPopupRootLayout(hostContext, onDismissOutside = { dismiss() })
-    val card = WidgetPopupCardLayout(
-      context = hostContext,
-      hostContext = hostContext,
-      deps = deps,
-      settings = settings,
-      initialPageIndex = initialPageIndex,
-      onDismiss = { dismiss() },
-      onSavePages = { pages -> savePages(pages) },
-      // 从左边缘呼出时格子/二级菜单镜像（右边缘呼出是原样）。
-      isMirrored = side == PanelSide.LEFT,
-    )
-    root.cardView = card
-    // 各页的列数/单元宽度/可见行数/上边距可以不同，切页或改设置时按当前页重算整卡尺寸。
-    card.onPageMetricsChanged = { page -> applyCardBoxForPage(page) }
+    // 窗口复用：dismiss 时只隐藏、不销毁窗口。每次"新建→销毁"窗口，实测都会在
+    // 进程里留下一个 ViewRootImpl + 整套 UI 骨架（10 次开关 Views 31→1099、
+    // ViewRootImpl 8→18；hprof 里根布局被系统的 PhoneFallbackEventHandler /
+    // RenderNodeStubImpl 等内部环攥住，GC 后也不释放）。窗口只建一次、之后复用，
+    // 泄漏源头就不再增长。
+    val retainedRoot = rootLayout?.takeIf { it.isAttachedToWindow }
+    val retainedCard = cardLayout?.takeIf { it.parent === retainedRoot }
+    val reused = retainedRoot != null && retainedCard != null
+    val root: WidgetPopupRootLayout
+    val card: WidgetPopupCardLayout
+    if (reused && retainedRoot != null && retainedCard != null) {
+      root = retainedRoot
+      card = retainedCard
+      // 重装设置与页数据（releaseAllPageViews 已把 adapter/页数据拆掉）。
+      card.rebindForReuse(settings, initialPageIndex)
+      root.visibility = View.VISIBLE
+    } else {
+      root = WidgetPopupRootLayout(hostContext, onDismissOutside = { dismiss() })
+      card = WidgetPopupCardLayout(
+        context = hostContext,
+        hostContext = hostContext,
+        deps = deps,
+        settings = settings,
+        initialPageIndex = initialPageIndex,
+        onDismiss = { dismiss() },
+        onSavePages = { pages -> savePages(pages) },
+        // 从左边缘呼出时格子/二级菜单镜像（右边缘呼出是原样）。
+        isMirrored = side == PanelSide.LEFT,
+      )
+      root.cardView = card
+      // 各页的列数/单元宽度/可见行数/上边距可以不同，切页或改设置时按当前页重算整卡尺寸。
+      card.onPageMetricsChanged = { page -> applyCardBoxForPage(page) }
+    }
 
     val cardLp = FrameLayout.LayoutParams(initialBox.widthPx, initialBox.heightPx).apply {
       gravity = if (initialBox.leftMarginPx > 0) {
@@ -170,16 +187,26 @@ object WidgetPopupOverlayWindow {
       marginStart = initialBox.leftMarginPx
       topMargin = initialBox.topMarginPx
     }
-    root.addView(card, cardLp)
+    if (reused) {
+      card.layoutParams = cardLp
+    } else {
+      root.addView(card, cardLp)
+    }
 
         // HUD 由面板根布局（WidgetPopupRootLayout.dispatchDraw）直接绘制：
     // 不再放 ComposeView —— 浮层窗口没有 ViewTreeLifecycleOwner，塞 ComposeView 会闪退。
 
     val params = buildLayoutParams(hostContext)
-    val added = runCatching { wm.addView(root, params) }
-      .onFailure { Log.e(TAG, "addView failed", it) }
+    val added = runCatching {
+      if (reused) wm.updateViewLayout(root, params) else wm.addView(root, params)
+    }
+      .onFailure { Log.e(TAG, if (reused) "updateViewLayout failed" else "addView failed", it) }
       .isSuccess
     if (!added) {
+      if (reused) {
+        // 复用的窗口已不可用（被系统移除等）：彻底清掉，下次走全新创建。
+        destroyWindowCompletely()
+      }
       return false
     }
     Log.d(
@@ -234,13 +261,17 @@ object WidgetPopupOverlayWindow {
     }.apply { isDaemon = true }.start()
     SlideIndexAccessibilityService.refreshTriggerVisuals()
 
-    root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
-      override fun onPreDraw(): Boolean {
-        root.viewTreeObserver.removeOnPreDrawListener(this)
-        card.ensureBackgroundBlurAttached()
-        return true
-      }
-    })
+    // 首帧绘制后再挂毛玻璃（取 ViewRootImpl 里的 BackgroundBlurDrawable）。
+    // 复用窗口时 card 与它的模糊 drawable 一直活着，不必重复挂。
+    if (!reused) {
+      root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+        override fun onPreDraw(): Boolean {
+          root.viewTreeObserver.removeOnPreDrawListener(this)
+          card.ensureBackgroundBlurAttached()
+          return true
+        }
+      })
+    }
 
     root.post {
       activateBackHandling()
@@ -377,22 +408,68 @@ object WidgetPopupOverlayWindow {
     val startNs = System.nanoTime()
     com.slideindex.app.widget.WidgetPanelHud.clear()
     cardLayout?.cancelAllPendingBinds()
-    // HUD 的 ComposeView 是 root 的子视图，随 root 一起 detach；
-    // 这里只负责销毁 owner（等 detach 完成后），避免泄漏。
 
     val root = rootLayout
     val wm = windowManager
     if (root != null && wm != null) {
-      runCatching { wm.removeView(root) }
+      // 内容树照旧拆掉（几百次 removeView，很轻）：否则 RecyclerView/adapter/
+      // ViewHolder 池会把整棵卡片树继续攥在进程里（实测 1500+ 张 WidgetCardContainer）。
+      cardLayout?.releaseAllPageViews()
+      com.slideindex.app.widget.WidgetPopupHost.clearCachedHostViews()
+      // 先取消 root 自己的入场动画（ViewPropertyAnimator 会强引用 root）。
+      runCatching { root.animate().cancel() }
+      // ⚠️ 窗口复用：不再 removeViewImmediate 销毁窗口（root 本身保留，card 留在 root 里，
+      // 下次 show 用 updateViewLayout + rebindForReuse 直接复用）。只把窗口藏起来：
+      // GONE + 不可触摸 + 不可聚焦，视觉上立刻消失，但 ViewRootImpl 不再新建/销毁。
+      // 之前每次"新建→销毁"窗口都会在进程里留下一个 ViewRootImpl + 整套 UI 骨架，
+      // 实测 10 次开关 Views 31→1099、ViewRootImpl 8→18，GC 后也不释放。
+      // 复用还让 card 的背景模糊 drawable 一直活着 —— 毛玻璃也不再"先清晰后模糊"。
+      root.visibility = View.GONE
+      val hideParams = layoutParams
+      if (hideParams != null) {
+        runCatching {
+          hideParams.flags = hideParams.flags or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+          wm.updateViewLayout(root, hideParams)
+        }.onFailure { Log.w(TAG, "dismiss: hide updateViewLayout failed", it) }
+      }
+      Log.i(
+        "WidgetPopupView",
+        "dismiss: 窗口保留隐藏（复用模式） attached=" + root.isAttachedToWindow +
+          " visibility=" + root.visibility,
+      )
     }
-    rootLayout = null
-    layoutParams = null
-    windowManager = null
+    // ⚠️ 保留 rootLayout/cardLayout/layoutParams/windowManager：下次 show 复用。
+    // （finalizeCleanup 也不再把这些字段置空。）
     detachCostMs = (System.nanoTime() - startNs) / 1_000_000
   }
 
-  fun setWidgetAddFlowActive(active: Boolean) {
-    if (Looper.myLooper() != Looper.getMainLooper()) {
+  /**
+   * 彻底销毁复用的窗口（只在"复用不可用"或需要释放全部资源的场景调用）。
+   *
+   * 正常收起走 [detachWindowForDismiss] 的隐藏模式；这里才真正 removeView +
+   * 拆树 + 清字段，后续 show 会重新创建窗口。
+   */
+  private fun destroyWindowCompletely() {
+    val root = rootLayout
+    val wm = windowManager
+    if (root != null) {
+      runCatching { root.animate().cancel() }
+      runCatching { cardLayout?.releaseAllPageViews() }
+      runCatching { root.removeAllViews() }
+      if (wm != null) {
+        runCatching { wm.removeViewImmediate(root) }
+          .onFailure { Log.w(TAG, "destroyWindowCompletely: removeViewImmediate failed", it) }
+      }
+    }
+    rootLayout = null
+    cardLayout = null
+    layoutParams = null
+    windowManager = null
+  }
+
+  fun setWidgetAddFlowActive(active: Boolean) {    if (Looper.myLooper() != Looper.getMainLooper()) {
       mainHandler.post { setWidgetAddFlowActive(active) }
       return
     }
@@ -593,10 +670,9 @@ object WidgetPopupOverlayWindow {
       }
     }
     screenOffDismissReceiver.unregister()
-    rootLayout = null
-    cardLayout = null
-    layoutParams = null
-    windowManager = null
+    // ⚠️ 窗口复用模式：rootLayout/cardLayout/layoutParams/windowManager 全部保留，
+    // 下次 show 直接复用同一个窗口（destroyWindowCompletely() 才会真正销毁）。
+    // 注意 isShowing 需要 isVisible，隐藏中的窗口不会误判为"显示中"。
     suspendedForPicker = false
     savedFlagsBeforePickerSuspend = null
     OverlaySceneController.onContentPanelHidden()
