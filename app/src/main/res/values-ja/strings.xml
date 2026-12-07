@@ -1826,7 +1826,7 @@
     <string name="quick_launcher_editor_title">クイックランチャー</string>
     <string name="quick_launcher_editor_slow_hint">パネルがまだ読み込まれていません。戻ってからもう一度開いてください。</string>
     <string name="honeycomb_launcher_editor_title">ハニカムランチャー</string>
-    <string name="honeycomb_launcher_add">ハニカムランチャー · ショートカットを追加</string>
+    <string name="honeycomb_launcher_add">ショートカットを追加</string>
     <string name="honeycomb_launcher_editor_desc">ハニカムランチャー用のアプリとショートカットを選択します。連続トリガーモード：長押ししてスライドで選択、離して起動。</string>
     <string name="honeycomb_launcher_entry_desc">ハニカムランチャー用のアプリを設定</string>
     <string name="fv_ring_launcher_entry_title">リングランチャー</string>
@@ -2010,7 +2010,7 @@
     <string name="float_ball_free_move_hint">移動モード：フローティングボールを好きな位置までドラッグして離すと、その位置に留まり保存されます</string>
     <string name="float_ball_position_y">縦位置</string>
     <string name="float_ball_visible_fraction">表示量</string>
-    <string name="float_ball_position_xy_hint">パーセンテージは、ドック時にボールのどれだけが画面内に残るかを示します</string>
+    <string name="float_ball_position_xy_hint" formatted="false">パーセンテージはボールの位置です。0% が左端/上端、100% が右端/下端（両端ではボールの半分が画面外に出ます）</string>
     <string name="float_ball_line_height">ラインの高さ</string>
     <string name="float_ball_line_width">トリガー幅</string>
     <string name="float_ball_line_width_value">%1$.0f dp</string>
@@ -3127,6 +3127,10 @@
     <string name="shell_panel_copy">出力をコピー</string>
     <string name="shell_panel_close">閉じる</string>
     <string name="pin_rotate">回転</string>
+    <string name="pin_paste">貼り付け</string>
+    <string name="pin_edit">テキストを編集</string>
+    <string name="pin_edit_done">完了</string>
+    <string name="pin_copy_to_clipboard">クリップボードにコピーしました。入力欄を長押しして貼り付けてください。</string>
     <string name="shell_panel_overlay_empty">コマンドがありません — 下の「コマンドを追加」をタップ</string>
     <string name="shell_panel_result_section_output">出力</string>
     <string name="shell_panel_copied">クリップボードにコピーしました</string>
@@ -3763,6 +3767,12 @@
     <string name="about_replay_onboarding_title">セットアップガイドをもう一度</string>
     <string name="about_replay_onboarding_subtitle">エッジトリガー、フローティングポインター、ボールのテキスト取得を再確認</string>
     <string name="app_icon_theme_title">アプリアイコンスタイル</string>
+    <string name="app_icon_lime">ライム</string>
+    <string name="app_icon_lime_desc">フラットで大胆 · 新しいデフォルト</string>
+    <string name="app_icon_hole">ラウンドホール</string>
+    <string name="app_icon_hole_desc">ソリッド X · 中心に円い孔</string>
+    <string name="app_icon_arm">ショートアーム</string>
+    <string name="app_icon_arm_desc">長い一筆 + 短い二筆</string>
     <string name="app_icon_violet">テックバイオレット</string>
     <string name="app_icon_violet_desc">鮮やか · デフォルト</string>
     <string name="app_icon_blue">オーシャンブルー</string>
@@ -5654,6 +5664,10 @@
     <string name="screen_off_style_circle">縮む円</string>
     <string name="screen_off_style_curtain">カーテン</string>
     <string name="screen_off_style_power">電源ボタンの収束</string>
+    <string name="screen_off_style_mosaic">モザイク</string>
+    <string name="screen_off_style_fire">炎の燃焼</string>
+    <string name="screen_off_style_glass">ガラスの破砕</string>
+    <string name="screen_off_style_random">ランダム</string>
     <string name="screen_off_style_radial">周辺から暗くなる</string>
     <string name="screen_off_style_scan">上から下へ</string>
     <string name="screen_off_style_title">アニメーションのスタイル</string>
@@ -5674,4 +5688,24 @@
     <string name="widget_panel_list_item_count">ウィジェット %1$d 個</string>
     <string name="widget_panel_list_subtitle">編集するパネルを選ぶか、新規作成します</string>
     <string name="widget_tab_widgets">ウィジェット</string>
+    <string name="countdown_keep_screen_on_channel">画面オン</string>
+    <string name="countdown_keep_screen_on_title">画面オンのまま</string>
+    <string name="countdown_keep_screen_on_text">%1$d 分後に自動でオフになります。「解除」で今すぐオフ</string>
+    <string name="countdown_keep_screen_on_disable">解除</string>
+    <string name="countdown_remind_title">リマインダー</string>
+    <string name="countdown_remind_text">%1$d 分後に通知</string>
+    <string name="countdown_remind_cancel">キャンセル</string>
+    <string name="auto_fill_blacklist_entry_title">自動入力のブラックリスト</string>
+    <string name="auto_fill_blacklist_entry_desc">空きスロットを埋めるときにこれらのアプリを除外</string>
+    <string name="auto_fill_blacklist_title">自動入力のブラックリスト</string>
+    <string name="auto_fill_blacklist_desc">コーナーホイールとリングランチャーの空きスロットでこれらのアプリを除外します。手動で固定したスロットは対象外です</string>
+    <string name="auto_fill_blacklist_section_blocked">除外済み</string>
+    <string name="auto_fill_blacklist_section_add">アプリを追加</string>
+    <string name="auto_fill_blacklist_section_add_desc">自動入力時に除外するアプリを選択</string>
+    <string name="auto_fill_blacklist_empty">除外したアプリはありません</string>
+    <string name="auto_fill_blacklist_remove">削除</string>
+    <string name="ring_slot_add_title">ショートカットを追加</string>
+    <string name="ring_slot_add_subtitle">リングランチャー · スロット %1$d · %2$s</string>
+    <string name="smart_screenshot_saved_failed">画像を作成できませんでした</string>
+    <string name="smart_screenshot_drag_unavailable">現在ドラッグできません</string>
 </resources>

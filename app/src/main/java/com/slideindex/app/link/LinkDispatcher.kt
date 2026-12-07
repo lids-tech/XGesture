@@ -1,12 +1,14 @@
 package com.slideindex.app.link
 
 import android.content.Context
+import android.net.Uri
 import android.util.Base64
 import android.util.Log
 import com.slideindex.app.overlay.pickresult.PickResultUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.HttpURLConnection
@@ -27,6 +29,7 @@ sealed class LinkDispatchResult {
 }
 
 /** 单步短链解析与重分发追踪记录（用于沙盒测试展示完整链路）。 */
+@Serializable
 data class LinkRouteStep(
     val ruleName: String,
     val fromUrl: String,
@@ -85,9 +88,18 @@ object LinkDispatcher {
             regex?.find(url)
         } else null
 
-        // 2. 确定有效捕获组：优先独立正则提取；若无独立提取则自动回退主正则捕获组（完全对齐 LinkGo 规范）
+        // 2. 确定有效捕获组：优先调用方传入的提取组；其次规则自带的 extractPattern；
+        // 最后才回退主正则捕获组（完全对齐 LinkGo 规范）。
         val fallbackGroups = rulePatternMatch?.groupValues?.drop(1).orEmpty()
-        val effectiveGroups = if (extractGroups.isNotEmpty()) extractGroups else fallbackGroups
+        val ruleExtractGroups = if (extractGroups.isEmpty()) {
+            rule.extractPattern?.let { pattern ->
+                compile(pattern)?.find(url)?.groupValues?.drop(1)
+            }.orEmpty()
+        } else {
+            extractGroups
+        }
+        val effectiveGroups = ruleExtractGroups.ifEmpty { fallbackGroups }
+        val variables = buildLinkVariables(url, effectiveGroups)
 
         return TEMPLATE_PLACEHOLDER.replace(template) { match ->
             val backReference = match.groupValues[1]
@@ -96,31 +108,52 @@ object LinkDispatcher {
                 return@replace rulePatternMatch?.groupValues?.getOrNull(index) ?: match.value
             }
             val key = match.groupValues[2]
-            val raw = if (key == "url" || key == "0") {
-                url
-            } else {
-                val index = key.toIntOrNull()?.takeIf { it > 0 } ?: return@replace ""
-                effectiveGroups.getOrNull(index - 1) ?: return@replace ""
-            }
+            val raw = variables[key] ?: return@replace ""
             applyTransform(raw, match.groupValues[3].ifEmpty { null })
         }
     }
 
+    private fun buildLinkVariables(
+        url: String,
+        effectiveGroups: List<String>,
+    ): Map<String, String> {
+        val uri = runCatching { Uri.parse(url) }.getOrNull()
+        return buildMap {
+            put("url", url)
+            put("0", url)
+            put("scheme", uri?.scheme.orEmpty())
+            put("host", uri?.host ?: uri?.authority.orEmpty())
+            put("path", uri?.path.orEmpty())
+            put("query", uri?.query.orEmpty())
+            effectiveGroups.forEachIndexed { index, value ->
+                put((index + 1).toString(), value)
+            }
+        }
+    }
+
     private fun applyTransform(value: String, transformSuffix: String?): String {
-        if (transformSuffix.isNullOrBlank()) return value
+        val suffix = transformSuffix ?: return value
+        if (suffix.isBlank()) return value
         var current = value
-        // 将形如 "_url_enc"、"_url_dec_b64_dec" 等后缀按 '_' 切割依次流水线执行
-        val ops = transformSuffix.split('_').filter { it.isNotBlank() }
-        for (op in ops) {
-            current = when (op.lowercase()) {
-                "url_enc" -> runCatching { URLEncoder.encode(current, "UTF-8") }.getOrDefault(current)
-                "url_dec" -> runCatching { URLDecoder.decode(current, "UTF-8") }.getOrDefault(current)
+        var rest = suffix
+        // 按完整 token 顺序消费，不能按单个 '_' split：
+        // "_url_enc" 必须是一个 token，而不是 "url" + "enc"。
+        while (rest.isNotEmpty()) {
+            val token = TRANSFORM_TOKENS.firstOrNull { rest.startsWith("_$it") } ?: break
+            current = when (token) {
+                "url_enc", "encode" -> runCatching {
+                    URLEncoder.encode(current, "UTF-8")
+                }.getOrDefault(current)
+                "url_dec", "decode" -> runCatching {
+                    URLDecoder.decode(current, "UTF-8")
+                }.getOrDefault(current)
                 "b64_enc" -> Base64.encodeToString(current.toByteArray(), Base64.NO_WRAP)
                 "b64_dec" -> runCatching {
                     String(Base64.decode(current, Base64.DEFAULT))
                 }.getOrDefault(current)
                 else -> current
             }
+            rest = rest.removePrefix("_$token")
         }
         return current
     }
@@ -146,6 +179,7 @@ object LinkDispatcher {
         val enabled = rules.filter { rule ->
             if (!rule.isEnabled) return@filter false
             if (rule.targetPackage.isBlank() &&
+                rule.action == LinkRuleAction.OPEN_URL &&
                 !(rule.resolveStrategy == LinkResolveStrategy.REDISPATCH &&
                     (rule.resolveShortLink ||
                         !rule.template.isNullOrBlank() ||
@@ -184,7 +218,6 @@ object LinkDispatcher {
         sourcePackage: String = "",
         sourceText: String? = null,
     ): LinkRouteTrace = routeRulesWithTrace(
-        context = context,
         rawUrl = rawUrl,
         rules = LinkRuleRepository.loadRules(context),
         exempts = LinkRuleRepository.loadExemptDomains(context),
@@ -199,7 +232,6 @@ object LinkDispatcher {
         sourcePackage: String = "",
         sourceText: String? = null,
     ): LinkRouteTrace = routeRulesWithTrace(
-        context = context,
         rawUrl = rawUrl,
         rules = LinkRuleRepository.loadRules(context),
         exempts = LinkRuleRepository.loadExemptDomains(context),
@@ -209,8 +241,7 @@ object LinkDispatcher {
         strictPreferred = true,
     )
 
-    private suspend fun routeRulesWithTrace(
-        context: Context,
+    internal suspend fun routeRulesWithTrace(
         rawUrl: String,
         rules: List<LinkDispatchRule>,
         exempts: List<LinkExemptDomain>,
@@ -218,6 +249,7 @@ object LinkDispatcher {
         sourceText: String? = null,
         preferredRule: LinkDispatchRule? = null,
         strictPreferred: Boolean = false,
+        resolver: suspend (String) -> String? = defaultResolver,
     ): LinkRouteTrace = withContext(Dispatchers.IO) {
         var preferred = preferredRule
         val normalized = PickResultUrl.normalizeOpenableUrl(rawUrl) ?: rawUrl
@@ -262,38 +294,53 @@ object LinkDispatcher {
                 finished = true
                 return@repeat
             }
-            if (rule.resolveShortLink && rule.resolveStrategy != LinkResolveStrategy.NONE) {
-                val beforeResolve = target
-                val resolved = resolveShortLink(target)
-                steps.add(
-                    LinkRouteStep(
-                        ruleName = rule.name.ifBlank { rule.pattern },
-                        fromUrl = beforeResolve,
-                        resolvedUrl = resolved,
-                    )
-                )
-                target = resolved ?: target
+            val resolved = if (rule.resolveShortLink && rule.resolveStrategy != LinkResolveStrategy.NONE) {
+                resolver(target)
+            } else {
+                null
             }
+            steps.add(
+                LinkRouteStep(
+                    ruleName = rule.name.ifBlank { rule.pattern },
+                    fromUrl = target,
+                    resolvedUrl = resolved,
+                )
+            )
+            val effective = resolved ?: target
             val groups = rule.extractPattern?.let { pattern ->
                 val regex = compile(pattern)
-                val match = regex?.find(target) ?: sourceText?.let { regex?.find(it) }
+                val match = regex?.find(effective) ?: sourceText?.let { regex?.find(it) }
                 match?.groupValues?.drop(1)
             }.orEmpty()
-            val finalUrl = applyTemplate(target, rule, groups).ifBlank { target }
+            val rewritten = applyTemplate(effective, rule, groups)
 
-            // RE_DISPATCH：先改写，再用改写后的 URL 重新匹配；不要求先解析短链。
+            // RE_DISPATCH：解析出短链或模板改写出新链接时，拿新链接继续匹配全库规则；
+            // 两者都没变化时按当前规则启动（对齐 LinkGo：空转的重分发不当普通直达，也不无限循环）。
             if (rule.resolveStrategy == LinkResolveStrategy.REDISPATCH) {
-                if (finalUrl != target) {
-                    target = finalUrl
+                val next = rewritten.ifBlank { effective }
+                if (next != effective || effective != target) {
+                    target = next
                     return@repeat
                 }
-                // 对齐 LinkGo：重分发改写无变化时停止，不把 RE_DISPATCH 当普通直达。
-                finalResult = LinkDispatchResult.SystemDefault(finalUrl, inputUrl = target)
+                finalResult = if (rule.targetPackage.isBlank()) {
+                    LinkDispatchResult.SystemDefault(effective, inputUrl = target)
+                } else {
+                    LinkDispatchResult.Routed(rule, effective, inputUrl = target)
+                }
                 finished = true
                 return@repeat
             }
 
-            if (rule.targetPackage.isBlank()) {
+            // 模板展开成空：OPEN_URL 视为失败；RUN_SHELL 保留空命令，交给执行端提示。
+            if (rewritten.isBlank() && rule.action == LinkRuleAction.OPEN_URL) {
+                finalResult = LinkDispatchResult.Failed
+                finished = true
+                return@repeat
+            }
+            val finalUrl = if (rule.action == LinkRuleAction.RUN_SHELL) rewritten else rewritten.ifBlank { effective }
+
+            // Shell 动作可能没有目标应用：命中后由 LinkLauncher 执行命令。
+            if (rule.targetPackage.isBlank() && rule.action == LinkRuleAction.OPEN_URL) {
                 finalResult = LinkDispatchResult.SystemDefault(finalUrl, inputUrl = target)
                 finished = true
                 return@repeat
@@ -315,52 +362,39 @@ object LinkDispatcher {
         sourcePackage: String = "",
         sourceText: String? = null,
         resolveShortLinks: Boolean = true,
-    ): LinkDispatchResult = withContext(Dispatchers.IO) {
-        val normalized = PickResultUrl.normalizeOpenableUrl(rawUrl) ?: rawUrl
-        val rules = LinkRuleRepository.loadRules(context)
-        val exempts = LinkRuleRepository.loadExemptDomains(context)
+    ): LinkDispatchResult = routeRulesWithTrace(
+        rawUrl = rawUrl,
+        rules = LinkRuleRepository.loadRules(context),
+        exempts = LinkRuleRepository.loadExemptDomains(context),
+        sourcePackage = sourcePackage,
+        sourceText = sourceText,
+        resolver = if (resolveShortLinks) defaultResolver else noopResolver,
+    ).finalResult
 
-        if (resolveShortLinks) routeWithRules(normalized, rules, exempts, sourcePackage, sourceText)
-        else routeWithRules(normalized, rules, exempts, sourcePackage, sourceText, resolver = { null })
-    }
-
+    /**
+     * 供单元测试注入规则库的轻量入口。
+     *
+     * 运行时一律走 [routeRulesWithTrace]，这里只是同一内核的结果视图，
+     * 避免再出现「测试能跑通、真实入口只跑一跳」的双实现。
+     */
     internal suspend fun routeWithRules(
         url: String,
         rules: List<LinkDispatchRule>,
         exempts: List<LinkExemptDomain> = emptyList(),
         sourcePackage: String = "",
         sourceText: String? = null,
-        resolver: suspend (String) -> String? = { resolveShortLink(it) }
-    ): LinkDispatchResult {
-        var target = url
-        val visited = mutableSetOf<String>()
-        repeat(MAX_REDIRECTS + 1) {
-            if (!visited.add(target)) return LinkDispatchResult.Failed
-            coroutineContext.ensureActive()
-            isExempt(target, sourcePackage, exempts)?.let { return LinkDispatchResult.Exempted(it, target) }
-            val rule = findRule(target, rules)
-                ?: return if (target == url) LinkDispatchResult.NoRule else
-                    LinkDispatchResult.SystemDefault(target)
-            if (rule.resolveShortLink && rule.resolveStrategy != LinkResolveStrategy.NONE) {
-                val resolved = resolver(target)
-                if (resolved != null && resolved != target && rule.resolveStrategy == LinkResolveStrategy.REDISPATCH) {
-                    target = resolved
-                    return@repeat
-                }
-                target = resolved ?: target
-            }
-            if (rule.targetPackage.isBlank()) return LinkDispatchResult.SystemDefault(target)
-            val groups = rule.extractPattern?.let { pattern ->
-                val regex = compile(pattern)
-                val match = regex?.find(target) ?: sourceText?.let { regex?.find(it) }
-                match?.groupValues?.drop(1)
-            }.orEmpty()
-            val finalUrl = applyTemplate(target, rule, groups)
-            return if (finalUrl.isBlank()) LinkDispatchResult.Failed else
-                LinkDispatchResult.Routed(rule, finalUrl)
-        }
-        return LinkDispatchResult.Failed
-    }
+        resolver: suspend (String) -> String? = defaultResolver,
+    ): LinkDispatchResult = routeRulesWithTrace(
+        rawUrl = url,
+        rules = rules,
+        exempts = exempts,
+        sourcePackage = sourcePackage,
+        sourceText = sourceText,
+        resolver = resolver,
+    ).finalResult
+
+    private val defaultResolver: suspend (String) -> String? = { resolveShortLink(it) }
+    private val noopResolver: suspend (String) -> String? = { null }
 
     private val httpClient by lazy {
         OkHttpClient.Builder()
@@ -573,7 +607,14 @@ object LinkDispatcher {
     private const val NETWORK_TIMEOUT_MS = 5_000
     private val DOMAIN_SHAPE = Regex("^[A-Za-z0-9][A-Za-z0-9.-]*\\.[A-Za-z]{2,}$")
     private val INVALID_PATTERN = Regex("(?!)")
-    private val BACK_REFERENCE = Regex("""\$(\d)""")
     private val TEMPLATE_PLACEHOLDER =
-        Regex("""\$(\d)|\{(url|\d+)((?:_[a-zA-Z0-9]+)*)\}""")
+        Regex("""\$(\d+)|\{(url|scheme|host|path|query|\d+)((?:_[a-zA-Z0-9]+)*)\}""")
+    private val TRANSFORM_TOKENS = listOf(
+        "url_enc",
+        "url_dec",
+        "b64_enc",
+        "b64_dec",
+        "encode",
+        "decode",
+    )
 }

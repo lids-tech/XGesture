@@ -42,24 +42,30 @@ object YimoLinkConfigAdapter {
 
     private fun mapRule(obj: JsonObject): LinkDispatchRule? {
         val pattern = obj.text("pattern")?.takeIf { it.isNotBlank() } ?: return null
-        // 一墨目前导出的 action 全是 OPEN；其他 action 没有对应执行语义，跳过。
+        // 一墨的 action：OPEN = 打开链接 / scheme / deeplink；其它非空值 = 执行 Shell。
+        // Shell 规则不要求 target_package，template 本身就是命令。
         val action = obj.text("action").orEmpty().uppercase()
-        if (action.isNotBlank() && action != "OPEN") return null
+        val isShell = action.isNotBlank() && action != "OPEN"
         val targetPackage = obj.text("target_package").orEmpty()
         val targetClass = obj.text("target_class").orEmpty()
         val (pkg, componentFromPackage) = LinkGoRuleConverter.splitTarget(targetPackage)
-        val component = componentFromPackage ?: targetClass.takeIf { it.isNotBlank() }
+        val component = if (isShell) {
+            null
+        } else {
+            componentFromPackage ?: targetClass.takeIf { it.isNotBlank() }
+        }
         return LinkDispatchRule(
             id = obj.text("id").orEmpty(),
             name = obj.text("name").orEmpty(),
             pattern = pattern,
-            targetPackage = pkg,
+            targetPackage = if (isShell) "" else pkg,
             matchType = when (obj.text("match_type").orEmpty().uppercase()) {
                 "REGEX" -> LinkMatchType.REGEX
                 "EXACT" -> LinkMatchType.EXACT
                 else -> LinkMatchType.CONTAINS
             },
             template = obj.text("template")?.takeIf { it.isNotBlank() },
+            extractPattern = obj.text("extract_pattern")?.takeIf { it.isNotBlank() },
             isEnabled = obj.bool("is_enabled") ?: true,
             resolveShortLink = obj.bool("resolve_short_link") ?: false,
             resolveStrategy = when (obj.text("resolve_strategy").orEmpty().uppercase()) {
@@ -69,6 +75,9 @@ object YimoLinkConfigAdapter {
             },
             excludeFromRecents = obj.bool("exclude_from_recents") ?: false,
             component = component,
+            action = if (isShell) LinkRuleAction.RUN_SHELL else LinkRuleAction.OPEN_URL,
+            isPreheatEnabled = obj.bool("is_preheat_enabled") ?: false,
+            preheatDelayMillis = obj.long("preheat_delay_millis") ?: 0L,
         )
     }
 
@@ -77,4 +86,7 @@ object YimoLinkConfigAdapter {
 
     private fun JsonObject.bool(key: String): Boolean? =
         this[key]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull()
+
+    private fun JsonObject.long(key: String): Long? =
+        this[key]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
 }

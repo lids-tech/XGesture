@@ -48,7 +48,33 @@ object OverlayGuard {
     suspend fun run(context: Context, settings: AppSettings): GuardResult {
         val appContext = context.applicationContext
         if (!settings.serviceEnabled) return GuardResult.Disabled
-        if (!PermissionHelper.isAccessibilityServiceEnabled(appContext)) return GuardResult.NotEnabled
+
+        // 上一轮「先删后写回」被进程死亡打断时，系统里已经没有我们的条目了，
+        // 下面的 NotEnabled 会直接返回、永远不补。这里先把这一种残局收拾掉。
+        if (SecureSettingsHelper.restorePendingRebindIfNeeded(appContext)) {
+            Log.w(TAG, "restored accessibility entry left over by an interrupted rebind")
+        }
+
+        if (!PermissionHelper.isAccessibilityServiceEnabled(appContext)) {
+            // 条目已经不在系统列表里。以前这里直接 return NotEnabled —— 用户什么都收不到。
+            // 现在由状态机区分“我们删的没补回（上面已处理）”和“别人删的（只通知）”。
+            val decision = AccessibilityRecoveryPolicy.decide(
+                AccessibilityObservation(
+                    nowMs = SystemClock.elapsedRealtime(),
+                    appEnabled = true,
+                    entryPresent = false,
+                    connected = false,
+                    stateFresh = false,
+                    hasWritePermission = SecureSettingsHelper.hasWriteSecureSettings(appContext),
+                    pendingSelfRemoval = false,
+                ),
+            )
+            if (decision.action == RecoveryAction.NotifyDisabled) {
+                Log.w(TAG, "accessibility entry missing (${decision.reason}); notifying without writing back")
+                AccessibilityRecoverNotifier.notifyDisabled(appContext)
+            }
+            return GuardResult.NotEnabled
+        }
 
         if (OverlayStatePort.isServiceConnected() && OverlayStatePort.isServiceStateFresh()) {
             AccessibilityRecoverNotifier.clearOffline(appContext)
@@ -89,7 +115,22 @@ object OverlayGuard {
         }
 
         Log.e(TAG, "overlay recovery failed (nudged=$nudged)")
-        AccessibilityRecoverNotifier.notifyOffline(appContext)
+        // 条目可能在这轮中途被删掉：走状态机分流，别让 notifyOffline 的“未启用”守卫吞掉通知。
+        val decision = AccessibilityRecoveryPolicy.decide(
+            AccessibilityObservation(
+                nowMs = SystemClock.elapsedRealtime(),
+                appEnabled = true,
+                entryPresent = PermissionHelper.isAccessibilityServiceEnabled(appContext),
+                connected = OverlayStatePort.isServiceConnected(),
+                stateFresh = false,
+                hasWritePermission = SecureSettingsHelper.hasWriteSecureSettings(appContext),
+                pendingSelfRemoval = AccessibilityRebindLedger.isPending(appContext),
+            ),
+        )
+        when (decision.action) {
+            RecoveryAction.NotifyDisabled -> AccessibilityRecoverNotifier.notifyDisabled(appContext)
+            else -> AccessibilityRecoverNotifier.notifyOffline(appContext)
+        }
         return GuardResult.Failed
     }
 

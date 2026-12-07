@@ -477,9 +477,10 @@ class EdgeSettingsMutator @Inject constructor(
         it[SettingsPreferenceKeys.SCREEN_OFF_ANIMATION_ENABLED] = enabled
     }
 
-    /** 锁屏过渡动画样式。 */
+    /** 锁屏过渡动画样式；取值范围见 [ScreenOffAnimationStyles]。 */
     suspend fun setScreenOffAnimationStyle(style: Int) = editor.edit {
-        it[SettingsPreferenceKeys.SCREEN_OFF_ANIMATION_STYLE] = style.coerceIn(0, 5)
+        it[SettingsPreferenceKeys.SCREEN_OFF_ANIMATION_STYLE] =
+            ScreenOffAnimationStyles.coercePersisted(style)
     }
 
     /** 锁屏过渡动画时长（1–3 秒）。 */
@@ -689,6 +690,18 @@ class EdgeSettingsMutator @Inject constructor(
         val current = it[SettingsPreferenceKeys.PREVIOUS_APP_EXCLUDED_PACKAGES]?.toMutableSet() ?: return@edit
         current.remove(packageName)
         it[SettingsPreferenceKeys.PREVIOUS_APP_EXCLUDED_PACKAGES] = current
+    }
+
+    suspend fun addAutoFillExcludedPackage(packageName: String) = editor.edit {
+        val current = it[SettingsPreferenceKeys.AUTO_FILL_EXCLUDED_PACKAGES]?.toMutableSet() ?: mutableSetOf()
+        current.add(packageName)
+        it[SettingsPreferenceKeys.AUTO_FILL_EXCLUDED_PACKAGES] = current
+    }
+
+    suspend fun removeAutoFillExcludedPackage(packageName: String) = editor.edit {
+        val current = it[SettingsPreferenceKeys.AUTO_FILL_EXCLUDED_PACKAGES]?.toMutableSet() ?: return@edit
+        current.remove(packageName)
+        it[SettingsPreferenceKeys.AUTO_FILL_EXCLUDED_PACKAGES] = current
     }
 
     suspend fun addExcludedTriggerApp(packageName: String) = editor.edit { prefs ->

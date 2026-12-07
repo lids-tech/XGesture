@@ -807,7 +807,7 @@
     <string name="float_ball_free_move_hint">Режим перемещения: перетащите плавающий шарик в нужное место и отпустите — он останется там, положение сохранится</string>
     <string name="float_ball_position_y">Вертикальное положение</string>
     <string name="float_ball_visible_fraction">Видимая часть</string>
-    <string name="float_ball_position_xy_hint">Процент показывает, какая часть шарика остаётся на экране в пристыкованном состоянии</string>
+    <string name="float_ball_position_xy_hint" formatted="false">Процент показывает положение шарика: 0% — у левого/верхнего края, 100% — у правого/нижнего (на краях половина шарика выходит за экран)</string>
     <string name="float_ball_line_height">Высота линии</string>
     <string name="float_ball_line_width">Ширина триггера</string>
     <string name="float_ball_line_width_value">%1$.0f dp</string>
@@ -3104,7 +3104,7 @@
     <string name="quick_launcher_editor_title">Быстрый лаунчер</string>
     <string name="quick_launcher_editor_slow_hint">Панель ещё не загрузилась. Вернитесь назад и откройте её снова.</string>
     <string name="honeycomb_launcher_editor_title">Сотовый лаунчер</string>
-    <string name="honeycomb_launcher_add">Сотовый лаунчер · Добавить ярлык</string>
+    <string name="honeycomb_launcher_add">Добавить ярлык</string>
     <string name="honeycomb_launcher_editor_desc">Выберите приложения и ярлыки для сотового лаунчера. Используйте непрерывный режим срабатывания: удерживайте и ведите для выбора, отпустите для запуска.</string>
     <string name="honeycomb_launcher_entry_desc">Настройте приложения для сотового лаунчера</string>
     <string name="fv_ring_launcher_entry_title">Кольцевой лаунчер</string>
@@ -3522,6 +3522,10 @@
     <string name="shell_panel_copy">Копировать вывод</string>
     <string name="shell_panel_close">Закрыть</string>
     <string name="pin_rotate">Повернуть</string>
+    <string name="pin_paste">Вставить</string>
+    <string name="pin_edit">Изменить текст</string>
+    <string name="pin_edit_done">Готово</string>
+    <string name="pin_copy_to_clipboard">Скопировано в буфер обмена. Удерживайте поле ввода, чтобы вставить.</string>
     <string name="shell_panel_overlay_empty">Команд пока нет — нажмите «Добавить команду» ниже</string>
     <string name="shell_panel_result_section_output">Вывод</string>
     <string name="shell_panel_copied">Скопировано в буфер обмена</string>
@@ -3952,6 +3956,12 @@
     <string name="about_replay_onboarding_title">Повторить руководство по настройке</string>
     <string name="about_replay_onboarding_subtitle">Ещё раз пройти краевой триггер, плавающий указатель и выделение текста шариком</string>
     <string name="app_icon_theme_title">Стиль значка приложения</string>
+    <string name="app_icon_lime">Лайм</string>
+    <string name="app_icon_lime_desc">Плоский и смелый · новый по умолчанию</string>
+    <string name="app_icon_hole">Круглое отверстие</string>
+    <string name="app_icon_hole_desc">Сплошной X · круг в перекрестии</string>
+    <string name="app_icon_arm">Короткие плечи</string>
+    <string name="app_icon_arm_desc">Один длинный штрих + два коротких</string>
     <string name="app_icon_violet">Технологичный фиолетовый</string>
     <string name="app_icon_violet_desc">Яркий и по умолчанию</string>
     <string name="app_icon_blue">Океанский синий</string>
@@ -5686,6 +5696,10 @@
     <string name="screen_off_style_circle">Сжимающийся круг</string>
     <string name="screen_off_style_curtain">Занавес</string>
     <string name="screen_off_style_power">Сжатие как у кнопки питания</string>
+    <string name="screen_off_style_mosaic">Мозаика</string>
+    <string name="screen_off_style_fire">Огонь</string>
+    <string name="screen_off_style_glass">Разбитое стекло</string>
+    <string name="screen_off_style_random">Случайный</string>
     <string name="screen_off_style_radial">Затемнение от краёв</string>
     <string name="screen_off_style_scan">Сверху вниз</string>
     <string name="screen_off_style_title">Стиль анимации</string>
@@ -5706,4 +5720,24 @@
     <string name="widget_panel_list_item_count">Виджетов: %1$d</string>
     <string name="widget_panel_list_subtitle">Выберите панель для редактирования или создайте новую</string>
     <string name="widget_tab_widgets">Виджеты</string>
+    <string name="countdown_keep_screen_on_channel">Экран включён</string>
+    <string name="countdown_keep_screen_on_title">Экран остаётся включённым</string>
+    <string name="countdown_keep_screen_on_text">Отключится через %1$d мин. Нажмите «Отключить», чтобы выключить сейчас</string>
+    <string name="countdown_keep_screen_on_disable">Отключить</string>
+    <string name="countdown_remind_title">Напоминание</string>
+    <string name="countdown_remind_text">Напоминание через %1$d мин</string>
+    <string name="countdown_remind_cancel">Отмена</string>
+    <string name="auto_fill_blacklist_entry_title">Чёрный список автозаполнения</string>
+    <string name="auto_fill_blacklist_entry_desc">Пропускать эти приложения при заполнении пустых слотов</string>
+    <string name="auto_fill_blacklist_title">Чёрный список автозаполнения</string>
+    <string name="auto_fill_blacklist_desc">Пустые слоты пропускают эти приложения и в угловом колесе, и в кольцевом лаунчере; вручную закреплённые слоты не затрагиваются</string>
+    <string name="auto_fill_blacklist_section_blocked">Исключены</string>
+    <string name="auto_fill_blacklist_section_add">Добавить приложение</string>
+    <string name="auto_fill_blacklist_section_add_desc">Выберите приложения, которые нужно пропускать при автозаполнении</string>
+    <string name="auto_fill_blacklist_empty">Нет исключённых приложений</string>
+    <string name="auto_fill_blacklist_remove">Убрать</string>
+    <string name="ring_slot_add_title">Добавить ярлык</string>
+    <string name="ring_slot_add_subtitle">Кольцевой лаунчер · Слот %1$d · %2$s</string>
+    <string name="smart_screenshot_saved_failed">Не удалось создать изображение</string>
+    <string name="smart_screenshot_drag_unavailable">Перетаскивание сейчас недоступно</string>
 </resources>

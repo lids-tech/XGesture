@@ -48,25 +48,16 @@ class LinkDispatcherActivity : ComponentActivity() {
 
         lifecycleScope.launch {
             val url = PickResultUrl.normalizeOpenableUrl(rawTarget) ?: rawTarget.trim()
-            val result = LinkDispatcher.route(this@LinkDispatcherActivity, url)
+            val trace = LinkDispatcher.routeWithTrace(this@LinkDispatcherActivity, url)
+            val result = trace.finalResult
 
             when (result) {
                 is LinkDispatchResult.Routed -> {
-                    LinkLauncher.launch(
-                        context = this@LinkDispatcherActivity,
-                        url = result.url,
-                        targetPackage = result.rule.targetPackage,
-                        excludeFromRecents = result.rule.excludeFromRecents,
-                        component = result.rule.component,
-                    )
-                    LinkDispatchHistoryRepository.record(
+                    LinkLauncher.openRouted(
                         context = this@LinkDispatcherActivity,
                         rawUrl = url,
-                        finalUrl = result.url,
-                        matchedRuleName = result.rule.name,
-                        targetPackage = result.rule.targetPackage,
-                        isSuccess = true,
-                        isReDispatch = result.rule.resolveStrategy == LinkResolveStrategy.REDISPATCH,
+                        result = result,
+                        steps = trace.steps,
                     )
                     finish()
                 }

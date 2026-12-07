@@ -1214,6 +1214,10 @@
     <string name="screen_off_style_blinds">百叶窗</string>
     <string name="screen_off_style_circle">圆窗收缩</string>
     <string name="screen_off_style_power">电源键收拢</string>
+    <string name="screen_off_style_mosaic">马赛克</string>
+    <string name="screen_off_style_fire">火焰燃烧</string>
+    <string name="screen_off_style_glass">玻璃碎裂</string>
+    <string name="screen_off_style_random">随机</string>
     <string name="screen_off_duration_title">动画时长</string>
     <string name="screen_off_duration_summary">%1$.1f 秒</string>
     <string name="screen_off_preview_title">预览动画</string>
@@ -1925,7 +1929,7 @@
     <string name="quick_launcher_editor_title">快速启动器</string>
     <string name="quick_launcher_editor_slow_hint">面板还没加载出来，返回后再进来一次试试。</string>
     <string name="honeycomb_launcher_editor_title">蜂窝启动器</string>
-    <string name="honeycomb_launcher_add">蜂窝启动器 · 添加快捷项</string>
+    <string name="honeycomb_launcher_add">添加快捷项</string>
     <string name="honeycomb_launcher_editor_desc">配置蜂窝启动器显示的应用与快捷方式。建议将手势触发模式设为「持续触发」，按住滑动选择，松手启动。</string>
     <string name="honeycomb_launcher_entry_desc">为蜂窝启动器配置应用列表</string>
     <string name="fv_ring_launcher_entry_title">圆环启动器</string>
@@ -2208,7 +2212,7 @@
     <string name="message_side_bubble_lock_screen_desc">锁屏期间气泡保留、自动关闭暂停；解锁后重新计时</string>
     <string name="float_ball_edge_inset">距边缘距离</string>
     <string name="float_ball_visible_fraction">显示百分比</string>
-    <string name="float_ball_position_xy_hint">显示百分比表示贴边时球体留在屏幕内的比例</string>
+    <string name="float_ball_position_xy_hint" formatted="false">百分比表示球的位置：0% 贴左/贴顶，100% 贴右/贴底（两端各半只球移出屏幕）</string>
     <string name="float_ball_line_height">线高度</string>
     <string name="float_ball_line_width">触发区宽度</string>
     <string name="float_ball_line_width_value">%1$.0f dp</string>
@@ -3454,6 +3458,10 @@
     <string name="shell_panel_copy">复制输出</string>
     <string name="shell_panel_close">关闭</string>
     <string name="pin_rotate">旋转</string>
+    <string name="pin_paste">粘贴</string>
+    <string name="pin_edit">编辑文字</string>
+    <string name="pin_edit_done">完成</string>
+    <string name="pin_copy_to_clipboard">已复制到剪贴板，长按输入框粘贴</string>
     <string name="shell_panel_overlay_empty">暂无命令，点击下方「添加命令」</string>
     <string name="shell_panel_result_section_output">输出</string>
     <string name="shell_panel_copied">已复制到剪贴板</string>
@@ -4106,6 +4114,12 @@
     <string name="about_replay_onboarding_title">重看新手引导</string>
     <string name="about_replay_onboarding_subtitle">重新走一遍边缘触钮、悬浮指针与悬浮球取词</string>
     <string name="app_icon_theme_title">应用图标风格</string>
+    <string name="app_icon_lime">青柠</string>
+    <string name="app_icon_lime_desc">纯色扁平 · 全新默认</string>
+    <string name="app_icon_hole">圆孔</string>
+    <string name="app_icon_hole_desc">实心 X · 交叉处一颗圆孔</string>
+    <string name="app_icon_arm">短臂</string>
+    <string name="app_icon_arm_desc">一长两短 · 最接近 N 的骨架</string>
     <string name="app_icon_violet">科技紫罗兰</string>
     <string name="app_icon_violet_desc">灵动流光 · 经典默认</string>
     <string name="app_icon_blue">深海湛蓝</string>
@@ -5701,4 +5715,24 @@ adb 模式应返回 uid=2000。
     <string name="link_extraction_rules_title">链接提取规则</string>
     <string name="link_extraction_rules_subtitle">从文本中找出链接的正则，按顺序匹配</string>
     <string name="link_dispatch_history_title">跳转记录</string>
+    <string name="countdown_keep_screen_on_channel">屏幕常亮</string>
+    <string name="countdown_keep_screen_on_title">屏幕常亮中</string>
+    <string name="countdown_keep_screen_on_text">%1$d 分钟后自动关闭；点“解除”立即关闭</string>
+    <string name="countdown_keep_screen_on_disable">解除</string>
+    <string name="countdown_remind_title">提醒</string>
+    <string name="countdown_remind_text">%1$d 分钟后提醒</string>
+    <string name="countdown_remind_cancel">取消</string>
+    <string name="auto_fill_blacklist_entry_title">自动填充黑名单</string>
+    <string name="auto_fill_blacklist_entry_desc">空槽自动填充最近应用时跳过这些应用</string>
+    <string name="auto_fill_blacklist_title">自动填充黑名单</string>
+    <string name="auto_fill_blacklist_desc">角轮与圆环的空槽自动填充都会跳过这些应用；手动绑定的槽位不受影响</string>
+    <string name="auto_fill_blacklist_section_blocked">已排除</string>
+    <string name="auto_fill_blacklist_section_add">添加应用</string>
+    <string name="auto_fill_blacklist_section_add_desc">选择自动填充时要跳过的应用</string>
+    <string name="auto_fill_blacklist_empty">暂无排除的应用</string>
+    <string name="auto_fill_blacklist_remove">移除</string>
+    <string name="ring_slot_add_title">添加快捷项</string>
+    <string name="ring_slot_add_subtitle">圆环启动器 · 槽位 %1$d · %2$s</string>
+    <string name="smart_screenshot_saved_failed">无法生成图片</string>
+    <string name="smart_screenshot_drag_unavailable">当前无法拖出</string>
 </resources>

@@ -587,6 +587,26 @@ class WidgetPopupCardLayout(
         applyCardBackground()
     }
 
+    /**
+     * 释放卡片毛玻璃：窗口隐藏复用期间不再向系统登记模糊区域。
+     *
+     * 背景模糊是窗口级注册（BackgroundBlurDrawable → RenderThread → SurfaceFlinger）。
+     * 窗口只 GONE 隐藏时，模糊注册可能仍挂在该窗口的 layer 上；多个隐藏面板累积会
+     * 占满系统模糊资源，真机表现为「用一阵后所有模糊消失 + 整体卡顿」，重启 app 才恢复。
+     * 隐藏前把背景换成透明纯色并强制重绘一帧，让 SF 清掉本窗口的模糊区域；
+     * 下次 show 时 [applyCardBackground] 会重新挂上模糊（窗口没销毁，不用冷启动）。
+     */
+    fun releaseCardBlur() {
+        val bg = background
+        if (bg != null && bg.javaClass.name.contains("BackgroundBlurDrawable")) {
+            background = GradientDrawable().apply {
+                setColor(0x00000000)
+                cornerRadius = cornerRadiusPx
+            }
+            invalidate()
+        }
+    }
+
     fun updateSettings(newSettings: AppSettings) {
         settings = newSettings
         // 「显示图标名称」已改为每个面板独立控制（见 WidgetPanelPage.showLabels），

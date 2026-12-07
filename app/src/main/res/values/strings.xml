@@ -838,7 +838,7 @@
     <string name="message_side_bubble_lock_screen_desc">Keep bubbles visible while locked; auto-dismiss pauses until you unlock</string>
     <string name="float_ball_edge_inset">Distance from edge</string>
     <string name="float_ball_visible_fraction">Visible amount</string>
-    <string name="float_ball_position_xy_hint">The percentage shows how much of the ball stays on screen when docked</string>
+    <string name="float_ball_position_xy_hint" formatted="false">The percentage is the ball\'s position: 0% at the left/top edge, 100% at the right/bottom edge (half the ball goes off-screen at either end)</string>
     <string name="float_ball_line_height">Line height</string>
     <string name="float_ball_line_width">Trigger width</string>
     <string name="float_ball_line_width_value">%1$.0f dp</string>
@@ -2814,6 +2814,10 @@
     <string name="screen_off_style_blinds">Blinds</string>
     <string name="screen_off_style_circle">Shrinking circle</string>
     <string name="screen_off_style_power">Power-button collapse</string>
+    <string name="screen_off_style_mosaic">Mosaic</string>
+    <string name="screen_off_style_fire">Burning fire</string>
+    <string name="screen_off_style_glass">Shattered glass</string>
+    <string name="screen_off_style_random">Random</string>
     <string name="screen_off_duration_title">Duration</string>
     <string name="screen_off_duration_summary">%1$.1f s</string>
     <string name="screen_off_preview_title">Preview animation</string>
@@ -3208,7 +3212,7 @@
     <string name="quick_launcher_editor_title">Quick launcher</string>
     <string name="quick_launcher_editor_slow_hint">The panel hasn\'t loaded yet. Go back and open it again.</string>
     <string name="honeycomb_launcher_editor_title">Honeycomb launcher</string>
-    <string name="honeycomb_launcher_add">Honeycomb launcher · Add shortcut</string>
+    <string name="honeycomb_launcher_add">Add shortcut</string>
     <string name="honeycomb_launcher_editor_desc">Choose apps and shortcuts for the honeycomb launcher. Use Continuous trigger mode: hold and slide to select, release to launch.</string>
     <string name="honeycomb_launcher_entry_desc">Configure apps for the honeycomb launcher</string>
     <string name="fv_ring_launcher_entry_title">Ring launcher</string>
@@ -3641,6 +3645,10 @@
     <string name="shell_panel_copy">Copy output</string>
     <string name="shell_panel_close">Close</string>
     <string name="pin_rotate">Rotate</string>
+    <string name="pin_paste">Paste</string>
+    <string name="pin_edit">Edit text</string>
+    <string name="pin_edit_done">Done</string>
+    <string name="pin_copy_to_clipboard">Copied to clipboard. Long-press an input field to paste.</string>
     <string name="shell_panel_overlay_empty">No commands yet — tap “Add command” below</string>
     <string name="shell_panel_result_section_output">Output</string>
     <string name="shell_panel_copied">Copied to clipboard</string>
@@ -4071,6 +4079,12 @@ Questions: open a GitHub Issue on the project repository.</string>
     <string name="about_replay_onboarding_title">Replay the setup guide</string>
     <string name="about_replay_onboarding_subtitle">Revisit edge trigger, floating pointer and float-ball text pick</string>
     <string name="app_icon_theme_title">App icon style</string>
+    <string name="app_icon_lime">Lime</string>
+    <string name="app_icon_lime_desc">Flat &amp; bold · new default</string>
+    <string name="app_icon_hole">Round Hole</string>
+    <string name="app_icon_hole_desc">Solid X · a hole at the crossing</string>
+    <string name="app_icon_arm">Short Arm</string>
+    <string name="app_icon_arm_desc">One long stroke · two short arms</string>
     <string name="app_icon_violet">Tech Violet</string>
     <string name="app_icon_violet_desc">Vibrant &amp; default</string>
     <string name="app_icon_blue">Ocean Blue</string>
@@ -5705,4 +5719,22 @@ or revoke permanent Root for Shell in APatch.</string>
     <string name="link_extraction_rules_title">Link extraction rules</string>
     <string name="link_extraction_rules_subtitle">Regexes that find links in text, matched from top to bottom</string>
     <string name="link_dispatch_history_title">Jump history</string>
+    <string name="countdown_keep_screen_on_channel">Screen on</string>
+    <string name="countdown_keep_screen_on_title">Screen stays on</string>
+    <string name="countdown_keep_screen_on_text">Turns off automatically in %1$d min; tap Disable to turn it off now</string>
+    <string name="countdown_keep_screen_on_disable">Disable</string>
+    <string name="countdown_remind_title">Reminder</string>
+    <string name="countdown_remind_text">Reminder in %1$d min</string>
+    <string name="countdown_remind_cancel">Cancel</string>
+    <string name="auto_fill_blacklist_entry_title">Auto-fill blacklist</string>
+    <string name="auto_fill_blacklist_entry_desc">Skip these apps when filling empty slots</string>
+    <string name="auto_fill_blacklist_title">Auto-fill blacklist</string>
+    <string name="auto_fill_blacklist_desc">Empty slots skip these apps in both the corner wheel and the ring launcher; manually pinned slots are not affected</string>
+    <string name="auto_fill_blacklist_section_blocked">Excluded</string>
+    <string name="auto_fill_blacklist_section_add">Add app</string>
+    <string name="auto_fill_blacklist_section_add_desc">Choose apps to skip when auto-filling</string>
+    <string name="auto_fill_blacklist_empty">No excluded apps</string>
+    <string name="auto_fill_blacklist_remove">Remove</string>
+    <string name="ring_slot_add_title">Add shortcut</string>
+    <string name="ring_slot_add_subtitle">Ring launcher · Slot %1$d · %2$s</string>
 </resources>

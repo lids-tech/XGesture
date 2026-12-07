@@ -452,6 +452,10 @@ class SlideIndexAccessibilityService : AccessibilityService() {
 
         fun accessibilityInstance(): SlideIndexAccessibilityService? = instance
 
+        /** 通知栏「解除屏幕常亮」按钮。服务不在时返回 false（锁也随实例消失）。 */
+        fun disableKeepScreenOnFromNotification(): Boolean =
+            instance?.watchdogDisableKeepScreenOn() ?: false
+
         fun currentForegroundPackageName(): String? =
             instance?.foregroundTracker?.currPackageName
 
@@ -656,6 +660,9 @@ class SlideIndexAccessibilityService : AccessibilityService() {
             }
             mainHandler.post {
                 GlobalOverlayDismissHelper.dismissAllPanels()
+                // 扩展面板的 dismiss 是带动画的（窗口 380ms 后才摘），而这里只等一帧 + 120ms 就按快门：
+                // 从扩展面板槽位触发的智能截图会把面板本身截进去。抓屏路径必须立刻摘窗，不能等退场动画。
+                runCatching { com.slideindex.app.overlay.volumepanel.VolumePanelOverlayWindow.hideForCapture() }
                 PanelSide.entries.forEach { side ->
                     GestureAnimationOverlayRegistry.controller(side).hide()
                     BackPanelOverlayRegistry.controller(side).hide()
@@ -1229,6 +1236,8 @@ class SlideIndexAccessibilityService : AccessibilityService() {
         startOverlayHostLease()
         com.slideindex.app.overlay.OverlayStatePort.publish(this, "onServiceConnected")
         watchdog = SlideIndexAccessibilityWatchdog(this) { edgeOverlayHost }
+        // 进程重启后普通通知仍在：锁没持有就撤掉「常亮中」，避免假状态。
+        watchdog.reconcileKeepScreenOnNotification()
         foregroundTracker = SlideIndexAccessibilityForegroundTracker(
             service = this,
             overlayHost = { edgeOverlayHost },
@@ -1474,6 +1483,15 @@ class SlideIndexAccessibilityService : AccessibilityService() {
         if (::foregroundTracker.isInitialized) foregroundTracker.currPackageName else null
 
     internal fun toggleKeepScreenOn(): Boolean = watchdog.toggleKeepScreenOn()
+
+    /**
+     * 通知栏「解除」按钮的入口。服务还没连上或看门狗未初始化时返回 false，
+     * 由通知接收方负责清理残留通知。
+     */
+    internal fun watchdogDisableKeepScreenOn(): Boolean {
+        if (!::watchdog.isInitialized) return false
+        return watchdog.disableKeepScreenOn()
+    }
 
     internal fun syncMonitoring() {
         syncClipboardMonitoring()

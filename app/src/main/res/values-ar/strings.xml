@@ -1815,7 +1815,7 @@
     <string name="quick_launcher_editor_title">المشغل السريع</string>
     <string name="quick_launcher_editor_slow_hint">لم تُحمَّل اللوحة بعد. ارجع وافتحها من جديد.</string>
     <string name="honeycomb_launcher_editor_title">مشغل خلية النحل</string>
-    <string name="honeycomb_launcher_add">مشغل قرص العسل · إضافة عنصر سريع</string>
+    <string name="honeycomb_launcher_add">إضافة عنصر سريع</string>
     <string name="honeycomb_launcher_editor_desc">تكوين التطبيقات والاختصارات المعروضة في مشغل خلية النحل. يُنصح بتعيين وضع تشغيل الإيماءة على «التشغيل المستمر»، اضغط واسحب للاختيار، أفلت للتشغيل.</string>
     <string name="honeycomb_launcher_entry_desc">تكوين قائمة التطبيقات لمشغل خلية النحل</string>
     <string name="fv_ring_launcher_entry_title">مشغّل الحلقة</string>
@@ -1999,7 +1999,7 @@
     <string name="float_ball_free_move_hint">وضع التحريك: اسحب الكرة العائمة إلى الموضع المطلوب وأفلتها — ستبقى هناك ويُحفظ الموضع</string>
     <string name="float_ball_position_y">الموضع العمودي</string>
     <string name="float_ball_visible_fraction">النسبة المئوية للعرض</string>
-    <string name="float_ball_position_xy_hint">النسبة المئوية المعروضة تمثل نسبة بقاء الكرة العائمة داخل الشاشة عند اللصق بالحافة</string>
+    <string name="float_ball_position_xy_hint" formatted="false">النسبة المئوية تمثل موضع الكرة: 0% عند الحافة اليسرى/العليا، و100% عند الحافة اليمنى/السفلية (يخرج نصف الكرة خارج الشاشة عند الطرفين)</string>
     <string name="float_ball_line_height">ارتفاع الخط</string>
     <string name="float_ball_line_width">عرض منطقة التشغيل</string>
     <string name="float_ball_line_width_value">%1$.0f dp</string>
@@ -3134,6 +3134,10 @@
     <string name="shell_panel_copy">نسخ المخرجات</string>
     <string name="shell_panel_close">إغلاق</string>
     <string name="pin_rotate">تدوير</string>
+    <string name="pin_paste">لصق</string>
+    <string name="pin_edit">تحرير النص</string>
+    <string name="pin_edit_done">تم</string>
+    <string name="pin_copy_to_clipboard">نُسخ إلى الحافظة. اضغط مطولًا على حقل الإدخال للصق.</string>
     <string name="shell_panel_overlay_empty">لا توجد أوامر، انقر على «إضافة أمر» أدناه</string>
     <string name="shell_panel_result_section_output">المخرجات</string>
     <string name="shell_panel_copied">تم النسخ إلى الحافظة</string>
@@ -3740,6 +3744,12 @@
     <string name="about_replay_onboarding_title">إعادة عرض دليل الإعداد</string>
     <string name="about_replay_onboarding_subtitle">راجع زر الحافة والمؤشر العائم والتقاط النص بالكرة العائمة</string>
     <string name="app_icon_theme_title">نمط أيقونة التطبيق</string>
+    <string name="app_icon_lime">ليموني</string>
+    <string name="app_icon_lime_desc">مسطّح وجريء · الافتراضي الجديد</string>
+    <string name="app_icon_hole">ثقب دائري</string>
+    <string name="app_icon_hole_desc">X مصمت · ثقب عند التقاطع</string>
+    <string name="app_icon_arm">أذرع قصيرة</string>
+    <string name="app_icon_arm_desc">خط طويل · ذراعان قصيران</string>
     <string name="app_icon_violet">بنفسجي تكنولوجي</string>
     <string name="app_icon_violet_desc">تدفق رشيق · افتراضي كلاسيكي</string>
     <string name="app_icon_blue">أزرق محيطي عميق</string>
@@ -5658,6 +5668,10 @@
     <string name="screen_off_style_circle">دائرة متقلصة</string>
     <string name="screen_off_style_curtain">ستارة</string>
     <string name="screen_off_style_power">انطواء كما في زر الطاقة</string>
+    <string name="screen_off_style_mosaic">فسيفساء</string>
+    <string name="screen_off_style_fire">احتراق بنيران</string>
+    <string name="screen_off_style_glass">تكسّر الزجاج</string>
+    <string name="screen_off_style_random">عشوائي</string>
     <string name="screen_off_style_radial">تعتيم من الحواف</string>
     <string name="screen_off_style_scan">مسح من الأعلى إلى الأسفل</string>
     <string name="screen_off_style_title">نمط الحركة</string>
@@ -5678,4 +5692,24 @@
     <string name="widget_panel_list_item_count">%1$d عناصر واجهة</string>
     <string name="widget_panel_list_subtitle">اختر لوحة لتحريرها أو أنشئ لوحة جديدة</string>
     <string name="widget_tab_widgets">عناصر واجهة</string>
+    <string name="countdown_keep_screen_on_channel">إبقاء الشاشة مضاءة</string>
+    <string name="countdown_keep_screen_on_title">الشاشة مضاءة</string>
+    <string name="countdown_keep_screen_on_text">ستنطفئ تلقائيًا بعد %1$d دقيقة؛ اضغط إيقاف لإطفائها الآن</string>
+    <string name="countdown_keep_screen_on_disable">إيقاف</string>
+    <string name="countdown_remind_title">تذكير</string>
+    <string name="countdown_remind_text">تذكير بعد %1$d دقيقة</string>
+    <string name="countdown_remind_cancel">إلغاء</string>
+    <string name="auto_fill_blacklist_entry_title">قائمة الحظر للتعبئة التلقائية</string>
+    <string name="auto_fill_blacklist_entry_desc">تخطَّ هذه التطبيقات عند ملء الفتحات الفارغة</string>
+    <string name="auto_fill_blacklist_title">قائمة الحظر للتعبئة التلقائية</string>
+    <string name="auto_fill_blacklist_desc">تتخطى الفتحات الفارغة هذه التطبيقات في عجلة الزوايا ومشغّل الحلقة؛ الفتحات المثبّتة يدويًا لا تتأثر</string>
+    <string name="auto_fill_blacklist_section_blocked">مستثناة</string>
+    <string name="auto_fill_blacklist_section_add">إضافة تطبيق</string>
+    <string name="auto_fill_blacklist_section_add_desc">اختر التطبيقات التي تُتخطى عند التعبئة التلقائية</string>
+    <string name="auto_fill_blacklist_empty">لا توجد تطبيقات مستثناة</string>
+    <string name="auto_fill_blacklist_remove">إزالة</string>
+    <string name="ring_slot_add_title">إضافة عنصر سريع</string>
+    <string name="ring_slot_add_subtitle">مشغل الحلقة · الفتحة %1$d · %2$s</string>
+    <string name="smart_screenshot_saved_failed">تعذّر إنشاء الصورة</string>
+    <string name="smart_screenshot_drag_unavailable">السحب غير متاح الآن</string>
 </resources>

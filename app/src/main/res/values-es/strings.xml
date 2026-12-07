@@ -814,7 +814,7 @@
     <string name="float_ball_free_move_hint">Modo de movimiento: arrastra la bola flotante donde quieras y suéltala; se quedará ahí y la posición se guardará</string>
     <string name="float_ball_position_y">Posición vertical</string>
     <string name="float_ball_visible_fraction">Cantidad visible</string>
-    <string name="float_ball_position_xy_hint">El porcentaje muestra cuánto de la bola permanece en la pantalla cuando está dotada</string>
+    <string name="float_ball_position_xy_hint" formatted="false">El porcentaje indica la posición de la bola: 0% en el borde izquierdo/superior y 100% en el derecho/inferior (en los extremos sale media bola de la pantalla)</string>
     <string name="float_ball_line_height">Altura de la línea</string>
     <string name="float_ball_line_width">Ancho delgado</string>
     <string name="float_ball_line_width_value">%1$.0f dp</string>
@@ -3007,7 +3007,7 @@
     <string name="quick_launcher_editor_title">Lanzador rápido</string>
     <string name="quick_launcher_editor_slow_hint">El panel aún no se ha cargado. Vuelve atrás y ábrelo de nuevo.</string>
     <string name="honeycomb_launcher_editor_title">Lanzador hexagonal</string>
-    <string name="honeycomb_launcher_add">Lanzador de panal · Añadir acceso directo</string>
+    <string name="honeycomb_launcher_add">Añadir acceso directo</string>
     <string name="honeycomb_launcher_editor_desc">Elija aplicaciones y atajos para el lanzador de panal. Utilice el modo de activación continuo: mantener y deslizarse para seleccionar, soltar al lanzamiento.</string>
     <string name="honeycomb_launcher_entry_desc">Configurar aplicaciones para el lanzador de panal</string>
     <string name="fv_ring_launcher_entry_title">Lanzador circular</string>
@@ -3424,6 +3424,10 @@
     <string name="shell_panel_copy">Reproducción</string>
     <string name="shell_panel_close">Cerrar</string>
     <string name="pin_rotate">Girar</string>
+    <string name="pin_paste">Pegar</string>
+    <string name="pin_edit">Editar texto</string>
+    <string name="pin_edit_done">Listo</string>
+    <string name="pin_copy_to_clipboard">Copiado al portapapeles. Mantén pulsado un campo de entrada para pegar.</string>
     <string name="shell_panel_overlay_empty">Aún no hay comandos: pulsa “Añadir comando” abajo</string>
     <string name="shell_panel_result_section_output">Producto</string>
     <string name="shell_panel_copied">Copiado para el portapapeles</string>
@@ -3845,6 +3849,12 @@ Preguntas: abrir un asunto GitHub sobre el repositorio del proyecto.</string>
     <string name="about_replay_onboarding_title">Replay la guía de configuración</string>
     <string name="about_replay_onboarding_subtitle">Revisit edge trigger,puntero flotanteybola flotante</string>
     <string name="app_icon_theme_title">App icono estilo</string>
+    <string name="app_icon_lime">Lima</string>
+    <string name="app_icon_lime_desc">Plano y audaz · nuevo predeterminado</string>
+    <string name="app_icon_hole">Agujero redondo</string>
+    <string name="app_icon_hole_desc">X sólida · un orificio en el cruce</string>
+    <string name="app_icon_arm">Brazos cortos</string>
+    <string name="app_icon_arm_desc">Un trazo largo · dos brazos cortos</string>
     <string name="app_icon_violet">Violeta tech</string>
     <string name="app_icon_violet_desc">Vibrant &amp;quot; default</string>
     <string name="app_icon_blue">Azul océano</string>
@@ -5640,6 +5650,10 @@ o revocar Root permanente para Shell en APatch.</string>
     <string name="screen_off_style_circle">Círculo que se encoge</string>
     <string name="screen_off_style_curtain">Cortina</string>
     <string name="screen_off_style_power">Contracción como el botón de encendido</string>
+    <string name="screen_off_style_mosaic">Mosaico</string>
+    <string name="screen_off_style_fire">Fuego ardiente</string>
+    <string name="screen_off_style_glass">Cristal roto</string>
+    <string name="screen_off_style_random">Aleatorio</string>
     <string name="screen_off_style_radial">Oscurecer desde los bordes</string>
     <string name="screen_off_style_scan">Barrido descendente</string>
     <string name="screen_off_style_title">Estilo de animación</string>
@@ -5660,4 +5674,24 @@ o revocar Root permanente para Shell en APatch.</string>
     <string name="widget_panel_list_item_count">%1$d widgets</string>
     <string name="widget_panel_list_subtitle">Elige un panel para editar o crea uno nuevo</string>
     <string name="widget_tab_widgets">Widgets</string>
+    <string name="countdown_keep_screen_on_channel">Pantalla encendida</string>
+    <string name="countdown_keep_screen_on_title">Pantalla encendida</string>
+    <string name="countdown_keep_screen_on_text">Se apagará en %1$d min; toca Desactivar para apagarla ahora</string>
+    <string name="countdown_keep_screen_on_disable">Desactivar</string>
+    <string name="countdown_remind_title">Recordatorio</string>
+    <string name="countdown_remind_text">Recordatorio en %1$d min</string>
+    <string name="countdown_remind_cancel">Cancelar</string>
+    <string name="auto_fill_blacklist_entry_title">Lista negra de autocompletado</string>
+    <string name="auto_fill_blacklist_entry_desc">Omitir estas apps al rellenar huecos</string>
+    <string name="auto_fill_blacklist_title">Lista negra de autocompletado</string>
+    <string name="auto_fill_blacklist_desc">Los huecos vacíos omiten estas apps tanto en la rueda de esquina como en el lanzador circular; los huecos fijados manualmente no se ven afectados</string>
+    <string name="auto_fill_blacklist_section_blocked">Excluidas</string>
+    <string name="auto_fill_blacklist_section_add">Añadir app</string>
+    <string name="auto_fill_blacklist_section_add_desc">Elige las apps que se omiten al autocompletar</string>
+    <string name="auto_fill_blacklist_empty">No hay apps excluidas</string>
+    <string name="auto_fill_blacklist_remove">Quitar</string>
+    <string name="ring_slot_add_title">Añadir acceso directo</string>
+    <string name="ring_slot_add_subtitle">Lanzador circular · Ranura %1$d · %2$s</string>
+    <string name="smart_screenshot_saved_failed">No se pudo crear la imagen</string>
+    <string name="smart_screenshot_drag_unavailable">Arrastrar no está disponible ahora</string>
 </resources>

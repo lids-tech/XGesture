@@ -74,7 +74,7 @@ object QuickWheelOverlayWindow {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var composeView: ComposeView? = null
     private var composeOwner: OverlayComposeOwner? = null
-    private var windowManager: WindowManager? = null
+    private val attachment = com.slideindex.app.overlay.WindowAttachment("quick-wheel")
     private var activeExecutor: com.slideindex.app.overlay.panels.GestureActionRunner? = null
     /** 返回键 / 返回手势的路由（与侧滑面板同一套：键盘优先、魅族注入兜底、predictive back）。 */
     private var backHandler: OverlayViewBackHandler? = null
@@ -507,25 +507,27 @@ object QuickWheelOverlayWindow {
                 "featherPx=$featherPx",
         )
 
-        return runCatching {
-            wm.addView(view, params)
-            composeView = view
-            composeOwner = owner
-            windowManager = wm
-            backHandler?.detach()
-            backHandler = OverlayViewBackHandler(view) { dismissForSession(mySession) }.also {
-                // requestViewFocus：legacy（注入 KEYCODE_BACK）那条路要靠视图焦点才收得到。
-                it.attach(requestViewFocus = true)
-                // 再补一档更早的拦截：Compose 自己消费了 Key.Back 时，unhandled 回调不会触发。
-                it.attachKeyFallback()
-            }
-            true
-        }.getOrElse {
-            Log.w(TAG, "show: addView 失败", it)
+        if (!attachment.attach(
+                com.slideindex.app.overlay.WindowAttachment.fromWindowManager(wm),
+                view,
+                params,
+            )
+        ) {
+            Log.w(TAG, "show: attach 失败")
             OverlayCompose.disposeComposeView(view)
             owner.destroy()
-            false
+            return false
         }
+        composeView = view
+        composeOwner = owner
+        backHandler?.detach()
+        backHandler = OverlayViewBackHandler(view) { dismissForSession(mySession) }.also {
+            // requestViewFocus：legacy（注入 KEYCODE_BACK）那条路要靠视图焦点才收得到。
+            it.attach(requestViewFocus = true)
+            // 再补一档更早的拦截：Compose 自己消费了 Key.Back 时，unhandled 回调不会触发。
+            it.attachKeyFallback()
+        }
+        return true
     }
 
     /** 持续触发：边滑会话喂入的移动坐标（跟手高亮）。 */
@@ -571,10 +573,8 @@ object QuickWheelOverlayWindow {
         session++
         val view = composeView
         val owner = composeOwner
-        val wm = windowManager
         composeView = null
         composeOwner = null
-        windowManager = null
         backHandler?.detach()
         backHandler = null
         activeExecutor = null
@@ -583,9 +583,7 @@ object QuickWheelOverlayWindow {
         externalTracking = false
         externalMoveHandler = null
         externalUpHandler = null
-        if (view != null && wm != null) {
-            runCatching { wm.removeView(view) }
-        }
+        attachment.detach()
         // ⚠️ 走仓库统一的拆除路径：它等 ComposeView 真正 detach 之后再 destroy owner，
         // 避免 layout 阶段 "ViewTreeLifecycleOwner not found"
         //（composition 本身由 DisposeOnDetachedFromWindow 释放）。

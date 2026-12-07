@@ -48,6 +48,7 @@ object WidgetPopupOverlayWindow {
   private val overlayScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
   private var windowManager: WindowManager? = null
+  private val attachment = com.slideindex.app.overlay.WindowAttachment("widget-popup")
   private var rootLayout: WidgetPopupRootLayout? = null
   private var cardLayout: WidgetPopupCardLayout? = null
   private var layoutParams: WindowManager.LayoutParams? = null
@@ -198,15 +199,27 @@ object WidgetPopupOverlayWindow {
     // 不再放 ComposeView —— 浮层窗口没有 ViewTreeLifecycleOwner，塞 ComposeView 会闪退。
 
     val params = buildLayoutParams(hostContext)
-    val added = runCatching {
-      if (reused) wm.updateViewLayout(root, params) else wm.addView(root, params)
+    // 复用分支不走 WindowAttachment.attach：它把「窗口已在系统里」当重复挂载并拒绝，
+    // 而这里正是要继续用同一个窗口（dismiss 只隐藏不销毁）。新窗口（首次创建 / 复用
+    // 失败后重建）才走挂载器登记，享受它防重复挂载与诊断记账的能力。
+    val added = if (reused) {
+      runCatching { wm.updateViewLayout(root, params) }
+        .onFailure { Log.e(TAG, "updateViewLayout failed", it) }
+        .isSuccess
+    } else {
+      attachment.attach(
+        com.slideindex.app.overlay.WindowAttachment.fromWindowManager(wm),
+        root,
+        params,
+      )
     }
-      .onFailure { Log.e(TAG, if (reused) "updateViewLayout failed" else "addView failed", it) }
-      .isSuccess
     if (!added) {
       if (reused) {
         // 复用的窗口已不可用（被系统移除等）：彻底清掉，下次走全新创建。
         destroyWindowCompletely()
+      } else {
+        Log.e(TAG, "attach failed")
+        attachment.detach(immediate = true)
       }
       return false
     }
@@ -424,22 +437,33 @@ object WidgetPopupOverlayWindow {
       // GONE + 不可触摸 + 不可聚焦，视觉上立刻消失，但 ViewRootImpl 不再新建/销毁。
       // 之前每次"新建→销毁"窗口都会在进程里留下一个 ViewRootImpl + 整套 UI 骨架，
       // 实测 10 次开关 Views 31→1099、ViewRootImpl 8→18，GC 后也不释放。
-      // 复用还让 card 的背景模糊 drawable 一直活着 —— 毛玻璃也不再"先清晰后模糊"。
-      root.visibility = View.GONE
-      val hideParams = layoutParams
-      if (hideParams != null) {
-        runCatching {
-          hideParams.flags = hideParams.flags or
-            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-          wm.updateViewLayout(root, hideParams)
-        }.onFailure { Log.w(TAG, "dismiss: hide updateViewLayout failed", it) }
+      //
+      // ⚠️ 但隐藏的复用窗口如果还挂着毛玻璃，模糊注册会留在系统合成器里：多个隐藏面板
+      // 累积会吃光系统模糊资源，真机表现为「用一阵后所有模糊消失 + 整体卡顿」，重启
+      // app 才恢复。所以隐藏前先摘掉毛玻璃，并等一帧重绘让 SurfaceFlinger 收到
+      // 「本窗口没有模糊区域」的事务，再真正 GONE。
+      cardLayout?.releaseCardBlur()
+      root.post {
+        if (isVisible) {
+          // 这一帧里窗口又被重新呼出（快速开关）：保持可见，不要隐藏。
+          return@post
+        }
+        root.visibility = View.GONE
+        val hideParams = layoutParams
+        if (hideParams != null) {
+          runCatching {
+            hideParams.flags = hideParams.flags or
+              WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+              WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            wm.updateViewLayout(root, hideParams)
+          }.onFailure { Log.w(TAG, "dismiss: hide updateViewLayout failed", it) }
+        }
+        Log.i(
+          "WidgetPopupView",
+          "dismiss: 窗口保留隐藏（复用模式） attached=" + root.isAttachedToWindow +
+            " visibility=" + root.visibility,
+        )
       }
-      Log.i(
-        "WidgetPopupView",
-        "dismiss: 窗口保留隐藏（复用模式） attached=" + root.isAttachedToWindow +
-          " visibility=" + root.visibility,
-      )
     }
     // ⚠️ 保留 rootLayout/cardLayout/layoutParams/windowManager：下次 show 复用。
     // （finalizeCleanup 也不再把这些字段置空。）
@@ -459,7 +483,10 @@ object WidgetPopupOverlayWindow {
       runCatching { root.animate().cancel() }
       runCatching { cardLayout?.releaseAllPageViews() }
       runCatching { root.removeAllViews() }
-      if (wm != null) {
+      // 挂载器记账（若登记过）与窗口一起摘掉；没有登记（例如复用路径从未 attach）时
+      // detach 返回 false，此时再按 WindowManager 直接摘一次。
+      val detachedByAttachment = attachment.detach(immediate = true)
+      if (!detachedByAttachment && wm != null) {
         runCatching { wm.removeViewImmediate(root) }
           .onFailure { Log.w(TAG, "destroyWindowCompletely: removeViewImmediate failed", it) }
       }
@@ -663,6 +690,8 @@ object WidgetPopupOverlayWindow {
     // 会话结束**不再**丢弃宿主视图：跨会话复用是"呼出不顿、也不空白"的关键。
     // （之前每次 clear 的代价是下次打开要同步重建 binder + AppWidgetHostView。）
     // 打开时本来就会发 ACTION_APPWIDGET_UPDATE，集合型小组件会随新 RemoteViews 重建适配器。
+    // 窗口与挂载器登记也一并保留（dismiss 只隐藏不销毁）；真正销毁走 destroyWindowCompletely，
+    // 那里才负责 attachment.detach。
     appContext?.let { ctx ->
       if (!WidgetPickerOverlayWindow.isShowing &&
         !WidgetBindTrampolineActivity.isActive()

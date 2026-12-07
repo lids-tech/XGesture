@@ -64,16 +64,42 @@ class OverlayService : LifecycleService() {
                     AccessibilityRecoverNotifier.clearOffline(this@OverlayService)
                     continue
                 }
+                // 条目被用户 / 系统 / 安全中心删掉时，下面的 recoverAccessibilityBinding 只会
+                // 返回 Failed，而 notifyOffline 又因为“未启用”直接 return —— 用户什么都收不到。
+                // 与 OverlayGuard 走同一套状态机：这种情况只通知，不写回。
+                if (!com.slideindex.app.util.PermissionHelper.isAccessibilityServiceEnabled(this@OverlayService)) {
+                    val decision = AccessibilityRecoveryPolicy.decide(
+                        AccessibilityObservation(
+                            nowMs = android.os.SystemClock.elapsedRealtime(),
+                            appEnabled = true,
+                            entryPresent = false,
+                            connected = false,
+                            stateFresh = false,
+                            hasWritePermission =
+                                com.slideindex.app.util.SecureSettingsHelper.hasWriteSecureSettings(this@OverlayService),
+                            pendingSelfRemoval = false,
+                        ),
+                    )
+                    if (decision.action == RecoveryAction.NotifyDisabled) {
+                        AccessibilityRecoverNotifier.notifyDisabled(this@OverlayService)
+                    }
+                    continue
+                }
                 val outcome = OverlayServiceLifecycle.recoverAccessibilityBinding(
                     this@OverlayService,
                     settings,
                 )
-                if (outcome == AccessibilityRecoverOutcome.Failed) {
-                    // 设置里显示已开启、实际却连不上（覆盖安装或被系统杀掉后系统拒绝重绑）：
-                    // 静默重绑做不到时，得明确告诉用户点哪里恢复，不能只写日志。
-                    AccessibilityRecoverNotifier.notifyOffline(this@OverlayService)
-                } else {
-                    AccessibilityRecoverNotifier.clearOffline(this@OverlayService)
+                when (outcome) {
+                    AccessibilityRecoverOutcome.Failed ->
+                        // 设置里显示已开启、实际却连不上（覆盖安装或被系统杀掉后系统拒绝重绑）：
+                        // 静默重绑做不到时，得明确告诉用户点哪里恢复，不能只写日志。
+                        AccessibilityRecoverNotifier.notifyOffline(this@OverlayService)
+
+                    AccessibilityRecoverOutcome.ExternalDisabled ->
+                        // 条目被外部删除：只通知、不写回。
+                        AccessibilityRecoverNotifier.notifyDisabled(this@OverlayService)
+
+                    else -> AccessibilityRecoverNotifier.clearOffline(this@OverlayService)
                 }
             }
         }

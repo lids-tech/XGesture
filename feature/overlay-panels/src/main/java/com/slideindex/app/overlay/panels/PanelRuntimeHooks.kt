@@ -16,78 +16,6 @@ object PanelRuntimeHooks {
     @Volatile
     var closeCNoticePanel: (() -> Unit)? = null
 
-    /** 应用冻结状态。 */
-    @Volatile
-    var freezerStateOfApp: ((Context, com.slideindex.app.data.AppInfo) -> com.slideindex.app.freezer.FreezerAppState)? = null
-
-    /** 启动应用（必要时先解冻）。 */
-    @Volatile
-    var launchAppFromSearch: (suspend (Context, com.slideindex.app.data.AppInfo, Boolean) -> Boolean)? = null
-
-    /** 冻结状态判断/切换。 */
-    @Volatile
-    var isAppFrozen: ((Context, com.slideindex.app.data.AppInfo) -> Boolean)? = null
-
-    /** 见 [isAppFrozen]。 */
-    @Volatile
-    var setAppFrozen: (suspend (Context, com.slideindex.app.data.AppInfo, Boolean) -> Boolean)? = null
-
-    /** 暂停状态判断/切换。 */
-    @Volatile
-    var isAppPaused: ((Context, com.slideindex.app.data.AppInfo) -> Boolean)? = null
-
-    /** 见 [isAppPaused]。 */
-    @Volatile
-    var setAppPaused: (suspend (Context, com.slideindex.app.data.AppInfo, Boolean) -> Boolean)? = null
-
-    /** 预热系统设置索引。 */
-    @Volatile
-    var ensureSystemSettingsIndex: (suspend (Context) -> Unit)? = null
-
-    /** 预热快捷方式索引。 */
-    @Volatile
-    var ensureShortcutIndex: (suspend (android.content.Context, List<com.slideindex.app.data.AppInfo>) -> Unit)? = null
-
-    /** 系统设置搜索。 */
-    @Volatile
-    var searchSystemSettings:
-        (suspend (Context, String, Int) -> List<com.slideindex.app.search.settings.SystemSettingsSearchEntry>)? = null
-
-    /** 快捷方式搜索。 */
-    @Volatile
-    var searchShortcuts:
-        (suspend (Context, List<com.slideindex.app.data.AppInfo>, String, Int) ->
-            List<com.slideindex.app.search.shortcuts.ShortcutSearchEntry>)? = null
-
-    /** 剪贴板历史搜索。 */
-    @Volatile
-    var searchClipboardHistory:
-        (suspend (String, Int) -> List<com.slideindex.app.clipboard.ClipboardEntry>)? = null
-
-    /** 网络搜索建议。 */
-    @Volatile
-    var webSuggestions: (suspend (String) -> List<Any>)? = null
-
-    /** 启动一条系统设置项。 */
-    @Volatile
-    var launchSystemSetting: ((Context, com.slideindex.app.search.settings.SystemSettingsSearchEntry, AppSettings, Boolean) -> Boolean)? = null
-
-    /** 打开/分享本地文件。 */
-    @Volatile
-    var openFileEntry: ((Context, com.slideindex.app.search.files.DeviceFileEntry) -> Boolean)? = null
-
-    /** 分享本地文件；`onDismiss` 在分享发起后回调。 */
-    @Volatile
-    var shareFileEntry: ((Context, com.slideindex.app.search.files.DeviceFileEntry, () -> Unit) -> Boolean)? = null
-
-    /** 搜索历史流（每条只是查询词）。 */
-    @Volatile
-    var searchHistoryQueries: (() -> kotlinx.coroutines.flow.Flow<List<String>>?)? = null
-
-    /** 记录一次搜索查询。 */
-    @Volatile
-    var recordSearchHistory: ((Context, String) -> Unit)? = null
-
     /** 打开链接（带长按标记）。 */
     @Volatile
     var openUrlWithLongPress: ((Context, String, AppSettings, Boolean) -> Unit)? = null
@@ -96,18 +24,6 @@ object PanelRuntimeHooks {
     @Volatile
     var launchTextSearchWithLongPress: ((Context, Any?, String, AppSettings, Boolean) -> Boolean)? = null
 
-    /** 启动任务/快捷方式条目（`:app` 的 AppShortcutLoader.launchShortcut）。 */
-    @Volatile
-    var launchTaskShortcut: ((Context, String, Any) -> Unit)? = null
-
-    /** 取应用图标（Compose ImageBitmap；`:app` 的 PickerAppIconBitmap）。 */
-    @Volatile
-    var pickerIconBitmap: (suspend (Context, String) -> androidx.compose.ui.graphics.ImageBitmap?)? = null
-
-    /** 预览已缓存的应用图标（不触发加载）。 */
-    @Volatile
-    var peekPickerIconBitmap: ((String) -> androidx.compose.ui.graphics.ImageBitmap?)? = null
-
     /** 截图前隐藏指针/浮球/边缘手势条（三项，均为同一批 chrome 抑制）。 */
     @Volatile
     var suppressChromeForCapture: (() -> Unit)? = null
@@ -115,10 +31,6 @@ object PanelRuntimeHooks {
     /** 截图后恢复上述 chrome。 */
     @Volatile
     var restoreChromeAfterCapture: (() -> Unit)? = null
-
-    /** 打开文件浏览器浮窗。 */
-    @Volatile
-    var showFileBrowser: ((Context, AppSettings, String?) -> Unit)? = null
 
     /** 设置流（`:app` 的 settingsRepository.settings）。 */
     @Volatile
@@ -198,16 +110,6 @@ object PanelRuntimeHooks {
             List<com.slideindex.app.shell.ShellCommand>,
         ) -> android.graphics.Bitmap?)? = null
 
-    /**
-     * 取"模糊后的壁纸"给面板做背景；返回缓存命中时的位图，未命中时异步回调。
-     *
-     * 参数：无障碍服务、应用 context、模糊半径 dp、回调。
-     */
-    @Volatile
-    var captureBlurredWallpaper:
-        ((android.accessibilityservice.AccessibilityService, Context, Int, WallpaperBlurCallback) -> android.graphics.Bitmap?)? =
-        null
-
     /** 应用图标（同步，命中缓存）；未命中返回 null。 */
     @Volatile
     var peekActivityIcon: ((String, String) -> androidx.compose.ui.graphics.ImageBitmap?)? = null
@@ -249,10 +151,6 @@ object PanelRuntimeHooks {
     var pickerAppsLoad:
         (suspend (Context, com.slideindex.app.data.AppRepository?, Set<String>) -> List<com.slideindex.app.data.AppInfo>)? =
         null
-    /** 展开面板的槽位选择器内容（`:app` 的 ExpandPanelSlotPicker，需 app 侧依赖）。 */
-    @Volatile
-    var expandPanelSlotPicker: PanelExpandSlotPicker? = null
-
     /** 屏幕熄灭时注册一次性回调（`:app` 的 ScreenOffDismissReceiver）。返回注销函数。 */
     @Volatile
     var registerScreenOffDismiss: ((Context, () -> Unit) -> (() -> Unit))? = null
@@ -316,10 +214,6 @@ object PanelRuntimeHooks {
     @Volatile
     var launchImageShareSearch: ((Context, SearchEngineConfig, android.graphics.Bitmap, List<SearchEngineConfig>, Boolean) -> Boolean)? = null
 
-    /** 用搜索引擎打开文本。 */
-    @Volatile
-    var launchTextSearch: ((Context, Any?, String, AppSettings) -> Boolean)? = null
-
     /** 打开搜索面板窗口；返回是否成功。 */
     @Volatile
     var showSearchPanelWindow: ((Context) -> Boolean)? = null
@@ -371,14 +265,6 @@ object PanelRuntimeHooks {
     @Volatile
     var iconPlateCurrentDark: (() -> Boolean)? = null
 
-    /** 图标底板模式（用于缓存 key）。 */
-    @Volatile
-    var iconPlateModeKey: (() -> Any?)? = null
-
-    /** 快捷启动项图标解析（`:app` 的 QuickLauncherIconResolver.iconBitmap）。 */
-    @Volatile
-    var resolveQuickLauncherIcon:
-        ((com.slideindex.app.launcher.QuickLauncherItem, Int, Any?) -> android.graphics.Bitmap?)? = null
     /** OCR 模型是否已安装。 */
     @Volatile
     var isOcrModelInstalled: ((Context, String) -> Boolean)? = null
@@ -478,35 +364,6 @@ object PanelRuntimeHooks {
     /** 图标缓存版本键（全局图标库 revision + 图标底板模式）。 */
     @Volatile
     var iconCacheRevision: (() -> String)? = null
-    /** 环状启动器：交换两个槽位。 */
-    @Volatile
-    var swapRingLauncherSlots: ((com.slideindex.app.settings.FvRingLauncherAxis, Int, Int) -> Unit)? = null
-    /** 环状启动器：写回圆形数量。 */
-    @Volatile
-    var persistRingLauncherCircleCount: ((com.slideindex.app.settings.FvRingLauncherAxis, Int) -> Unit)? = null
-
-    /** 环状启动器：写回整套设置。 */
-    @Volatile
-    var persistRingLauncherSettings:
-        ((com.slideindex.app.settings.FvRingLauncherAxis, com.slideindex.app.settings.FvRingLauncherSettings) -> Unit)? = null
-
-    /** 环状启动器：写回"外观联动轴"设置。 */
-    @Volatile
-    var persistRingLauncherLinkAppearanceAxes:
-        ((
-            Boolean,
-            com.slideindex.app.settings.FvRingLauncherAxis,
-            com.slideindex.app.settings.FvRingLauncherAxisMergeDirection?,
-        ) -> Unit)? = null
-
-    /** 环状启动器：写回"槽位联动轴"设置。 */
-    @Volatile
-    var persistRingLauncherLinkSlotAxes:
-        ((
-            Boolean,
-            com.slideindex.app.settings.FvRingLauncherAxis,
-            com.slideindex.app.settings.FvRingLauncherAxisMergeDirection?,
-        ) -> Unit)? = null
     /** 环状启动器槽位配置面板内容（`:app` 的 RingLauncherSlotConfigSheet）。 */
     @Volatile
     var ringSlotConfigSheetContent: RingSlotConfigSheetContent? = null
@@ -550,34 +407,12 @@ object PanelRuntimeHooks {
     @Volatile
     var launchShortcutLabel: ((com.slideindex.app.gesture.GestureAction.LaunchShortcut) -> String)? = null
 
-    /** 托管快捷方式图标（Drawable）。 */
-    @Volatile
-    var managedShortcutDrawable:
-        ((
-            Context,
-            com.slideindex.app.gesture.GestureAction.LaunchShortcut,
-            List<com.slideindex.app.activity.ActivityShortcut>,
-        ) -> android.graphics.drawable.Drawable?)? = null
-
-    /** 快捷方式面板项图标（Drawable）。 */
-    @Volatile
-    var managedQuickItemDrawable:
-        ((
-            Context,
-            com.slideindex.app.launcher.QuickLauncherItem,
-            List<com.slideindex.app.activity.ActivityShortcut>,
-        ) -> android.graphics.drawable.Drawable?)? = null
 }
 
 /** 见 [PanelRuntimeHooks.appDependenciesComposition]。 */
 fun interface AppDependenciesComposition {
     @androidx.compose.runtime.Composable
     fun provide(content: @androidx.compose.runtime.Composable () -> Unit)
-}
-
-/** 见 [PanelRuntimeHooks.captureBlurredWallpaper]。 */
-fun interface WallpaperBlurCallback {
-    fun onReady(bitmap: android.graphics.Bitmap?)
 }
 
 /**
@@ -652,15 +487,6 @@ fun interface PanelActionIconView {
         iconKey: String?,
         sizeDp: Int,
         showBackground: Boolean,
-    )
-}
-
-/** 见 [PanelRuntimeHooks.expandPanelSlotPicker]。 */
-fun interface PanelExpandSlotPicker {
-    @androidx.compose.runtime.Composable
-    fun content(
-        onDismiss: () -> Unit,
-        onPicked: (com.slideindex.app.gesture.GestureAction?) -> Unit,
     )
 }
 

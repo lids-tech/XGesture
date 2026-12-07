@@ -31,6 +31,37 @@ internal class FloatingPointerWindowLifecycle(
     private val window: FloatingPointerOverlayWindow
 ) {
     private val mainHandler get() = window.mainHandler
+    private val displayAttachment = com.slideindex.app.overlay.WindowAttachment("pointer-display")
+    private val touchAttachment = com.slideindex.app.overlay.WindowAttachment("pointer-touch")
+
+    /** 临时摘掉显示/触摸两窗（截图抑制、拖拽等），挂在挂载器上统一收口。 */
+    internal fun detachChromeWindows() {
+        displayAttachment.detach(immediate = true)
+        touchAttachment.detach(immediate = true)
+    }
+
+    /** 把上一步摘掉的两窗按原参数装回；已经挂着的跳过。 */
+    internal fun reattachChromeWindows() {
+        val manager = window.windowManager ?: return
+        val display = window.displayView
+        val displayParams = window.displayLayoutParams
+        if (display != null && displayParams != null && !display.isAttachedToWindow) {
+            displayAttachment.attach(
+                com.slideindex.app.overlay.WindowAttachment.fromWindowManager(manager),
+                display,
+                displayParams,
+            )
+        }
+        val touch = window.touchHost
+        val touchParams = window.touchLayoutParams
+        if (touch != null && touchParams != null && !touch.isAttachedToWindow) {
+            touchAttachment.attach(
+                com.slideindex.app.overlay.WindowAttachment.fromWindowManager(manager),
+                touch,
+                touchParams,
+            )
+        }
+    }
 
     fun show(
         context: Context,
@@ -192,20 +223,26 @@ internal class FloatingPointerWindowLifecycle(
             buildCollapsedTouchParams(hostContext, pointerSession, settings)
         }
 
-        val displayAdded = runCatching { wm.addView(displayCompose, displayParams) }
-            .onFailure { Log.e(TAG, "display addView failed", it) }
-            .isSuccess
+        val displayAdded = displayAttachment.attach(
+            com.slideindex.app.overlay.WindowAttachment.fromWindowManager(wm),
+            displayCompose,
+            displayParams,
+        )
         if (!displayAdded) {
+            Log.e(TAG, "display attach failed")
             displayDialogOwner.destroy()
             return
         }
         com.slideindex.app.perf.OverlayDrawProbe.attach(displayCompose, "pointer-display")
 
-        val touchAdded = runCatching { wm.addView(touchLayout, touchParams) }
-            .onFailure { Log.e(TAG, "touch addView failed", it) }
-            .isSuccess
+        val touchAdded = touchAttachment.attach(
+            com.slideindex.app.overlay.WindowAttachment.fromWindowManager(wm),
+            touchLayout,
+            touchParams,
+        )
         if (!touchAdded) {
-            runCatching { wm.removeView(displayCompose) }
+            Log.e(TAG, "touch attach failed")
+            displayAttachment.detach()
             displayDialogOwner.destroy()
             return
         }
@@ -229,7 +266,7 @@ internal class FloatingPointerWindowLifecycle(
         val deps = OverlayDependencyAccess.overlayDependencies(hostContext)
             ?: run {
                 Log.w(TAG, "show: accessibility service deps unavailable")
-                runCatching { wm.removeView(displayCompose) }
+                displayAttachment.detach()
                 displayDialogOwner.destroy()
                 return
             }
@@ -347,8 +384,8 @@ internal class FloatingPointerWindowLifecycle(
         window.outsideDismissGraceRunnable = null
         window.outsideDismissSuppressed = false
         val wm = window.windowManager
-        window.displayView?.let { view -> wm?.let { runCatching { it.removeView(view) } } }
-        window.touchHost?.let { view -> wm?.let { runCatching { it.removeView(view) } } }
+        displayAttachment.detach()
+        touchAttachment.detach()
         window.screenOffDismissReceiver.unregister()
         val displayView = window.displayView
         val displayOwner = window.displayOwner

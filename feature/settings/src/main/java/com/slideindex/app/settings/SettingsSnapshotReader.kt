@@ -259,8 +259,9 @@ internal object SettingsSnapshotReader {
                 ?.let { PreviousAppMode.fromId(it) } ?: PreviousAppMode.AUTO,
             screenshotTrimStatusBar = prefs[SettingsPreferenceKeys.SCREENSHOT_TRIM_STATUS_BAR] ?: false,
             screenOffAnimationEnabled = prefs[SettingsPreferenceKeys.SCREEN_OFF_ANIMATION_ENABLED] ?: false,
-            screenOffAnimationStyle = (prefs[SettingsPreferenceKeys.SCREEN_OFF_ANIMATION_STYLE] ?: 0)
-                .coerceIn(0, 5),
+            screenOffAnimationStyle = ScreenOffAnimationStyles.coercePersisted(
+                prefs[SettingsPreferenceKeys.SCREEN_OFF_ANIMATION_STYLE] ?: 0,
+            ),
             screenOffAnimationDurationMs = (prefs[SettingsPreferenceKeys.SCREEN_OFF_ANIMATION_DURATION_MS]
                 ?: 2600).coerceIn(1000, 3000),
             remindPresetMinutes = RemindPresets.parse(prefs[SettingsPreferenceKeys.REMIND_PRESET_MINUTES]),
@@ -348,6 +349,8 @@ internal object SettingsSnapshotReader {
             expandPanelSlotActions = readExpandPanelSlotActions(prefs),
             previousAppExcludedPackages =
                 prefs[SettingsPreferenceKeys.PREVIOUS_APP_EXCLUDED_PACKAGES] ?: emptySet(),
+            autoFillExcludedPackages =
+                prefs[SettingsPreferenceKeys.AUTO_FILL_EXCLUDED_PACKAGES] ?: emptySet(),
             excludedAppScopes = readExcludedAppScopes(prefs),
             excludedAppDefaultScopes = readExcludedAppDefaultScopes(prefs),
             gestureRules = readGestureRules(prefs),

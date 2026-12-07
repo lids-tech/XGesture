@@ -298,6 +298,7 @@ data class AppSettings(
     val freezerAppIntents get() = launcher.freezerAppIntents
     val expandPanelSlotActions get() = launcher.expandPanelSlotActions
     val previousAppExcludedPackages get() = launcher.previousAppExcludedPackages
+    val autoFillExcludedPackages get() = launcher.autoFillExcludedPackages
     val excludedAppScopes get() = launcher.excludedAppScopes
     val excludedAppDefaultScopes get() = launcher.excludedAppDefaultScopes
     val gestureRules get() = launcher.gestureRules

@@ -45,7 +45,8 @@ object RootTaskManagerServiceHost {
     private const val POST_SPAWN_LOOKUP_TRIES_FULL = 12
 
     private const val POST_SPAWN_LOOKUP_TRIES_QUICK = 6
-
+    /** spawn 之后给 ART 冷启动留的窗口：60 × 120ms ≈ 7.2s（不超过 SPAWN_TIMEOUT_MS）。 */
+    private const val POST_SPAWN_LOOKUP_TRIES_AFTER_SPAWN = 60
     private const val RETRY_DELAY_MS = 120L
 
 
@@ -267,7 +268,13 @@ object RootTaskManagerServiceHost {
 
         val spawned = maybeSpawnDaemon(context, minApi)
 
-        val postTries = if (quick) POST_SPAWN_LOOKUP_TRIES_QUICK else POST_SPAWN_LOOKUP_TRIES_FULL
+        // 刚 spawn 时 ART 冷启动要 2~4 秒，比普通重连慢得多；这里单独给更长窗口，
+        // 否则会在 daemon 即将 ready 前判定失败（曾经的实现还会顺手把它杀掉）。
+        val postTries = when {
+            spawned -> POST_SPAWN_LOOKUP_TRIES_AFTER_SPAWN
+            quick -> POST_SPAWN_LOOKUP_TRIES_QUICK
+            else -> POST_SPAWN_LOOKUP_TRIES_FULL
+        }
 
         repeat(postTries) {
 
@@ -283,6 +290,12 @@ object RootTaskManagerServiceHost {
 
             daemonBackoffUntilMs = SystemClock.elapsedRealtime() + DAEMON_BACKOFF_MS
 
+        }
+
+        if (spawned) {
+            // 等满仍然连不上：只记日志，不杀进程——daemon 可能只是启动得更慢，
+            // 下一次重试还能连上；杀掉反而永远等不到 ready。
+            Log.w(TAG, "spawned daemon not ready yet, will retry on next attempt")
         }
 
         Log.w(
@@ -417,8 +430,18 @@ object RootTaskManagerServiceHost {
 
         if (daemonPortFileLooksLive(context)) {
 
-            return false
-
+            // 端口能连 != daemon 可用：可能是旧版本 daemon（api < minApi）或半死状态。
+            // 旧逻辑在这里直接 return false，于是 ensure 永远返回 null（按键助手/全局触控
+            // 双双失效），直到用户重启或手动杀进程。必须杀掉重拉。
+            val liveApi = runCatching {
+                bindFromRemote(context, minApi = 0)?.let { readApi(it) } ?: 0
+            }.getOrDefault(0)
+            if (liveApi > 0 && liveApi >= minApi) {
+                return false
+            }
+            Log.w(TAG, "live port holds stale daemon api=$liveApi need=$minApi, killing & respawning")
+            killStaleDaemons(context)
+            drop(context)
         }
 
         synchronized(spawnLock) {

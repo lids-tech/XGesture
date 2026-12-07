@@ -78,6 +78,9 @@ object VolumePanelOverlayWindow {
     private var bringAboveToken = 0
     private var dismissToken = 0
 
+    /** 窗口挂载状态统一交给它：重复 show 不叠窗，拆卸幂等，存活数可诊断。 */
+    private val attachment = com.slideindex.app.overlay.WindowAttachment(TAG)
+
     val isShowing: Boolean
         get() = composeView != null && (panelVisibilityState?.targetState == true)
 
@@ -132,6 +135,27 @@ object VolumePanelOverlayWindow {
             if (panelVisibilityState?.targetState == true) return@postDelayed
             cleanup()
         }, VOLUME_PANEL_DISMISS_MS)
+    }
+
+    /**
+     * 抓屏前把窗口立刻从屏上摘掉（**不播退场动画**）。
+     *
+     * [dismiss] 故意把窗口留到 [VOLUME_PANEL_DISMISS_MS]（等 220ms 退场动画播完），
+     * 而 `SlideIndexAccessibilityService.performSmartScreenshot` 收起浮层后只等一帧 + 120ms
+     * 就按快门 —— 从扩展面板槽位触发的智能截图会把面板本身拍进去。
+     *
+     * 语义仍是「面板已关闭」：调用方**不要**在截图后恢复，面板本来就在关闭途中。
+     */
+    fun hideForCapture() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { hideForCapture() }
+            return
+        }
+        if (composeView == null) return
+        dismiss()
+        // dismiss() 里排了 VOLUME_PANEL_DISMISS_MS 后的 cleanup，这里作废它并立即摘窗。
+        ++dismissToken
+        cleanup()
     }
 
     fun handleBack(): Boolean {
@@ -203,18 +227,27 @@ object VolumePanelOverlayWindow {
             }
         }
         backHandler = OverlayViewBackHandler(view) { handleBack() }.also { it.attach() }
-        wm.addView(view, params)
+        if (!attachment.attach(com.slideindex.app.overlay.WindowAttachment.fromWindowManager(wm), view, params)) {
+            // 系统拒绝挂载（token 失效 / 已经在挂）：把刚建好的 Compose 与 owner 一起拆掉，
+            // 不留下"看起来显示中"的状态。
+            Log.w(TAG, "ensureWindow: attach rejected")
+            backHandler?.detach()
+            backHandler = null
+            composeView = null
+            owner = null
+            OverlayCompose.teardownOverlayCompose(view, composeOwner)
+            windowManager = null
+            panelVisibilityState = null
+        }
     }
 
     private fun cleanup() {
         if (panelVisibilityState?.targetState == true) return
         val view = composeView
-        val wm = windowManager
         backHandler?.detach()
         backHandler = null
-        if (view != null && wm != null) {
-            runCatching { wm.removeView(view) }
-        }
+        // 挂载器负责 removeView 与存活计数；拆卸失败会保留计数，供诊断暴露僵尸窗。
+        attachment.detach()
         val dialogOwner = owner
         owner = null
         composeView = null
