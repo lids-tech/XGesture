@@ -5,13 +5,6 @@ import android.graphics.Bitmap
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -125,6 +118,8 @@ sealed interface WidgetPickerSubScreen {
 fun WidgetPickerScreen(
   onBack: () -> Unit,
   onWidgetSelected: ((WidgetProviderEntry) -> Unit)? = null,
+  /** 内置组件（Compose 自绘卡片）选择：参数是组件类型，例如 "hot_news"。 */
+  onComponentSelected: ((String) -> Unit)? = null,
   configuredAppPackages: Set<String> = emptySet(),
   configuredShortcutKeys: Set<String> = emptySet(),
   configuredActionKeys: Set<String> = emptySet(),
@@ -371,23 +366,9 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
     }
   } else null
 
-  AnimatedContent(
-    targetState = subScreen,
-    transitionSpec = {
-      if (targetState != WidgetPickerSubScreen.Main && initialState == WidgetPickerSubScreen.Main) {
-        (slideInHorizontally(animationSpec = tween(240)) { it } + fadeIn(animationSpec = tween(240))) togetherWith
-          (slideOutHorizontally(animationSpec = tween(200)) { -it / 3 } + fadeOut(animationSpec = tween(200)))
-      } else if (targetState == WidgetPickerSubScreen.Main && initialState != WidgetPickerSubScreen.Main) {
-        (slideInHorizontally(animationSpec = tween(240)) { -it / 3 } + fadeIn(animationSpec = tween(240))) togetherWith
-          (slideOutHorizontally(animationSpec = tween(200)) { it } + fadeOut(animationSpec = tween(200)))
-      } else {
-        (slideInHorizontally(animationSpec = tween(240)) { it } + fadeIn(animationSpec = tween(240))) togetherWith
-          (slideOutHorizontally(animationSpec = tween(200)) { -it } + fadeOut(animationSpec = tween(200)))
-      }
-    },
-    label = "WidgetPickerSubScreenTransition",
-  ) { currentSub ->
-    when (currentSub) {
+  // 子页（小组件详情 / 我的直达 / 选应用…）直接切换：整页导航由各宿主的 NavHost / 返回键负责，
+  // 这里不再用动画容器冒充页面转场（AGENTS 5.4）。
+  when (val currentSub = subScreen) {
       is WidgetPickerSubScreen.WidgetAppDetail -> {
         WidgetAppDetailScreen(
           group = currentSub.group,
@@ -609,10 +590,9 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
               ),
               selectedTabIndex = selectedTab,
               onTabSelected = { selectedTab = it },
-              // 4 个 tab 在玻璃分段行里会被挤成省略号（每槽 78dp、文字只剩 46dp），
-              // 且放不下时不能滚。这里改走轮廓行：等分铺满、溢出横向滚动；
-              // 玻璃栏上用 surfaceContainer 半透明轨道，胶囊可见且保留一点栏的模糊。
-              scrollable = true,
+              // 页面级选择器统一走玻璃分段行；无背板/关模糊时组件自动退回轮廓胶囊。
+              // 代价：玻璃行等宽不滚，4 个 tab 下的长译文/大字号会压成省略号。
+              scrollable = false,
               // 胶囊：40dp 行高、上下各 5dp 内边距 → 内块 30dp，半径 15 = 30/2；
               // 外层轨道 15 + 5 = 20 = 40/2。
               height = 40.dp,
@@ -636,6 +616,36 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
       )
     },
   ) {
+    // 内置组件入口：放在「小组件」页最上方，与「微件组件」动作共用 BuiltinComponentCatalog。
+    if (selectedTab == 0 && onComponentSelected != null && searchQuery.isBlank()) {
+      com.slideindex.app.widget.component.BuiltinComponentCatalog.ALL.forEach { spec ->
+        item(key = "builtin_component_${spec.type}") {
+          Column(modifier = Modifier.fillMaxWidth().padding(horizontal = listHPadding)) {
+            Box(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                .clickable { onComponentSelected(spec.type) }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            ) {
+              Column {
+                Text(
+                  text = stringResource(spec.titleRes),
+                  style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                  text = stringResource(spec.subtitleRes),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+          }
+        }
+      }
+    }
     when {
       loading -> {
         item(key = "widget_loading") {
@@ -877,7 +887,6 @@ com.slideindex.app.ui.gesturepicker.MacroPickDialog(
   }
     }
   }
-}
 }
 
 @Composable

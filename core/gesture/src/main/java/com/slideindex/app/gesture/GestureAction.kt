@@ -335,6 +335,9 @@ enum class GestureActionType(val id: Int) {
 
     /** 「全局触控开关」：把「全局触控」页的多指手势总开关取反。 */
     TOGGLE_MULTI_TOUCH(145),
+
+    /** 「微件组件」：按 componentType 弹出指定内置自定义组件独立悬浮窗。 */
+    FLOAT_COMPONENT(147),
     ;
 
     companion object {
@@ -570,6 +573,12 @@ sealed class GestureAction {
     data object Recents : GestureAction() {
         override val type = GestureActionType.RECENTS
         override val payload = ""
+    }
+
+    /** 按组件类型弹出内置自定义组件独立悬浮窗（例如 `"hot_news"`）。 */
+    data class FloatComponent(val componentType: String = "hot_news") : GestureAction() {
+        override val type = GestureActionType.FLOAT_COMPONENT
+        override val payload: String get() = componentType
     }
 
     data object CloseCurrentApp : GestureAction() {
@@ -1033,7 +1042,7 @@ sealed class GestureAction {
         override val payload = ""
     }
 
-    /** Opens the floating clipboard window via [ClipboardFloatService]. */
+    /** Opens the built-in floating clipboard component. */
     data object ClipboardFloat : GestureAction() {
         override val type = GestureActionType.OPEN_CLIPBOARD_FLOAT
         override val payload = ""
@@ -1687,6 +1696,7 @@ sealed class GestureAction {
                     XiaomiMiniWindow(XiaomiMiniWindowPosition.fromId(payload.toIntOrNull() ?: 2))
                 GestureActionType.DELAY -> Delay(payload.toIntOrNull() ?: 1000)
                 GestureActionType.LONG_SCREENSHOT -> LongScreenshot
+                GestureActionType.FLOAT_COMPONENT -> FloatComponent(payload.ifBlank { "hot_news" })
                 GestureActionType.CLICK_PASSTHROUGH -> ClickPassthrough
                 GestureActionType.FLASHLIGHT -> Flashlight(ToggleMode.decode(payload))
                 GestureActionType.ADJUST_VOLUME -> AdjustVolume

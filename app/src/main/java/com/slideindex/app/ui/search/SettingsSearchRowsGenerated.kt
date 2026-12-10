@@ -20,6 +20,22 @@ internal val SettingsSearchRowsFromSource: Map<AppNavKey, List<Int>> = mapOf(
         R.string.cloud_translate_model_label,
         R.string.cloud_translate_custom_prompt_title,
     ),
+    AppNavKey.HotNewsSettings to listOf(
+        R.string.hot_news_widget_style_title,
+        R.string.hot_news_open_mode_title,
+        R.string.hot_news_refresh_title,
+        R.string.hot_news_aggregate_title,
+    ),
+    AppNavKey.NotificationCenterSettings to listOf(
+        R.string.notification_center_menu_sort_mode,
+        R.string.notification_center_setting_click_open_title,
+    ),
+    AppNavKey.RunningStatusSettings to listOf(
+        R.string.running_status_setting_default_click_title,
+        R.string.running_status_setting_show_system_title,
+        R.string.running_status_setting_sort_column_title,
+        R.string.running_status_setting_sort_direction_title,
+    ),
     AppNavKey.ExtensionMultiTouchGesture to listOf(
         R.string.multitouch_enable_title,
         R.string.multitouch_status_title,
@@ -53,8 +69,12 @@ internal val SettingsSearchRowsFromSource: Map<AppNavKey, List<Int>> = mapOf(
         R.string.float_ball_line_opacity,
     ),
     AppNavKey.FloatBallGesture to listOf(
+        R.string.float_ball_gesture_app_title,
         R.string.fv_custom_gesture_title,
         R.string.float_ball_gesture_tuning_title,
+    ),
+    AppNavKey.FloatBallGestureApps to listOf(
+        R.string.float_ball_gesture_apps_add,
     ),
     AppNavKey.FloatBallGestureTuning to listOf(
         R.string.float_ball_gesture_down_swipe_distance,

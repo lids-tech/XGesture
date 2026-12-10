@@ -141,6 +141,19 @@
     <string name="gesture_app_profiles_delete_confirm_message">删除后绑定到本档的应用会回到全局设置。</string>
     <string name="gesture_app_profiles_already_bound">该应用已属于档「%1$s」，请先到那个档解绑</string>
     <string name="gesture_app_profiles_global_only_hint">全局设置，档内不适用</string>
+    <string name="float_ball_gesture_app_section">按应用</string>
+    <string name="float_ball_gesture_app_title">按应用手势</string>
+    <string name="float_ball_gesture_app_summary">为单个 App 配置不同的悬浮球手势；未配置的 App 跟随全局</string>
+    <string name="float_ball_gesture_app_count">已配置 %1$d 个应用</string>
+    <string name="float_ball_gesture_app_scope_hint">正在编辑「%1$s」的悬浮球手势：该 App 独立配置，不跟随全局。</string>
+    <string name="float_ball_gesture_apps_title">按应用手势</string>
+    <string name="float_ball_gesture_apps_desc">每个已配置的 App 使用自己的悬浮球手势；删除即恢复跟随全局。</string>
+    <string name="float_ball_gesture_apps_configured">已配置应用</string>
+    <string name="float_ball_gesture_apps_empty">还没有为任何 App 单独配置</string>
+    <string name="float_ball_gesture_apps_add">添加应用</string>
+    <string name="float_ball_gesture_apps_add_desc">选择要单独配置悬浮球手势的 App</string>
+    <string name="float_ball_gesture_apps_remove">恢复为全局</string>
+    <string name="float_ball_gesture_app_row_summary">独立配置，不跟随全局</string>
     <string name="face_down_gestures_title">扣桌手势</string>
     <string name="face_down_gestures_subtitle">亮屏时将手机屏幕朝下平放静止后触发</string>
     <string name="face_down_gestures_action">执行动作</string>
@@ -363,6 +376,9 @@
     <string name="message_action_quick_reply_remove_desc">发送回复后关闭消息提醒，并从通知栏移除</string>
     <string name="message_action_move_side_bubble">移动气泡</string>
     <string name="message_action_move_side_bubble_desc">长按侧边气泡不松手拖动位置，松手吸附并保存</string>
+    <string name="message_action_open_notification_center">打开通知聚合</string>
+    <string name="message_action_open_notification_center_desc">悬浮窗展示最近通知；没有悬浮窗权限时改为打开通知历史</string>
+    <string name="message_action_open_notification_center_failed">无法打开通知聚合</string>
     <string name="message_action_quick_reply_hint">输入回复内容</string>
     <string name="message_action_quick_reply_send">发送</string>
     <string name="message_action_quick_reply_to">回复 %1$s</string>
@@ -1336,6 +1352,16 @@
     <string name="screen_draw_shared">已打开分享面板</string>
     <string name="screen_draw_default_tool_title">默认工具</string>
     <string name="screen_draw_tool_memory">记忆</string>
+    <string name="screen_draw_default_shape_title">默认形状</string>
+    <string name="screen_draw_default_shape_summary">「记忆」沿用上次实际使用的形状；选具体形状则每次都用它。</string>
+    <string name="screen_draw_shape_rectangle">矩形</string>
+    <string name="screen_draw_shape_oval">圆形</string>
+    <string name="screen_draw_shape_triangle">三角形</string>
+    <string name="screen_draw_shape_line">直线</string>
+    <string name="screen_draw_shape_dashed_line">虚线</string>
+    <string name="screen_draw_shape_arrow">箭头</string>
+    <string name="screen_draw_text_background_title">文字背景色</string>
+    <string name="screen_draw_text_background_summary">只影响新输入的文字；默认透明</string>
     <string name="screen_draw_tool_desc_doodle">拖动即可连续手绘笔迹</string>
     <string name="screen_draw_tool_desc_shape">拖动新建图形，选中后可调整大小</string>
     <string name="screen_draw_tool_desc_text">点按位置后输入文字</string>
@@ -2688,6 +2714,7 @@
     <string name="float_ball_translate_error_network">网络错误，请检查能否访问 Google 服务</string>
     <string name="float_ball_translate_error_cloud_not_configured">未配置 API Key，请在云端翻译配置或 OCR 云端页填写</string>
     <string name="float_ball_translate_error_cloud_empty">云端翻译未返回有效结果</string>
+    <string name="float_ball_translate_error_cloud_model_unavailable">云端模型不可用，请到云端翻译设置里更换模型</string>
     <string name="cloud_translate_settings_title">云端翻译配置</string>
     <string name="cloud_translate_settings_subtitle">使用文本大模型翻译，与 OCR 视觉模型分开选择</string>
     <string name="cloud_translate_active_provider_section">翻译服务商</string>
@@ -3279,6 +3306,9 @@
     <string name="widget_picker_empty">没有可添加的内容</string>
     <string name="widget_panel_edit_mode">编辑模式</string>
     <string name="widget_panel_edit_hint">长按空白处进入编辑</string>
+    <string name="widget_panel_tidy">整理</string>
+    <string name="widget_panel_tidy_undo">已整理 · 撤销</string>
+    <string name="widget_panel_exit_edit">完成</string>
     <string name="widget_loading">加载中…</string>
     <string name="widget_preview_hint">小组件在面板中显示</string>
     <string name="widget_panel_preview_title">在面板中预览</string>
@@ -3320,6 +3350,10 @@
     <string name="external_invocation_action_toggle_gesture_desc">切换边缘手势总开关</string>
     <string name="external_invocation_action_toggle_float_ball_desc">隐藏或重新显示悬浮球（状态保持）</string>
     <string name="external_invocation_action_shell_panel_desc">打开 Shell 命令面板（未对外导出，仅供应用内快捷方式）</string>
+    <string name="external_invocation_action_link_section">动作链接</string>
+    <string name="external_invocation_action_link_hint">一条链接对应一个动作：能执行就直接执行，否则打开动作页。带参数的动作用 payload 传值。</string>
+    <string name="external_invocation_action_link_example_back">示例：系统返回</string>
+    <string name="external_invocation_action_link_example_open">示例：打开链接</string>
     <string name="activity_shortcut_title">应用内直达</string>
     <string name="activity_shortcut_hint">此处列表可绑到手势与启动器；点击条目编辑，右下角 + 添加。非 exported 的 Activity 需要 Shizuku。</string>
     <string name="activity_shortcut_presets_title">推荐直达</string>
@@ -4465,7 +4499,7 @@
     <string name="stash_clipboard_section_stash">闪念</string>
     <string name="stash_clipboard_index_nav_section">剪贴板与侧边面板</string>
     <string name="stash_clipboard_index_stash_panel_desc">贴边把手等</string>
-    <string name="stash_clipboard_index_clipboard_float_desc">样式、点击动作、黑名单等</string>
+    <string name="stash_clipboard_index_clipboard_float_desc">列表样式、自动关闭、黑名单等</string>
     <string name="clipboard_history_settings_desc">剪贴板历史、截图与后台监听设置</string>
     <string name="stash_panel_settings_desc">贴边把手与侧边面板相关设置</string>
     <string name="clipboard_float_settings_desc">配置浮动剪贴板的外观与交互；通过手势打开的小窗同样适用下方设置。</string>
@@ -4710,6 +4744,8 @@
     <string name="clipboard_history_float_open_overlay_permission">授予悬浮窗权限</string>
     <string name="clipboard_history_float_copy">复制</string>
     <string name="clipboard_float_section">浮动剪贴板</string>
+<string name="clipboard_float_master_title">启用浮动剪贴板</string>
+<string name="clipboard_float_master_desc">浮动剪贴板浮窗的总开关。关掉后键盘弹出与手势入口都不会唤起。</string>
     <string name="clipboard_float_settings_scope_hint">关闭「键盘弹出时显示小窗」仅停止键盘自动弹出；手势打开的剪贴板小窗仍可使用，下方外观与交互设置对其同样生效。</string>
     <string name="clipboard_float_ime_section">键盘自动显示</string>
     <string name="clipboard_float_appearance_section">外观与交互</string>
@@ -5005,6 +5041,9 @@
     <string name="vlm_ocr_section_model">模型选择与测试</string>
     <string name="vlm_ocr_model_label">Model 模型名称</string>
     <string name="vlm_ocr_recommended_models">快捷选择该服务商推荐型号：</string>
+    <string name="vlm_model_auto">自动（推荐）</string>
+    <string name="vlm_model_deprecated_warning">该模型已弃用，建议换成 %1$s</string>
+    <string name="vlm_model_deprecated_switch">换成 %1$s</string>
     <string name="vlm_ocr_saved_custom_models">已保存的自定义型号：</string>
     <string name="vlm_ocr_testing_connection">正在测试连接…</string>
     <string name="vlm_ocr_test_connection">测试连接</string>
@@ -5735,4 +5774,7 @@ adb 模式应返回 uid=2000。
     <string name="ring_slot_add_subtitle">圆环启动器 · 槽位 %1$d · %2$s</string>
     <string name="smart_screenshot_saved_failed">无法生成图片</string>
     <string name="smart_screenshot_drag_unavailable">当前无法拖出</string>
+
+    <!-- 通知聚合 · 窗口模式降级提示（2026-12） -->
+    <string name="notification_center_open_expired_fullscreen">该通知已失效，已全屏打开</string>
 </resources>

@@ -62,6 +62,14 @@ class WidgetPickerTrampolineActivity : ComponentActivity() {
                     finish()
                   },
                   onWidgetSelected = { entry -> onWidgetPicked(entry) },
+                  onComponentSelected = { componentType ->
+                    delivered = true
+                    WidgetPickerTrampoline.deliverComponentSuccess(
+                      componentType,
+                      com.slideindex.app.widget.component.builtinComponentLabel(this, componentType),
+                    )
+                    finish()
+                  },
                   onAppSelected = { app ->
                     delivered = true
                     WidgetPickerTrampoline.deliverAppSuccess(app.packageName, app.className, app.appLabel, app.cloneUserId)

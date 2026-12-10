@@ -43,6 +43,15 @@ enum class SettingsBackupExternalStore(
     /** 屏幕控制面板尺寸/位置；`screen_control`。 */
     SCREEN_CONTROL("screen_control", SettingsModule.GENERAL, "screen_control"),
 
+    /** 热点资讯微件配置与收藏；`hot_news_prefs`。 */
+    HOT_NEWS("hot_news", SettingsModule.GENERAL, "hot_news_prefs"),
+
+    /** 通知聚合微件配置（是否仅显示允许提醒的应用）；`notification_center_prefs`。 */
+    NOTIFICATION_CENTER("notification_center", SettingsModule.GENERAL, "notification_center_prefs"),
+
+    /** 应用启动器微件配置与常用应用；`app_launcher_prefs`。 */
+    APP_LAUNCHER("app_launcher", SettingsModule.GENERAL, "app_launcher_prefs"),
+
     /** 文件浏览器钉住/标签页/排序；DataStore `slide_index_file_browser_prefs`。 */
     FILE_BROWSER("file_browser", SettingsModule.GENERAL, "slide_index_file_browser_prefs"),
 
@@ -148,6 +157,12 @@ enum class SettingsBackupExternalStore(
 
     /** 快捷轮盘「显示上方提示」开关；`quick_wheel_hint`。 */
     QUICK_WHEEL_HINT("quick_wheel_hint", SettingsModule.QUICK_WHEEL, "quick_wheel_hint"),
+
+    /** 剪贴板微件的收藏与上次分类 tab；`clipboard_widget`。 */
+    CLIPBOARD_WIDGET("clipboard_widget", SettingsModule.GENERAL, "clipboard_widget"),
+
+    /** 运行情况微件配置（默认动作/系统进程/排序方式）；`running_status_prefs`。 */
+    RUNNING_STATUS("running_status", SettingsModule.GENERAL, "running_status_prefs"),
     ;
 
     companion object {

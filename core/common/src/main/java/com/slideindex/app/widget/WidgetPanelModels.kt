@@ -5,6 +5,9 @@ const val ITEM_TYPE_APP = "app"
 const val ITEM_TYPE_SHORTCUT = "shortcut"
 const val ITEM_TYPE_ACTION = "action"
 
+/** 内置组件卡片（Compose 自绘，非系统 AppWidget）。 */
+const val ITEM_TYPE_COMPONENT = "component"
+
 /**
  * 格子「长按二级菜单」里，单项的**标签**与**动作负载**之间的分隔符。
  *
@@ -234,6 +237,8 @@ data class WidgetPanelItem(
     val iconColorArgb: Long = 0L,
     /** 名称文字颜色（ARGB）；0 = 默认白色。 */
     val labelColorArgb: Long = 0L,
+    /** [ITEM_TYPE_COMPONENT] 的组件类型，例如 "hot_news"。旧数据为空串。 */
+    val componentType: String = "",
 )
 
 data class WidgetPanelPage(
@@ -378,6 +383,7 @@ object WidgetPanelCodec {
             item.containerColorArgb.toString(),
             item.iconColorArgb.toString(),
             item.labelColorArgb.toString(),
+            item.componentType,
         ).joinToString(FIELD_SEP)
 
     private fun decodeItem(raw: String): WidgetPanelItem? {
@@ -409,6 +415,7 @@ object WidgetPanelCodec {
             containerColorArgb = parts.getOrNull(15)?.toLongOrNull() ?: 0L,
             iconColorArgb = parts.getOrNull(16)?.toLongOrNull() ?: 0L,
             labelColorArgb = parts.getOrNull(17)?.toLongOrNull() ?: 0L,
+            componentType = parts.getOrNull(18).orEmpty(),
         )
     }
 

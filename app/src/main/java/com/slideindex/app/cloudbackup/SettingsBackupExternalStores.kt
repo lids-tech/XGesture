@@ -110,6 +110,15 @@ class SettingsBackupExternalStores @Inject constructor(
         SettingsBackupExternalStore.BRIGHTNESS_ADJUST_PANEL -> prefs(BrightnessAdjustPanelStore.PREFS)
         SettingsBackupExternalStore.VOLUME_ADJUST_PANEL -> prefs(VolumeAdjustPanelStore.PREFS)
         SettingsBackupExternalStore.QUICK_WHEEL_HINT -> prefs(QuickWheelHintPrefs.PREFS_NAME)
+        SettingsBackupExternalStore.HOT_NEWS -> prefs(com.slideindex.app.widget.component.HotNewsPrefs.PREFS_NAME)
+        SettingsBackupExternalStore.NOTIFICATION_CENTER ->
+            prefs(com.slideindex.app.widget.component.NotificationCenterPrefs.PREFS_NAME)
+        SettingsBackupExternalStore.APP_LAUNCHER ->
+            prefs(com.slideindex.app.widget.component.launcher.AppLauncherPrefs.PREFS_NAME)
+        SettingsBackupExternalStore.CLIPBOARD_WIDGET ->
+            prefs(com.slideindex.app.widget.component.ClipboardWidgetPrefs.PREFS_NAME)
+        SettingsBackupExternalStore.RUNNING_STATUS ->
+            prefs(com.slideindex.app.widget.component.RunningStatusPrefs.PREFS_NAME)
 
         SettingsBackupExternalStore.CLIPBOARD_HISTORY ->
             clipboardHistoryRepository.exportRawJson().takeIf { it.isNotBlank() }
@@ -150,6 +159,36 @@ class SettingsBackupExternalStores @Inject constructor(
                 SharedPreferencesBackupCodec.import(context, ScreenControlPrefs.PREFS_NAME, raw)
             SettingsBackupExternalStore.PICK_RESULT ->
                 SharedPreferencesBackupCodec.import(context, PickResultImageSharePrefs.PREFS_NAME, raw)
+            SettingsBackupExternalStore.HOT_NEWS ->
+                SharedPreferencesBackupCodec.import(
+                    context,
+                    com.slideindex.app.widget.component.HotNewsPrefs.PREFS_NAME,
+                    raw,
+                )
+            SettingsBackupExternalStore.NOTIFICATION_CENTER ->
+                SharedPreferencesBackupCodec.import(
+                    context,
+                    com.slideindex.app.widget.component.NotificationCenterPrefs.PREFS_NAME,
+                    raw,
+                )
+            SettingsBackupExternalStore.APP_LAUNCHER ->
+                SharedPreferencesBackupCodec.import(
+                    context,
+                    com.slideindex.app.widget.component.launcher.AppLauncherPrefs.PREFS_NAME,
+                    raw,
+                )
+            SettingsBackupExternalStore.CLIPBOARD_WIDGET ->
+                SharedPreferencesBackupCodec.import(
+                    context,
+                    com.slideindex.app.widget.component.ClipboardWidgetPrefs.PREFS_NAME,
+                    raw,
+                )
+            SettingsBackupExternalStore.RUNNING_STATUS ->
+                SharedPreferencesBackupCodec.import(
+                    context,
+                    com.slideindex.app.widget.component.RunningStatusPrefs.PREFS_NAME,
+                    raw,
+                )
             SettingsBackupExternalStore.FV_GESTURE ->
                 SharedPreferencesBackupCodec.import(context, FvGesturePrefs.PREFS_NAME, raw)
             SettingsBackupExternalStore.COMPOSITE_PRESETS -> {

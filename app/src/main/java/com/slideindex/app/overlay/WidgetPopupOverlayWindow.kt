@@ -31,6 +31,9 @@ import com.slideindex.app.widget.WidgetClickClosePolicy
 import com.slideindex.app.widget.WidgetPopupCardLayout
 import com.slideindex.app.widget.WidgetPopupHost
 import com.slideindex.app.widget.WidgetPopupRootLayout
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,15 +49,36 @@ import kotlinx.coroutines.launch
 object WidgetPopupOverlayWindow {
   private val mainHandler = Handler(Looper.getMainLooper())
   private val overlayScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+  /** 延后执行的销毁任务；单独持有引用，便于同一帧内再次 [show] 时撤销。 */
+  private val cleanupRunnable = Runnable { cleanup() }
+
+  /**
+   * [detachWindowForDismiss] 已经把窗口藏起来了。
+   *
+   * 收起链路会两次走到 [cleanup]（dismiss 排的延后任务 + 其它兜底路径），
+   * 摘窗口里的 releaseAllPageViews / clearCachedHostViews 很贵，不能重复做。
+   */
+  @Volatile
+  private var windowDetachedForDismiss = false
 
   private var windowManager: WindowManager? = null
   private val attachment = com.slideindex.app.overlay.WindowAttachment("widget-popup")
   private var rootLayout: WidgetPopupRootLayout? = null
+  /** 面板原生视图树里 ComposeView（内置组件卡片）用的 ViewTree 生命周期宿主。 */
+  private var rootComposeOwner: com.slideindex.app.overlay.OverlayComposeOwner? = null
   private var cardLayout: WidgetPopupCardLayout? = null
   private var layoutParams: WindowManager.LayoutParams? = null
 
   private var isVisible = false
   private var blockingTouches = true
+  /**
+   * [dismiss] 已经把「拆视图 / 销毁 Composition」挪到主线程下一拍。
+   *
+   * 防重入：同一帧里可能连续 dismiss()（卡片点击 + 外部返回 + 屏幕熄灭），
+   * 只排一次销毁，避免对同一份 owner 重复 destroy。
+   */
+  @Volatile
+  private var dismissScheduled = false
   private var currentSettings: AppSettings? = null
   private var currentSide: PanelSide? = null
   private var currentAnchorRawY: Float? = null
@@ -104,6 +128,12 @@ object WidgetPopupOverlayWindow {
     // isShowing 已包含 isVisible：命中就是"正在显示"，直接返回。
     // （隐藏中的窗口走下面的复用分支，不再 cleanup 销毁。）
     if (isShowing) return true
+    // 上一次 dismiss() 的销毁可能还排在消息队列里；先同步收掉旧窗口，
+    // 否则新面板建好后会被那次延后的 cleanup 拆掉。
+    // 注意：这里的 cleanup 不会销毁复用窗口（只隐藏），所以复用分支仍然成立。
+    flushScheduledCleanup()
+    // 走到这里说明要重新显示：上一次 dismiss 的"已摘窗口"标记作废。
+    windowDetachedForDismiss = false
     if (!PermissionHelper.isAccessibilityServiceEnabledForOverlays(context)) {
       Log.w(TAG, "show: accessibility service not enabled")
       return false
@@ -158,12 +188,23 @@ object WidgetPopupOverlayWindow {
     if (reused && retainedRoot != null && retainedCard != null) {
       root = retainedRoot
       card = retainedCard
+      // 复用分支：ViewTree owner（rootComposeOwner）跟着 root 一起留着，这里不重建；
+      // 内置组件的 ComposeView 复用时要找得到 owner，否则下一次 attach 直接崩。
       // 重装设置与页数据（releaseAllPageViews 已把 adapter/页数据拆掉）。
       // 镜像跟着本次呼出侧重设：不变的话左边呼出会沿用上次右边的非镜像布局。
       card.rebindForReuse(settings, initialPageIndex, mirrored = side == PanelSide.LEFT)
       root.visibility = View.VISIBLE
     } else {
       root = WidgetPopupRootLayout(hostContext, onDismissOutside = { dismiss() })
+      // 内置组件卡片是 ComposeView，挂在原生视图树里；Compose 的 recomposer 会从窗口根视图
+      // 向上找 ViewTreeLifecycleOwner，所以必须把它挂在 root 上，否则 attach 时直接崩。
+      // owner 与窗口同生命周期：cleanup() 只隐藏窗口（保留 owner），真正销毁走
+      // destroyWindowCompletely()。
+      val composeOwner = com.slideindex.app.overlay.OverlayComposeOwner()
+      root.setViewTreeLifecycleOwner(composeOwner)
+      root.setViewTreeViewModelStoreOwner(composeOwner)
+      root.setViewTreeSavedStateRegistryOwner(composeOwner)
+      rootComposeOwner = composeOwner
       card = WidgetPopupCardLayout(
         context = hostContext,
         hostContext = hostContext,
@@ -368,7 +409,7 @@ object WidgetPopupOverlayWindow {
     if (!isVisible || suspendedForPicker || isWidgetAddFlowActive) return false
     val handler = backHandler
     if (handler != null) {
-      handler.dispatchBack()
+      handler.dispatchBack("widgetPopup")
       return true
     }
     dismiss()
@@ -395,23 +436,48 @@ object WidgetPopupOverlayWindow {
       mainHandler.post { dismiss() }
       return
     }
-    if (!isVisible) {
-      cleanup()
-      return
+    if (isVisible) {
+      // 立即生效的部分：可见性、焦点、触摸全部当场关掉，外部行为与同步销毁时一致。
+      deactivateBackHandling()
+      isVisible = false
+      ++chromeRaiseToken
+      // 空窗期（到下一拍 cleanup 之前）不能再让面板响应手势，否则会在已关闭的面板上
+      // 再分发一次事件 —— 那正是要避免的销毁时机。
+      updateOverlayTouchable(false)
     }
-    deactivateBackHandling()
-    isVisible = false
-    ++chromeRaiseToken
     val dismissStartNs = System.nanoTime()
     // ⚠️ 收起卡顿的主因就是 cleanup() 里的重活（拆整棵卡片树 / 停监听 / 清宿主视图）
     // 全压在"用户松手的那一帧"。这里先**只摘窗口**（视觉上立刻消失），
     // 剩下的清理挪到下一帧，手感就不卡了。
     detachWindowForDismiss()
-    mainHandler.post {
-      finalizeCleanup()
-      val cost = (System.nanoTime() - dismissStartNs) / 1_000_000
-      Log.d(TAG, "dismiss: window detached=${detachCostMs}ms, cleanup finished in ${cost}ms")
-    }
+    // 收尾走上游的延后机制（dismissScheduled + cleanupRunnable）：
+    // 卡片点击回调是在 pointer 事件分发栈里执行的，在这一层 removeView + destroy() 会把
+    // 正在分发手势的 Composition 拆掉，Compose 对已 resume 的手势协程再 resume 一次，
+    // 直接抛 IllegalStateException: Already resumed。所以必须跳出这层栈。
+    scheduleCleanup()
+    Log.d(
+      TAG,
+      "dismiss: window detached in ${detachCostMs}ms " +
+        "(${(System.nanoTime() - dismissStartNs) / 1_000_000}ms), cleanup scheduled",
+    )
+  }
+
+  /** 把清理排到主线程下一拍：同一帧里连续 dismiss（卡片点击 + 返回键 + 熄屏）只排一次。 */
+  private fun scheduleCleanup() {
+    if (dismissScheduled) return
+    dismissScheduled = true
+    mainHandler.post(cleanupRunnable)
+  }
+
+  /**
+   * 同一帧里又 [show] 时，先把排队中的旧清理同步执行掉。
+   * 否则新面板刚建好就会被那次 cleanup 拆掉（`rootLayout` 已被换成新的，但 cleanup 不认人）。
+   */
+  private fun flushScheduledCleanup() {
+    if (!dismissScheduled) return
+    mainHandler.removeCallbacks(cleanupRunnable)
+    dismissScheduled = false
+    if (rootLayout != null) cleanup()
   }
 
   @Volatile
@@ -468,6 +534,7 @@ object WidgetPopupOverlayWindow {
     // ⚠️ 保留 rootLayout/cardLayout/layoutParams/windowManager：下次 show 复用。
     // （finalizeCleanup 也不再把这些字段置空。）
     detachCostMs = (System.nanoTime() - startNs) / 1_000_000
+    windowDetachedForDismiss = true
   }
 
   /**
@@ -491,10 +558,14 @@ object WidgetPopupOverlayWindow {
           .onFailure { Log.w(TAG, "destroyWindowCompletely: removeViewImmediate failed", it) }
       }
     }
+    // 这里是唯一真正销毁窗口的路径：owner 跟着一起销毁，下次 show 会重建。
+    rootComposeOwner?.destroy()
+    rootComposeOwner = null
     rootLayout = null
     cardLayout = null
     layoutParams = null
     windowManager = null
+    windowDetachedForDismiss = false
   }
 
   fun setWidgetAddFlowActive(active: Boolean) {    if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -592,6 +663,31 @@ object WidgetPopupOverlayWindow {
       .onFailure { Log.w(TAG, "updateOverlayTouchable failed", it) }
   }
 
+  /**
+   * 卡片内部发起跨应用 Drag & Drop 时调用：保持窗口存活以便系统持续追踪拖拽手势，
+   * 仅将窗口隐身并透传触摸；拖放结束后再真正 [dismiss]。
+   */
+  fun hideForExternalDrag() {
+    val root = rootLayout ?: return
+    if (!isVisible) return
+    deactivateBackHandling()
+    updateOverlayTouchable(false)
+    root.alpha = 0f
+    root.setOnDragListener { _, event ->
+      if (event.action == android.view.DragEvent.ACTION_DRAG_ENDED) {
+        root.setOnDragListener(null)
+        mainHandler.post { dismiss() }
+      }
+      true
+    }
+    mainHandler.postDelayed({
+      if (rootLayout === root && root.alpha == 0f && isVisible) {
+        root.setOnDragListener(null)
+        dismiss()
+      }
+    }, 20_000L)
+  }
+
   private fun buildLayoutParams(context: Context): WindowManager.LayoutParams {
     var flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -649,6 +745,9 @@ object WidgetPopupOverlayWindow {
       pageCount = pageCount,
       screenHeightPx = ctx.resources.displayMetrics.heightPixels,
     )
+    // 编辑态会多出「编辑模式」那行 header，computePanelBox 没为它留高度：
+    // 这里按卡片量出来的实际占位补高，否则 header 一显示就把底部页码点挤出卡片被裁掉。
+    val boxHeightPx = box.heightPx + card.editHeaderExtraHeightPx()
     val lp = card.layoutParams as? FrameLayout.LayoutParams ?: return
     val targetGravity = if (box.leftMarginPx > 0) {
       Gravity.TOP or Gravity.START
@@ -656,7 +755,7 @@ object WidgetPopupOverlayWindow {
       Gravity.TOP or Gravity.CENTER_HORIZONTAL
     }
     if (lp.width == box.widthPx &&
-      lp.height == box.heightPx &&
+      lp.height == boxHeightPx &&
       lp.topMargin == box.topMarginPx &&
       lp.marginStart == box.leftMarginPx &&
       lp.gravity == targetGravity
@@ -664,21 +763,23 @@ object WidgetPopupOverlayWindow {
       return
     }
     lp.width = box.widthPx
-    lp.height = box.heightPx
+    lp.height = boxHeightPx
     lp.topMargin = box.topMarginPx
     lp.marginStart = box.leftMarginPx
     lp.gravity = targetGravity
     card.layoutParams = lp
   }
 
-  /** 立即收尾（没有窗口可摘时的路径，例如从未显示过）。 */
+  /** 立即收尾（窗口还挂着时的兜底路径）：先摘窗口，再走收尾。 */
   private fun cleanup() {
-    detachWindowForDismiss()
+    // dismiss 已经摘过窗口时不重复摘：releaseAllPageViews 不便宜。
+    if (!windowDetachedForDismiss) detachWindowForDismiss()
     finalizeCleanup()
   }
 
   /** 窗口摘掉之后的清理：停监听 / 丢宿主视图 / 资源复位。可在下一帧执行。 */
   private fun finalizeCleanup() {
+    dismissScheduled = false
     ++chromeRaiseToken
     chromeRaiseRunnable?.let { mainHandler.removeCallbacks(it) }
     chromeRaiseRunnable = null
@@ -700,8 +801,10 @@ object WidgetPopupOverlayWindow {
       }
     }
     screenOffDismissReceiver.unregister()
-    // ⚠️ 窗口复用模式：rootLayout/cardLayout/layoutParams/windowManager 全部保留，
-    // 下次 show 直接复用同一个窗口（destroyWindowCompletely() 才会真正销毁）。
+    // ⚠️ 窗口复用模式：rootComposeOwner / rootLayout / cardLayout / layoutParams /
+    // windowManager 全部保留，下次 show 直接复用同一个窗口（rootComposeOwner 也因此不能
+    // 在这里 destroy —— 内置组件的 ComposeView 复用时还要找它）。
+    // 真正销毁走 destroyWindowCompletely()，那里才拆窗口 + destroy Compose owner。
     // 注意 isShowing 需要 isVisible，隐藏中的窗口不会误判为"显示中"。
     suspendedForPicker = false
     savedFlagsBeforePickerSuspend = null

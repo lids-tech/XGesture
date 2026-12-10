@@ -176,6 +176,11 @@ class GestureSession(
     private var lastLocalX = 0f
     private var lastLocalY = 0f
 
+    /** 本帧 `onTouchMove` 已经算出的手势分类，供动画协调器同帧复用，避免每帧重复算两次。 */
+    private var latestMoveClassification: SwipeClassification? = null
+
+    fun latestClassification(): SwipeClassification? = latestMoveClassification
+
     private val thresholdTracker: GestureSessionThresholdTracker
     private val longPressCheckRunnable: Runnable
     private val hoverHapticCheckRunnable: Runnable
@@ -433,6 +438,7 @@ class GestureSession(
         sessionAdjustLayoutAnchorRawY = 0f
         sessionPanelMode = OverlayPanelMode.NONE
         sessionMoveTimeActionFired = false
+        latestMoveClassification = null
         thresholdTracker.reset()
         sessionContinuousPick.reset()
         callbacks.onFloatNavCanceled()
@@ -526,7 +532,9 @@ class GestureSession(
         pathRecognizer.onTouchMove(rawX, rawY)
         syncPathHaptics(rawX, rawY)
 
-        val classification = pathRecognizer.classifyPartial(rawX, rawY, classifyOptions()) ?: return
+        val classification = pathRecognizer.classifyPartial(rawX, rawY, classifyOptions())
+        latestMoveClassification = classification
+        classification ?: return
 
         when (sessionSettings.resolvedTriggerMode(side, classification.trigger, sessionActiveHandleId)) {
             GestureTriggerMode.IMMEDIATE -> {
@@ -677,15 +685,7 @@ class GestureSession(
                 val mode = sessionSettings.resolvedTriggerMode(side, classification.trigger, sessionActiveHandleId)
                 if (mode == GestureTriggerMode.IMMEDIATE) {
                     if (!sessionMoveTimeActionFired) {
-                        // 手指已经抬起：没有后续事件流，快捷轮盘按普通浮层呼出（见 dispatch 内注释）。
-                        dispatchMoveTimeGesture(
-                            classification,
-                            rawX,
-                            rawY,
-                            localX,
-                            localY,
-                            fingerDown = false,
-                        )
+                        dispatchMoveTimeGesture(classification, rawX, rawY, localX, localY)
                     }
                     endSession()
                     return
@@ -897,6 +897,7 @@ class GestureSession(
         sessionAdjustLayoutAnchorRawY = 0f
         sessionPanelMode = OverlayPanelMode.NONE
         sessionMoveTimeActionFired = false
+        latestMoveClassification = null
         sessionContinuousPick.reset()
         callbacks.onFloatNavCanceled()
         thresholdTracker.reset()

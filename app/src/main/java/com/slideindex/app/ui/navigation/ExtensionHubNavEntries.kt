@@ -18,13 +18,14 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import top.yukonga.miuix.kmp.nav.core.NavEntryBuilder
 import com.slideindex.app.R
-import com.slideindex.app.di.OverlayDependencyAccess
-import com.slideindex.app.gesture.ActionExecutor
+import com.slideindex.app.gesture.ActionInvocation
+import com.slideindex.app.gesture.ActionInvokeResult
 import com.slideindex.app.gesture.GestureAction
 import com.slideindex.app.gesture.GestureActionPermissionAuditor
 import com.slideindex.app.gesture.GestureActionType
 import com.slideindex.app.settings.AppSettings
 import com.slideindex.app.ui.ActionCenterCatalog
+import com.slideindex.app.widget.component.BuiltinComponentCatalog
 import com.slideindex.app.activity.ActivityShortcutFileSupport
 import com.slideindex.app.activity.ActivityShortcutImageSupport
 import com.slideindex.app.ui.ActionCenterScreen
@@ -78,9 +79,6 @@ import com.slideindex.app.ui.viewmodel.SettingsBackupViewModel
 import com.slideindex.app.settings.SearchEngineType
 import com.slideindex.app.settings.toMinimalAppSettings
 import com.slideindex.app.ui.viewmodel.SearchEngineSettingsViewModel
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
     hiltEntry<AppNavKey.ExtensionHub> {
@@ -193,10 +191,17 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
         val gestureSettings by viewModel.gestureSettings.collectAsStateWithLifecycle()
         val settings = gestureSettings.toMinimalAppSettings()
         LibraryScreen(
+            mainTabFab = ctx.mainTabFab,
             bottomContentPadding = ctx.rootBottomContentPadding,
             bottomNavReselectCount = ctx.bottomNavReselectCount,
             onOpenActionDetail = { action ->
-                ctx.navigate(AppNavKey.ActionDetail(action.type.name))
+                ctx.navigate(
+                    AppNavKey.ActionDetail(
+                        actionType = action.type.name,
+                        // 「微件组件」在库里展开成多行，点的是哪个组件要带到详情页。
+                        componentType = (action as? GestureAction.FloatComponent)?.componentType,
+                    ),
+                )
             },
             savedShortcuts = settings.activityShortcuts,
             onSaveShortcuts = viewModel::setActivityShortcuts,
@@ -225,8 +230,10 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
         val actionType = remember(key.actionType) {
             runCatching { GestureActionType.valueOf(key.actionType) }.getOrNull()
         }
-        val entry = remember(actionType) {
-            actionType?.let(ActionCenterCatalog::entryOf)
+        val entry = remember(actionType, key.componentType) {
+            // 同一个 type 在库里可能展开成多条（微件组件），按 componentType 取回具体那条；
+            // 取不到（旧深链只带 actionType）时退回该 type 的默认条目。
+            actionType?.let { ActionCenterCatalog.entryOf(it, key.componentType) }
         }
         if (entry != null) {
             val viewModel: HomeDetailSettingsViewModel = hiltViewModel()
@@ -235,9 +242,10 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
                 action = entry.sample,
                 entry = entry,
                 onBack = { ctx.navigateBack() },
-                onOpenSettings = actionSettingsRoute(entry.type)?.let { route ->
-                    { ctx.navigateFromActionDetail(route) }
-                },
+                onOpenSettings = actionDetailSettingsRoute(entry.componentType, entry.type)
+                    ?.let { route ->
+                        { ctx.navigateFromActionDetail(route) }
+                    },
                 onTest = { action -> runActionTest(context, action, settings) },
                 taskSwitcherWidthDp = settings.taskSwitcherPanelWidthDp,
                 onTaskSwitcherWidthChange = viewModel::setTaskSwitcherPanelWidthDp,
@@ -263,6 +271,31 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
                 onFreeWindowSwapExistingChange = viewModel::setFreeWindowSwapExisting,
             )
         }
+    }
+
+    hiltEntry<AppNavKey.NotificationCenterSettings> {
+        com.slideindex.app.ui.NotificationCenterSettingsScreen(
+            onBack = { ctx.navigateBack() },
+        )
+    }
+
+    hiltEntry<AppNavKey.AppLauncherSettings> {
+        com.slideindex.app.ui.AppLauncherSettingsScreen(
+            onBack = { ctx.navigateBack() },
+            onOpenFavoriteApps = { ctx.navigate(AppNavKey.AppLauncherFavoriteApps) },
+        )
+    }
+
+    hiltEntry<AppNavKey.AppLauncherFavoriteApps> {
+        com.slideindex.app.ui.AppLauncherFavoriteAppsScreen(
+            onBack = { ctx.navigateBack() },
+        )
+    }
+
+    hiltEntry<AppNavKey.RunningStatusSettings> {
+        com.slideindex.app.ui.RunningStatusSettingsScreen(
+            onBack = { ctx.navigateBack() },
+        )
     }
 
     hiltEntry<AppNavKey.AppCarouselSwitcherSettings> {
@@ -576,47 +609,41 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
     }
 }
 
-/** 动作中心详情页的“测试”：用当前参数拼一个动作直接执行，返回 Boolean 给 UI 提示。 */
+/** 动作中心详情页的“测试”：用当前参数拼一个动作直接执行，结果用 toast 提示。 */
 private fun runActionTest(
     context: Context,
     action: GestureAction,
     settings: AppSettings,
 ) {
-    val dependencies = OverlayDependencyAccess.overlayDependencies(context)
-    if (dependencies == null) {
-        Toast.makeText(context, R.string.action_center_test_unavailable, Toast.LENGTH_SHORT).show()
-        return
+    val result = ActionInvocation.invoke(context, action, settings)
+    val messageRes = when (result) {
+        ActionInvokeResult.EXECUTED -> R.string.action_center_test_success
+        ActionInvokeResult.FAILED -> R.string.action_center_test_failed
+        ActionInvokeResult.UNAVAILABLE -> R.string.action_center_test_unavailable
     }
-    val executionContext = OverlayDependencyAccess.overlayHostContext() ?: context
-    val executor = ActionExecutor(
-        context = executionContext,
-        appRepository = dependencies.appRepository,
-        onShellCommandsPersist = { commands ->
-            CoroutineScope(Dispatchers.IO).launch {
-                dependencies.settingsRepository.setShellCommands(commands)
-            }
-        },
-    )
-    // 动作中心的「立即执行」没有手势起点；悬浮指针需要锚点才能落位，这里给屏幕中心。
-    val pointerAnchor = if (action is GestureAction.FloatingPointer) {
-        val metrics = context.resources.displayMetrics
-        metrics.widthPixels / 2f to metrics.heightPixels / 2f
-    } else {
-        null
-    }
-    val executed = runCatching {
-        executor.execute(
-            action,
-            settings,
-            anchorRawX = pointerAnchor?.first,
-            anchorRawY = pointerAnchor?.second,
-        )
-    }.getOrDefault(false)
-    Toast.makeText(
-        context,
-        if (executed) R.string.action_center_test_success else R.string.action_center_test_failed,
-        Toast.LENGTH_SHORT,
-    ).show()
+    Toast.makeText(context, messageRes, Toast.LENGTH_SHORT).show()
+}
+
+/**
+ * 动作详情页「设置」入口的目标路由。
+ *
+ * - 通知聚合：自己的配置页（排序方式 / 单击打开方式）；
+ * - 热点资讯与普通动作：沿用按动作类型的 [actionSettingsRoute]；
+ * - 其它微件组件没有独立配置页，返回 null，让详情页显示「不可配置」提示。
+ */
+private fun actionDetailSettingsRoute(
+    componentType: String?,
+    type: GestureActionType,
+): AppNavKey? = when {
+    componentType == BuiltinComponentCatalog.TYPE_NOTIFICATION_CENTER ->
+        AppNavKey.NotificationCenterSettings
+    componentType == BuiltinComponentCatalog.TYPE_APP_LAUNCHER ->
+        AppNavKey.AppLauncherSettings
+    componentType == BuiltinComponentCatalog.TYPE_RUNNING_STATUS ->
+        AppNavKey.RunningStatusSettings
+    componentType == null || componentType == BuiltinComponentCatalog.TYPE_HOT_NEWS ->
+        actionSettingsRoute(type)
+    else -> null
 }
 
 /** 动作详情页“相关设置”的跳转；没有独立设置页的动作返回 null。 */
@@ -630,6 +657,7 @@ private fun actionSettingsRoute(type: GestureActionType): AppNavKey? = when (typ
     GestureActionType.APP_RING_LAUNCHER -> AppNavKey.RingLauncherSettings
     GestureActionType.HOLOGRAPHIC_LAUNCHER -> AppNavKey.HolographicLauncherSettings
     GestureActionType.WIDGET_POPUP_OVERLAY -> AppNavKey.WidgetPanel
+    GestureActionType.FLOAT_COMPONENT -> AppNavKey.HotNewsSettings
     GestureActionType.QUICK_WHEEL -> AppNavKey.QuickWheelList
     GestureActionType.RUN_MACRO -> AppNavKey.MacroList
     GestureActionType.SHAKE_MENU -> AppNavKey.ShakeMenuSettings

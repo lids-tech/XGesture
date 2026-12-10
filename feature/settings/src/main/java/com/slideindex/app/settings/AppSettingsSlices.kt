@@ -288,6 +288,14 @@ data class FloatBallSettings(
     /** 悬浮球手势 → 动作绑定。 */
     val floatBallGestureActions: Map<FloatBallGestureType, GestureAction> =
         FloatBallGestureCodec.defaultActions(),
+    /**
+     * 按 App 独立的悬浮球手势：包名 → 该 App 的整套动作绑定。
+     *
+     * 没有记录的 App 跟随全局 [floatBallGestureActions]；一旦有记录就整份独立、不跟随全局
+     * （首次配置时复制当前全局，可在列表里删除以恢复跟随）。
+     * 只收动作绑定，位置 / 外观 / 显隐 / 取词面板仍是全局设置。
+     */
+    val floatBallAppGestureActions: Map<String, Map<FloatBallGestureType, GestureAction>> = emptyMap(),
     /** 悬浮球外观样式。 */
     val floatBallStyleType: FloatBallStyleType = FloatBallStyleType.DEFAULT,
     /** 自定义图片 URI（[floatBallStyleType] 为 CUSTOM_IMAGE 时使用）。 */
@@ -560,18 +568,16 @@ data class ClipboardSettings(
     val clipboardFloatEnabled: Boolean = false,
     /** When true, show a chip above the keyboard before expanding the full window. */
     val clipboardFloatShowChip: Boolean = true,
+    /**
+     * 键盘弹出时自动显示内置剪贴板组件浮窗（旧剪贴板浮窗已下线）。
+     * 默认 false：新组件也只能由用户显式开启后跟随键盘。
+     */
+    val clipboardImeAutoShow: Boolean = false,
     /** When true, the chip follows the keyboard top edge instead of a saved position. */
     val clipboardFloatChipFollowIme: Boolean = true,
     val clipboardFloatChipX: Int = ClipboardFloatWindowMetrics.UNSET_POSITION,
     val clipboardFloatChipY: Int = ClipboardFloatWindowMetrics.UNSET_POSITION,
-    /** When true, the expanded panel uses saved x/y instead of IME-adaptive placement. */
-    val clipboardFloatPanelPinPosition: Boolean = false,
-    val clipboardFloatSingleLineEntryClickAction: ClipboardFloatEntryClickAction = ClipboardFloatEntryClickAction.PASTE,
-    val clipboardFloatSingleLineEntryLongPressAction: ClipboardFloatEntryLongPressAction =
-        ClipboardFloatEntryLongPressAction.WORD_TAP,
-    val clipboardFloatCardEntryClickAction: ClipboardFloatEntryClickAction = ClipboardFloatEntryClickAction.PASTE,
-    val clipboardFloatCardEntryLongPressAction: ClipboardFloatEntryLongPressAction =
-        ClipboardFloatEntryLongPressAction.DRAG_DROP,
+    /** 列表样式（单行 / 多行卡片），见 [ClipboardFloatListStyle]；未设置时为单行。 */
     val clipboardFloatListStyleId: Int = ClipboardFloatListStyle.SINGLE_LINE.id,
     val clipboardFloatPortraitGeometry: ClipboardFloatOrientationGeometry = ClipboardFloatOrientationGeometry(),
     val clipboardFloatLandscapeGeometry: ClipboardFloatOrientationGeometry = ClipboardFloatOrientationGeometry(),
@@ -584,22 +590,12 @@ data class ClipboardSettings(
     /** @deprecated Use [clipboardFloatPortraitGeometry]. */
     val clipboardFloatPanelY: Int = ClipboardFloatWindowMetrics.UNSET_POSITION,
     val clipboardFloatBlockedPackages: Set<String> = emptySet(),
-    val clipboardFloatPasteHapticEnabled: Boolean = false,
     /** When true: scan targets / multi-field picker / rect paste; when false: paste into focused field only. */
     val clipboardPasteFvStyleEnabled: Boolean = false,
     val clipboardFloatPasteSuccessCount: Int = 0,
     val clipboardFloatPasteFailCount: Int = 0,
-    val clipboardFloatAlpha: Float = 1.0f,
     val clipboardFloatAutoDimWhenUnfocused: Boolean = false,
     val clipboardFloatAutoCloseSeconds: Int = 0,
-    /**
-     * 剪贴板浮窗（chip 与大窗）背后的跨窗模糊（API 31+）。
-     *
-     * 默认关闭：模糊会让 chip 在纯色桌面上看起来只是一块 tint，且老用户升级后观感突变。
-     * 真正能不能糊还要过 [com.slideindex.app.overlay.OverlayBlurGate]（总开关 × 系统能力）。
-     */
-    val clipboardFloatBlurEnabled: Boolean = false,
-    val clipboardFloatBlurRadiusDp: Int = AppSettings.CLIPBOARD_FLOAT_BLUR_RADIUS_DEFAULT_DP,
     /** Cross-window blur behind stash/history side panel (API 31+). */
     val stashPanelBackgroundBlurEnabled: Boolean = false,
     val stashPanelBackgroundBlurRadiusDp: Int = AppSettings.STASH_PANEL_BLUR_RADIUS_DEFAULT_DP,

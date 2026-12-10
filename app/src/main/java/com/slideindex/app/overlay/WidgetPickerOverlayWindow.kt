@@ -144,6 +144,16 @@ object WidgetPickerOverlayWindow {
                   mainHandler.post {
                     requestAnimatedDismiss?.invoke() ?: dismiss()
                   }
+                },
+                onComponentSelected = { componentType ->
+                  picked = true
+                  WidgetPickerTrampoline.deliverComponentSuccess(
+                    componentType,
+                    com.slideindex.app.widget.component.builtinComponentLabel(hostContext, componentType),
+                  )
+                  mainHandler.post {
+                    requestAnimatedDismiss?.invoke() ?: dismiss()
+                  }
                 }
                 )
             }
@@ -309,7 +319,8 @@ private const val PICKER_ANIM_OUT_MS = 240
 fun WidgetPickerOverlayRoot(
   onAnimatedDismissReady: ((() -> Unit)?) -> Unit,
   onDismissRequest: () -> Unit,
-  onWidgetSelected: (com.slideindex.app.widget.WidgetProviderEntry) -> Unit
+  onWidgetSelected: (com.slideindex.app.widget.WidgetProviderEntry) -> Unit,
+  onComponentSelected: (String) -> Unit,
 ) {
   var visible by remember { mutableStateOf(false) }
   var hasOpened by remember { mutableStateOf(false) }
@@ -391,6 +402,7 @@ fun WidgetPickerOverlayRoot(
         WidgetPickerScreen(
           onBack = dismiss,
           onWidgetSelected = onWidgetSelected,
+          onComponentSelected = onComponentSelected,
           configuredAppPackages = initialAppPkgs,
           configuredShortcutKeys = initialShortcutKeys,
           configuredActionKeys = initialActionKeys,

@@ -43,7 +43,6 @@ import com.slideindex.app.overlay.filebrowser.FileBrowserOverlayWindow
 import com.slideindex.app.overlay.quickmenu.QuickMenuOverlayWindow
 import com.slideindex.app.overlay.PanelSide
 import com.slideindex.app.overlay.WidgetPopupOverlayWindow
-import com.slideindex.app.service.ClipboardFloatLifecycle
 import com.slideindex.app.copy.UniversalCopyOverlay
 import com.slideindex.app.di.MessageGestureActionsAccess
 import com.slideindex.app.freezer.FreezerLaunchState
@@ -398,6 +397,20 @@ class ActionExecutor(
                     )
                 }
             }
+            is GestureAction.FloatComponent -> when (action.componentType) {
+                com.slideindex.app.widget.component.BuiltinComponentCatalog.TYPE_CLIPBOARD ->
+                    com.slideindex.app.widget.component.ComponentFloatOverlayWindow.show(context, com.slideindex.app.widget.component.BuiltinComponentCatalog.TYPE_CLIPBOARD) { com.slideindex.app.widget.component.ClipboardCard() }
+                com.slideindex.app.widget.component.BuiltinComponentCatalog.TYPE_HOT_NEWS ->
+                    com.slideindex.app.widget.component.HotNewsFloatOverlayWindow.show(context)
+                com.slideindex.app.widget.component.BuiltinComponentCatalog.TYPE_NOTIFICATION_CENTER ->
+                    com.slideindex.app.widget.component.NotificationCenterFloatOverlayWindow.show(context)
+                com.slideindex.app.widget.component.BuiltinComponentCatalog.TYPE_APP_LAUNCHER ->
+                    com.slideindex.app.widget.component.launcher.AppLauncherFloatOverlayWindow.show(context)
+                com.slideindex.app.widget.component.BuiltinComponentCatalog.TYPE_RUNNING_STATUS ->
+                    com.slideindex.app.widget.component.RunningStatusFloatOverlayWindow.show(context)
+                else ->
+                    com.slideindex.app.widget.component.HotNewsFloatOverlayWindow.show(context)
+            }
             is GestureAction.WidgetPopupOverlay ->
                 overlayPanels.showStandaloneOverlay(anchorRawY) { y ->
                     WidgetPopupOverlayWindow.show(
@@ -418,7 +431,13 @@ class ActionExecutor(
                 panelSide = resolvedSide
             )
             GestureAction.ClipboardFloat -> {
-                ClipboardFloatLifecycle.showExpanded(context)
+                // 改弹内置剪贴板组件（与 FloatComponent 分支同源）。
+                com.slideindex.app.widget.component.ComponentFloatOverlayWindow.show(
+                    context = context,
+                    componentType = com.slideindex.app.widget.component.BuiltinComponentCatalog.TYPE_CLIPBOARD,
+                ) {
+                    com.slideindex.app.widget.component.ClipboardCard()
+                }
                 true
             }
             GestureAction.ClipboardPick -> {

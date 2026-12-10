@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  关于页 hero：一长两短主题的线稿，由调用方 tint 着色。
+
+  与 ic_launcher_foreground_arm 同一套坐标，缩放从 0.92 提到 1.30，
+  理由同 ic_hero_lime（关于页没有系统遮罩，墨迹统一占画布约 65%）。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="1.3"
+        android:scaleY="1.3">
+        <path
+            android:fillColor="@android:color/transparent"
+            android:pathData="M34,34L74,74M66.02,41.98L74.01,33.99M41.98,66.02L33.99,74.01"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="14" />
+    </group>
+</vector>

@@ -433,7 +433,7 @@ class OverlaySidePanelHost(
     fun requestBackIfShowing(): Boolean {
         if (!isUserVisible) return false
         val handler = backHandler ?: return false
-        return handler.dispatchBack()
+        return handler.dispatchBack("sidePanel")
     }
 
     /**

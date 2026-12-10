@@ -2,12 +2,10 @@ package com.slideindex.app.ui.viewmodel
 
 import android.content.Context
 import com.slideindex.app.clipboard.ClipboardHistoryRepository
-import com.slideindex.app.service.ClipboardFloatLifecycle
+import com.slideindex.app.clipboardfloat.ClipboardFloatImeCoordinator
 import com.slideindex.app.service.HistoryFloatLifecycle
 import com.slideindex.app.service.SlideIndexAccessibilityService
 import com.slideindex.app.settings.AppSettings
-import com.slideindex.app.settings.ClipboardFloatEntryClickAction
-import com.slideindex.app.settings.ClipboardFloatEntryLongPressAction
 import com.slideindex.app.settings.ClipboardMonitoringMode
 import com.slideindex.app.settings.ClipboardMonitoringCapture
 import com.slideindex.app.settings.ClipboardMonitoringChannel
@@ -179,27 +177,6 @@ class StashClipboardSettingsViewModel @Inject constructor(
         }
     }
 
-    fun setClipboardFloatBlurEnabled(enabled: Boolean) = launchOptimisticSettingsWrite(
-        optimisticUpdate = { it.copy(clipboard = it.clipboard.copy(clipboardFloatBlurEnabled = enabled)) },
-    ) {
-        settingsRepository.setClipboardFloatBlurEnabled(enabled)
-    }
-
-    fun setClipboardFloatBlurRadiusDp(value: Int) = launchOptimisticSettingsWrite(
-        optimisticUpdate = {
-            it.copy(
-                clipboard = it.clipboard.copy(
-                    clipboardFloatBlurRadiusDp = value.coerceIn(
-                        AppSettings.CLIPBOARD_FLOAT_BLUR_RADIUS_MIN_DP,
-                        AppSettings.CLIPBOARD_FLOAT_BLUR_RADIUS_MAX_DP,
-                    ),
-                ),
-            )
-        },
-    ) {
-        settingsRepository.setClipboardFloatBlurRadiusDp(value)
-    }
-
     fun setStashPanelBackgroundBlurEnabled(enabled: Boolean) = launchOptimisticSettingsWrite(
         optimisticUpdate = { it.copy(clipboard = it.clipboard.copy(stashPanelBackgroundBlurEnabled = enabled)) },
     ) {
@@ -262,7 +239,18 @@ class StashClipboardSettingsViewModel @Inject constructor(
     ) {
         settingsRepository.setClipboardFloatEnabled(enabled).also { result ->
             if (result.isSuccess) {
-                ClipboardFloatLifecycle.syncFromSettings(appContext, settingsRepository)
+                ClipboardFloatImeCoordinator.syncFromSettings(appContext, settingsRepository)
+            }
+        }
+    }
+
+    /** 「键盘弹出时显示」：总开关关掉时这一项不生效，由协调器的 `enabled` 一起判。 */
+    fun setClipboardImeAutoShow(enabled: Boolean) = launchOptimisticSettingsWrite(
+        optimisticUpdate = { it.copy(clipboard = it.clipboard.copy(clipboardImeAutoShow = enabled)) },
+    ) {
+        settingsRepository.setClipboardImeAutoShow(enabled).also { result ->
+            if (result.isSuccess) {
+                ClipboardFloatImeCoordinator.syncFromSettings(appContext, settingsRepository)
             }
         }
     }
@@ -272,65 +260,15 @@ class StashClipboardSettingsViewModel @Inject constructor(
     ) {
         settingsRepository.setClipboardFloatShowChip(showChip).also { result ->
             if (result.isSuccess) {
-                ClipboardFloatLifecycle.syncFromSettings(appContext, settingsRepository)
+                ClipboardFloatImeCoordinator.syncFromSettings(appContext, settingsRepository)
             }
         }
     }
-
-    fun setClipboardFloatPinPosition(pin: Boolean) = launchOptimisticSettingsWrite(
-        optimisticUpdate = { it.copy(clipboard = it.clipboard.copy(clipboardFloatPanelPinPosition = pin)) },
-    ) {
-        settingsRepository.setClipboardFloatPinPosition(pin)
-    }
-
-    fun setClipboardFloatSingleLineEntryClickAction(action: ClipboardFloatEntryClickAction) = launchOptimisticSettingsWrite(
-        optimisticUpdate = {
-            it.copy(clipboard = it.clipboard.copy(clipboardFloatSingleLineEntryClickAction = action))
-        },
-    ) {
-        settingsRepository.setClipboardFloatSingleLineEntryClickAction(action)
-    }
-
-    fun setClipboardFloatSingleLineEntryLongPressAction(action: ClipboardFloatEntryLongPressAction) =
-        launchOptimisticSettingsWrite(
-            optimisticUpdate = {
-                it.copy(clipboard = it.clipboard.copy(clipboardFloatSingleLineEntryLongPressAction = action))
-            },
-        ) {
-            settingsRepository.setClipboardFloatSingleLineEntryLongPressAction(action)
-        }
-
-    fun setClipboardFloatCardEntryClickAction(action: ClipboardFloatEntryClickAction) = launchOptimisticSettingsWrite(
-        optimisticUpdate = { it.copy(clipboard = it.clipboard.copy(clipboardFloatCardEntryClickAction = action)) },
-    ) {
-        settingsRepository.setClipboardFloatCardEntryClickAction(action)
-    }
-
-    fun setClipboardFloatCardEntryLongPressAction(action: ClipboardFloatEntryLongPressAction) =
-        launchOptimisticSettingsWrite(
-            optimisticUpdate = {
-                it.copy(clipboard = it.clipboard.copy(clipboardFloatCardEntryLongPressAction = action))
-            },
-        ) {
-            settingsRepository.setClipboardFloatCardEntryLongPressAction(action)
-        }
 
     fun setClipboardFloatListStyle(style: com.slideindex.app.settings.ClipboardFloatListStyle) = launchOptimisticSettingsWrite(
         optimisticUpdate = { it.copy(clipboard = it.clipboard.copy(clipboardFloatListStyleId = style.id)) },
     ) {
         settingsRepository.setClipboardFloatListStyle(style)
-    }
-
-    fun setClipboardFloatPasteHapticEnabled(enabled: Boolean) = launchOptimisticSettingsWrite(
-        optimisticUpdate = { it.copy(clipboard = it.clipboard.copy(clipboardFloatPasteHapticEnabled = enabled)) },
-    ) {
-        settingsRepository.setClipboardFloatPasteHapticEnabled(enabled)
-    }
-
-    fun setClipboardFloatAlpha(alpha: Float) = launchOptimisticSettingsWrite(
-        optimisticUpdate = { it.copy(clipboard = it.clipboard.copy(clipboardFloatAlpha = alpha)) },
-    ) {
-        settingsRepository.setClipboardFloatAlpha(alpha)
     }
 
     fun setClipboardFloatAutoDimWhenUnfocused(enabled: Boolean) = launchOptimisticSettingsWrite(
@@ -348,7 +286,7 @@ class StashClipboardSettingsViewModel @Inject constructor(
     fun addClipboardFloatBlockedPackage(packageName: String) = launchSettingsWrite {
         settingsRepository.addClipboardFloatBlockedPackage(packageName).also { result ->
             if (result.isSuccess) {
-                ClipboardFloatLifecycle.syncFromSettings(appContext, settingsRepository)
+                ClipboardFloatImeCoordinator.syncFromSettings(appContext, settingsRepository)
             }
         }
     }
@@ -356,7 +294,7 @@ class StashClipboardSettingsViewModel @Inject constructor(
     fun removeClipboardFloatBlockedPackage(packageName: String) = launchSettingsWrite {
         settingsRepository.removeClipboardFloatBlockedPackage(packageName).also { result ->
             if (result.isSuccess) {
-                ClipboardFloatLifecycle.syncFromSettings(appContext, settingsRepository)
+                ClipboardFloatImeCoordinator.syncFromSettings(appContext, settingsRepository)
             }
         }
     }
@@ -391,13 +329,9 @@ class StashClipboardSettingsViewModel @Inject constructor(
         settingsRepository.removeClipboardLsposedWhitelistPackage(packageName)
     }
 
-    fun resetClipboardFloatLayout() = launchSettingsWrite {
-        settingsRepository.resetClipboardFloatGeometry()
-    }
-
     fun syncClipboardFloatFromSettings() {
         viewModelScope.launch {
-            ClipboardFloatLifecycle.syncFromSettings(appContext, settingsRepository)
+            ClipboardFloatImeCoordinator.syncFromSettings(appContext, settingsRepository)
         }
     }
 

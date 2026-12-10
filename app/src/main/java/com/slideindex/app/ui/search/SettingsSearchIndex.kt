@@ -48,10 +48,17 @@ internal object SettingsSearchIndex {
 
     private fun buildPages(): List<SettingsSearchPage> = buildList {
         page(R.string.cloud_translate_settings_title, MainBottomNavDestination.Home, AppNavKey.CloudTranslateSettings, parent = AppNavKey.FloatBallTranslation)
+        page(R.string.hot_news_title, MainBottomNavDestination.Home, AppNavKey.HotNews)
+        page(R.string.hot_news_settings_title, MainBottomNavDestination.Home, AppNavKey.HotNewsSettings)
+        page(R.string.notification_center_title, MainBottomNavDestination.Home, AppNavKey.NotificationCenterSettings)
+        page(R.string.app_launcher_title, MainBottomNavDestination.Home, AppNavKey.AppLauncherSettings)
+        page(R.string.app_launcher_favorite_apps_title, MainBottomNavDestination.Home, AppNavKey.AppLauncherFavoriteApps, parent = AppNavKey.AppLauncherSettings)
+        page(R.string.running_status_title, MainBottomNavDestination.Home, AppNavKey.RunningStatusSettings)
         page(R.string.multitouch_title, MainBottomNavDestination.Home, AppNavKey.ExtensionMultiTouchGesture)
         page(R.string.float_ball_settings_title, MainBottomNavDestination.Home, AppNavKey.FloatBall)
         page(R.string.float_ball_appearance_settings_title, MainBottomNavDestination.Home, AppNavKey.FloatBallAppearance, parent = AppNavKey.FloatBall)
         page(R.string.float_ball_gesture_settings_title, MainBottomNavDestination.Home, AppNavKey.FloatBallGesture, parent = AppNavKey.FloatBall)
+        page(R.string.float_ball_gesture_apps_title, MainBottomNavDestination.Home, AppNavKey.FloatBallGestureApps, parent = AppNavKey.FloatBallGesture)
         page(R.string.float_ball_gesture_tuning_title, MainBottomNavDestination.Home, AppNavKey.FloatBallGestureTuning, parent = AppNavKey.FloatBallGesture)
         page(R.string.image_search_engine_settings_title, MainBottomNavDestination.Home, AppNavKey.FloatBallImageSearchEngine, parent = AppNavKey.FloatBallPick)
         page(R.string.float_ball_pick_settings_title, MainBottomNavDestination.Home, AppNavKey.FloatBallPick)

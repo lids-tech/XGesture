@@ -339,8 +339,16 @@ sealed interface AppNavKey : NavKey {
     @Serializable data object ExtensionHub : AppNavKey
     /** 内置动作浏览页：按动作类型全量列出。 */
     @Serializable data object ActionCenter : AppNavKey
-    /** 动作详情页；[actionType] 是 `GestureActionType.name`。 */
-    @Serializable data class ActionDetail(val actionType: String) : AppNavKey
+    /**
+     * 动作详情页。
+     *
+     * @param actionType `GestureActionType.name`
+     * @param componentType 「微件组件」展开后选中的组件类型；其它动作 / 旧深链为 null（用默认组件）
+     */
+    @Serializable data class ActionDetail(
+        val actionType: String,
+        val componentType: String? = null,
+    ) : AppNavKey
     /** 多指手势设置（Shizuku evdev 观察模式）。 */
     @Serializable data object ExtensionMultiTouchGesture : AppNavKey
     /** 路径手势录制页；`entryId` 非空表示重录已有条目（只覆盖轨迹）。 */
@@ -639,6 +647,10 @@ sealed interface AppNavKey : NavKey {
     @Serializable data object FloatBallAppearance : AppNavKey
     @Serializable data object FloatBallStyle : AppNavKey
     @Serializable data object FloatBallGesture : AppNavKey
+    /** 悬浮球手势的「按应用」覆盖：列表 / 单个 App 编辑 / 选择 App。 */
+    @Serializable data object FloatBallGestureApps : AppNavKey
+    @Serializable data class FloatBallGestureAppEdit(val packageName: String) : AppNavKey
+    @Serializable data object FloatBallGestureAppPick : AppNavKey
     /**
      * 悬浮球手势页的「识别与定位」子页：滑动距离、长按触发时长、启动器位置。
      *
@@ -653,20 +665,39 @@ sealed interface AppNavKey : NavKey {
      * 按阶段切换（原因见 `ui/FvCustomGestureScreen.kt` 的文件头注释）。
      */
     @Serializable data object FvCustomGesture : AppNavKey
-    @Serializable data class FloatBallGestureActionPick(val gestureTypeId: Int) : AppNavKey
-    @Serializable data class FloatBallGestureMyShortcuts(val gestureTypeId: Int) : AppNavKey
-    @Serializable data class FloatBallGesturePresetShortcuts(val gestureTypeId: Int) : AppNavKey
-    @Serializable data class FloatBallGesturePickApp(val gestureTypeId: Int) : AppNavKey
-    @Serializable data class FloatBallGesturePickActivity(val gestureTypeId: Int, val packageName: String) : AppNavKey
+    @Serializable data class FloatBallGestureActionPick(
+        val gestureTypeId: Int,
+        /** 非 null = 正在编某个 App 的独立球手势；动作写回该 App 的覆盖表。 */
+        val appPackage: String? = null,
+    ) : AppNavKey
+    @Serializable data class FloatBallGestureMyShortcuts(
+        val gestureTypeId: Int,
+        val appPackage: String? = null,
+    ) : AppNavKey
+    @Serializable data class FloatBallGesturePresetShortcuts(
+        val gestureTypeId: Int,
+        val appPackage: String? = null,
+    ) : AppNavKey
+    @Serializable data class FloatBallGesturePickApp(
+        val gestureTypeId: Int,
+        val appPackage: String? = null,
+    ) : AppNavKey
+    @Serializable data class FloatBallGesturePickActivity(
+        val gestureTypeId: Int,
+        val packageName: String,
+        val appPackage: String? = null,
+    ) : AppNavKey
     @Serializable data class FloatBallGestureShellCommand(
         val gestureTypeId: Int,
         val initialCommand: String = "",
+        val appPackage: String? = null,
     ) : AppNavKey
     @Serializable data class FloatBallGestureSimulateKeyEvent(
         val gestureTypeId: Int,
         val initialKeyCode: Int = 82,
         val initialKeyName: String = "",
         val initialIsLongPress: Boolean = false,
+        val appPackage: String? = null,
     ) : AppNavKey
     /**
      * 悬浮球手势绑的是「快速启动器」时，选它打开**哪一个**面板。
@@ -677,6 +708,7 @@ sealed interface AppNavKey : NavKey {
     @Serializable data class FloatBallGestureQuickLauncherPanel(
         val gestureTypeId: Int,
         val panelId: String = "",
+        val appPackage: String? = null,
     ) : AppNavKey
     @Serializable data object FloatBallPick : AppNavKey
     /** 「取词 → 拾取与手感」：拾取十字与指针手感参数（原「取词拾取配置」页）。 */
@@ -685,6 +717,20 @@ sealed interface AppNavKey : NavKey {
     @Serializable data object ShareImageOcrHistory : AppNavKey
     @Serializable data object FloatBallTranslation : AppNavKey
     @Serializable data object CloudTranslateSettings : AppNavKey
+    @Serializable data object HotNews : AppNavKey
+    @Serializable data object HotNewsSettings : AppNavKey
+
+    /** 「库 → 微件组件 · 通知聚合」的配置页（排序方式 / 单击打开方式）。 */
+    @Serializable data object NotificationCenterSettings : AppNavKey
+
+    /** 「库 → 微件组件 · 应用启动器」的配置页。 */
+    @Serializable data object AppLauncherSettings : AppNavKey
+
+    /** 「应用启动器 → 常用应用」多选与排序页。 */
+    @Serializable data object AppLauncherFavoriteApps : AppNavKey
+
+    /** 「库 → 微件组件 · 运行情况」的配置页。 */
+    @Serializable data object RunningStatusSettings : AppNavKey
     @Serializable data class CloudTranslateModelPicker(val providerId: String) : AppNavKey
     @Serializable data object FloatBallSearchEngine : AppNavKey
     @Serializable data object FloatBallSearchEnginePresetPicker : AppNavKey

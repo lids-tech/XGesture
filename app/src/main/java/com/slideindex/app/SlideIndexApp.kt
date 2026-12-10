@@ -21,7 +21,7 @@ import com.slideindex.app.di.ShizukuInitializer
 import com.slideindex.app.nativeengine.NativeEnginePackCoordinator
 import com.slideindex.app.nativeengine.NativeEngineRuntime
 import com.slideindex.app.ocr.OcrDependencyAccess
-import com.slideindex.app.service.ClipboardFloatLifecycle
+import com.slideindex.app.clipboardfloat.ClipboardFloatImeCoordinator
 import com.slideindex.app.service.GestureToggleTileWarmup
 import com.slideindex.app.service.HistoryFloatLifecycle
 import com.slideindex.app.service.OverlayServiceLifecycle
@@ -151,6 +151,7 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        com.slideindex.app.util.SelfAppForeground.install(this)
         val themeFilter = android.content.IntentFilter().apply {
             addAction(android.content.Intent.ACTION_CONFIGURATION_CHANGED)
             addAction("android.intent.action.THEME_CHANGED")
@@ -418,18 +419,6 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
             // 只交密度提示：屏宽由圆环按当前方向自己算，钩子没有口子能塞进假宽度。
             // 拿不到（球窗没建起来）就是 null，圆环退回真实屏幕度量。
             com.slideindex.app.overlay.FloatBallOverlay.ballDensityHint(settings)
-        }
-        com.slideindex.app.overlay.panels.PanelRuntimeHooks.ringSlotIconEditorIntent = { ctx, axis, slotIndex ->
-            com.slideindex.app.service.RingLauncherSlotIconEditorTrampolineActivity
-                .createIntent(ctx, axis, slotIndex)
-        }
-        com.slideindex.app.overlay.panels.PanelRuntimeHooks.createShortcutLauncher = { ctx, host, onPrepare, onResult ->
-            com.slideindex.app.service.CreateShortcutTrampoline.launch(
-                context = ctx,
-                host = host as com.slideindex.app.util.AppShortcutLoader.CreateShortcutHost,
-                onPrepare = onPrepare,
-                onResult = { created -> onResult(created) },
-            )
         }
         com.slideindex.app.overlay.panels.PanelRuntimeHooks.registerScreenOffDismiss = { ctx, onScreenOff ->
             val receiver = com.slideindex.app.overlay.ScreenOffDismissReceiver(onScreenOff)
@@ -854,6 +843,10 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
                     override suspend fun delete(id: String) {
                         repo.delete(id)
                     }
+
+                    override suspend fun setPinned(id: String, pinned: Boolean) {
+                        repo.setPinned(id, pinned)
+                    }
                 }
             }
         }
@@ -867,11 +860,35 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
                     imeTop: Int,
                     showChip: Boolean,
                 ) {
-                    com.slideindex.app.service.ClipboardFloatLifecycle.showForIme(
-                        context = context,
-                        imeTop = imeTop,
-                        showChip = showChip,
-                    )
+                    // 输入法上方的剪贴板浮窗已由内置组件接管。新组件这条路径上有
+                    // 两道闸门 + 一层过滤，全部来自「浮动剪贴板」页保留下来的设置：
+                    //   1) 启用浮动剪贴板（clipboardFloatEnabled）= 总开关；
+                    //   2) 键盘弹出时显示（clipboardImeAutoShow）= 允许跟随 IME 自动弹；
+                    //   3) 应用黑名单（clipboardFloatBlockedPackages）= 前台包名命中就不弹。
+                    val snapshot = deps.settingsRepository.readSnapshot()
+                    if (!snapshot.clipboardFloatEnabled || !snapshot.clipboardImeAutoShow) return
+                    val foregroundPackage = com.slideindex.app.service.SlideIndexAccessibilityService
+                        .accessibilityInstance()
+                        ?.let { resolveForegroundPackage(it) }
+                    if (foregroundPackage != null &&
+                        foregroundPackage in snapshot.clipboardFloatBlockedPackages
+                    ) {
+                        return
+                    }
+                    if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            showForIme(context, imeTop, showChip)
+                        }
+                        return
+                    }
+                    com.slideindex.app.widget.component.ComponentFloatOverlayWindow.show(
+                        context = context.applicationContext,
+                        componentType = com.slideindex.app.widget.component.BuiltinComponentCatalog.TYPE_CLIPBOARD,
+                        // 「先显示入口按钮」勾上时首帧就是 chip 态；不勾就直接展开大窗。
+                        startCollapsed = showChip,
+                    ) {
+                        com.slideindex.app.widget.component.ClipboardCard()
+                    }
                 }
 
                 override fun editableBounds(
@@ -894,16 +911,18 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
                     service: android.accessibilityservice.AccessibilityService,
                 ): String? = com.slideindex.app.util.AccessibilityForegroundResolver.resolve(service)
 
-                override fun discardAfterDragTransfer() {
-                    com.slideindex.app.service.ClipboardFloatService.discardAfterDragTransfer()
-                }
-
                 override fun hide(context: android.content.Context) {
-                    com.slideindex.app.service.ClipboardFloatLifecycle.hide(context)
+                    // IME 收起时只收起新组件浮窗。
+                    if (com.slideindex.app.widget.component.ComponentFloatOverlayWindow.isComponentShowing(
+                            com.slideindex.app.widget.component.BuiltinComponentCatalog.TYPE_CLIPBOARD,
+                        )
+                    ) {
+                        com.slideindex.app.widget.component.ComponentFloatOverlayWindow.dismiss()
+                    }
                 }
 
                 override fun updateImeTop(context: android.content.Context, top: Int) {
-                    com.slideindex.app.service.ClipboardFloatService.updateImeTop(context, top)
+                    // IME 顶缘不再转发：新组件浮窗按自身记忆定位。
                 }
             }
         com.slideindex.app.overlay.panels.PanelRuntimeHooks.quickLauncherIconBitmap =
@@ -1126,10 +1145,6 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
         com.slideindex.app.overlay.panels.PanelRuntimeHooks.quickLauncherLabel = { ctx, item, apps ->
             com.slideindex.app.launcher.QuickLauncherLabels.resolveLabel(ctx, item, apps)
         }
-        com.slideindex.app.overlay.panels.PanelRuntimeHooks.pickerApps = { ctx, repo, freezer ->
-            if (repo == null) emptyList() else
-                com.slideindex.app.ui.picker.PickerApps.fromCached(ctx, repo, freezer)
-        }
         com.slideindex.app.overlay.panels.PanelStashWriteHooks.reminderCancel = com.slideindex.app.overlay.panels.ReminderCancelHook { ctx, id ->
             com.slideindex.app.stash.StashReminderScheduler.cancel(ctx, id)
         }
@@ -1337,68 +1352,16 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
         com.slideindex.app.overlay.panels.PanelRuntimeHooks.iconPlateCurrentDark = {
             com.slideindex.app.ui.IconPlateModeState.currentDark()
         }
-        com.slideindex.app.overlay.panels.PanelRuntimeHooks.persistRingLauncherSlot = { axis, slotIndex, item ->
-            hookScope.launch {
-                val repository = com.slideindex.app.di.OverlayDependencyAccess
-                    .overlayDependencies(this@SlideIndexApp)
-                    ?.settingsRepository
-                if (item == null) {
-                    repository?.removeFvRingLauncherSlot(axis, slotIndex)
-                } else {
-                    repository?.setFvRingLauncherSlot(axis, slotIndex, item)
-                }
-            }
+        // 圆环槽位编辑只保留「整页编辑器」一种形态（与边角轮盘一致）；浮层 sheet 兜底已删除。
+        com.slideindex.app.overlay.panels.PanelRuntimeHooks.ringSlotEditorLaunch = { context, axis, slotIndex ->
+            runCatching {
+                context.startActivity(
+                    com.slideindex.app.service.RingLauncherSlotConfigActivity
+                        .createIntent(context, axis, slotIndex)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }.isSuccess
         }
-        com.slideindex.app.overlay.panels.PanelRuntimeHooks.ringSlotConfigSheetContent =
-            object : com.slideindex.app.overlay.panels.RingSlotConfigSheetContent {
-                @androidx.compose.runtime.Composable
-                override fun content(
-                    slotIndex: Int,
-                    currentItem: com.slideindex.app.launcher.QuickLauncherItem?,
-                    settings: com.slideindex.app.settings.AppSettings,
-                    apps: List<com.slideindex.app.data.AppInfo>,
-                    onDismiss: () -> Unit,
-                    onSelectItem: (com.slideindex.app.launcher.QuickLauncherItem?) -> Unit,
-                    onRemoveSlot: () -> Unit,
-                    onOpenCustomIconEditor: () -> Unit,
-                    launchCreateShortcut: (Any, (Any?) -> Unit) -> Unit,
-                ) {
-                    com.slideindex.app.ui.ringlauncher.RingLauncherSlotConfigSheet(
-                        slotIndex = slotIndex,
-                        currentItem = currentItem,
-                        apps = apps,
-                        activityShortcuts = settings.activityShortcuts,
-                        shellCommands = settings.shellCommands,
-                        quickLauncherPanels = settings.quickLauncherPanels,
-                        onDismiss = onDismiss,
-                        onSelectItem = onSelectItem,
-                        onSelectNoneMode = { mode ->
-                            when (mode) {
-                                com.slideindex.app.ui.ringlauncher.RingSlotNoneMode.TRANSPARENT ->
-                                    onSelectItem(null)
-                                com.slideindex.app.ui.ringlauncher.RingSlotNoneMode.AUTO_FILL ->
-                                    onRemoveSlot()
-                            }
-                        },
-                        onOpenCustomIconEditor = onOpenCustomIconEditor,
-                        launchCreateShortcut = { host, result ->
-                            launchCreateShortcut(host) { created -> result(created as? com.slideindex.app.util.AppShortcutLoader.CreatedShortcut) }
-                        },
-                    )
-                }
-
-                override fun launchExternalEditor(
-                    context: android.content.Context,
-                    axis: com.slideindex.app.settings.FvRingLauncherAxis,
-                    slotIndex: Int,
-                ): Boolean = runCatching {
-                    context.startActivity(
-                        com.slideindex.app.service.RingLauncherSlotConfigActivity
-                            .createIntent(context, axis, slotIndex)
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                    )
-                }.isSuccess
-            }
         com.slideindex.app.overlay.panels.PanelRuntimeHooks.settingsSnapshot = { ctx ->
             com.slideindex.app.di.OverlayDependencyAccess.overlayDependencies(ctx)
                 ?.settingsRepository
@@ -1615,7 +1578,9 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
         }
         deps.applicationScope.launch {
             HistoryFloatLifecycle.syncFromSettings(this@SlideIndexApp, deps.settingsRepository)
-            ClipboardFloatLifecycle.syncFromSettings(this@SlideIndexApp, deps.settingsRepository)
+            // 同步 IME 跟随状态：只有 clipboard_ime_auto_show=true 时才武装 IME 协调器；
+            // 无障碍窗口监听服务照常运行。
+            ClipboardFloatImeCoordinator.syncFromSettings(this@SlideIndexApp, deps.settingsRepository)
             OverlayServiceLifecycle.syncFromSettings(
                 this@SlideIndexApp,
                 deps.settingsRepository,

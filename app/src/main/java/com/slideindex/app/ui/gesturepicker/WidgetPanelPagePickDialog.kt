@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -69,7 +68,7 @@ fun WidgetPanelPagePickDialog(
             )
 
             Spacer(Modifier.height(16.dp))
-                        MiuixDialogActionsRow(
+            MiuixDialogActionsRow(
                 secondaryText = stringResource(R.string.cancel),
                 onSecondary = onDismissRequest,
             )
@@ -126,7 +125,7 @@ fun WidgetPanelPagePickOverlay(
     onBack: () -> Unit,
     onConfirm: (WidgetPanelPage) -> Unit,
 ) {
-    // 必须是**单个**根节点：调用方（AnimatedContent 内容槽）按一个子节点摆放。
+    // 必须是**单个**根节点：调用方（页面转场内容槽）按一个子节点摆放。
     Column(
         modifier = Modifier
             .fillMaxWidth()

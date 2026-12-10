@@ -112,6 +112,9 @@ internal class QuickLauncherOverlayController(
         fun removeCallbacks(runnable: Runnable)
         fun hapticTick()
         fun hapticLongThreshold()
+
+        /** 「长按」反馈（`HapticHelper.longPress`，归设置里的「长按」开关管）。 */
+        fun hapticLongPress()
         fun hapticConfirmLaunch()
         fun startPanelExitAnimation(onEnd: () -> Unit)
         fun notifyPresentationTouchRequirementChanged()
@@ -140,8 +143,9 @@ internal class QuickLauncherOverlayController(
             override fun apps(): List<AppInfo> = host.apps()
             override fun isPanelReady(): Boolean = true
             override fun isAddDialogShowing(): Boolean =
-                QuickLauncherAddTrampoline.isActive() || quickLauncherOverlayDialogHost.isShowing
-            override fun isPanelExiting(): Boolean = quickLauncherExiting
+                // 只认"添加页真的在前台"：按 Home 离开添加页后 active 标志还挂着，
+                // 拿它判会让面板的「＋」永远点不动（QuickLauncherPanelController.openAddDialog 早退）。
+                QuickLauncherAddTrampoline.isAddPageInFront() || quickLauncherOverlayDialogHost.isShowing
             override fun dp(value: Float): Float = host.dp(value)
             override fun sp(value: Float): Float = host.sp(value)
             override fun invalidate() = host.invalidate()
@@ -373,24 +377,30 @@ internal class QuickLauncherOverlayController(
     }
 
     /**
-     * 非编辑态在**面板空白处**按下：起一个长按计时，到点就进编辑态。
+     * 在**面板空白处**按下：起一个长按计时，到点切换编辑态。
+     *
+     * 两个方向共用同一套计时（[enterEditMode] = 进 / 退）：非编辑态长按空白进编辑态，
+     * 编辑态长按空白退编辑态 —— 后者是用户要的"再长按一次收回"，也省得去点那枚 ✓。
      *
      * 空白处原本没有任何长按语义（短按松手是"关闭面板"，见 [QuickLauncherTouchHandler]），
      * 所以这里不会和「长按图标 = 启动形态切换」「长按文件夹 = 展开」「编辑态长按 = 拖拽排序」
      * 三处既有长按打架。时长沿用设置里的 `effectiveLongPressDurationMs()`，与其它长按一致。
      */
-    fun scheduleBlankLongPress(eventTime: Long) {
+    fun scheduleBlankLongPress(eventTime: Long, enterEditMode: Boolean = true) {
         cancelBlankLongPress()
-        if (quickLauncherPanelController.editMode) return
+        // 已经处在目标态就不用再计时（编辑态里长按空白/非编辑态里长按空白各只对应一个方向）。
+        if (quickLauncherPanelController.editMode == enterEditMode) return
         val holdMs = host.settings().effectiveLongPressDurationMs().toLong()
         quickLauncherBlankPressDownTime = eventTime
         val runnable = Runnable {
             if (quickLauncherBlankPressDownTime <= 0L) return@Runnable
-            if (quickLauncherPanelController.editMode) return@Runnable
+            if (quickLauncherPanelController.editMode == enterEditMode) return@Runnable
             quickLauncherBlankLongPressConsumed = true
             quickLauncherBlankPressDownTime = 0L
-            quickLauncherPanelController.setEditMode(true)
-            host.hapticConfirmLaunch()
+            quickLauncherPanelController.setEditMode(enterEditMode)
+            // 进/退用同一个「长按」事件：以前进编辑借的是「启动确认」、退出借的是「槽位应用」，
+            // 两个开关一关一震，用户看到的就是"长按进编辑没有震动、退出反而震"。
+            host.hapticLongPress()
             host.invalidate()
         }
         quickLauncherBlankLongPressRunnable = runnable
@@ -892,7 +902,7 @@ internal class QuickLauncherOverlayController(
     fun isExiting(): Boolean = quickLauncherExiting
 
     fun isOverlayDialogShowing(): Boolean =
-        QuickLauncherAddTrampoline.isActive() || quickLauncherOverlayDialogHost.isShowing
+        QuickLauncherAddTrampoline.isAddPageInFront() || quickLauncherOverlayDialogHost.isShowing
 
     fun isComposeOverlayDialogShowing(): Boolean = quickLauncherOverlayDialogHost.isShowing
 
@@ -1100,7 +1110,8 @@ internal class QuickLauncherOverlayController(
             quickLauncherOverlayDialogHost.dismiss()
             return true
         }
-        if (QuickLauncherAddTrampoline.isActive()) return false
+        // 添加页**真的挡在前面**时，返回键留给它；被 Home 丢到后台的旧实例不能再吞面板的返回。
+        if (QuickLauncherAddTrampoline.isAddPageInFront()) return false
         if (folderOpen) {
             closeFolder()
             return true

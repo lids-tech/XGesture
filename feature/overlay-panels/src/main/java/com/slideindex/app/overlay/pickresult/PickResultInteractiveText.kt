@@ -1,11 +1,13 @@
 package com.slideindex.app.overlay.pickresult
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.ImageBitmap
 import com.slideindex.app.ui.theme.LocalAppDarkTheme
 
 import android.os.Build
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -426,6 +428,10 @@ fun PickResultInteractiveTextSection(
         textFieldValue,
         effectiveWordTokens,
     ) {
+        // 拖选时每个 MOVE 都可能换选中集，而 activeText() 要把选中的几千个词排序后拼成一整段：
+        // 逐事件算等于把拼接成本塞进划选热路径。这里做 80ms 尾随防抖 —— 拖选过程中不重算，
+        // 停手/松手后再更新一次；此时按钮、复制取到的仍是最终文本。
+        delay(80L)
         onActiveTextChange(activeText())
     }
 
@@ -1385,6 +1391,12 @@ fun PickResultTextBody(
                     event.type == KeyEventType.KeyUp &&
                     event.key == Key.Back
                 ) {
+                    // 日志包：Compose 在这里把返回键标成"已处理"，`OnUnhandledKeyEventListener`
+                    // 就再也收不到 —— 浮窗只剩 `setOnKeyListener`（attachKeyFallback）那条兜底路。
+                    // 真机"返回没反应"要靠这行分辨是"键被 Compose 吃了"还是"键压根没到"。
+                    val message = "compose consumed Key.Back（编辑态退出）→ unhandledKey 路收不到"
+                    Log.i(BACK_LOG_TAG, message)
+                    com.slideindex.app.overlay.OverlayBackTrace.record(message)
                     currentOnExitEditMode?.invoke()
                     true
                 } else {
@@ -1679,4 +1691,10 @@ fun PickResultTextBody(
         }
     }
 }
+
+/**
+ * 日志包：沿用返回链统一的 tag（与 `OverlayViewBackHandler` 逐字一致），
+ * `adb logcat -s OverlayBack` 能把"键被 Compose 吃掉"和"键没到浮窗"放进同一条时间线。
+ */
+private const val BACK_LOG_TAG = "OverlayBack"
 

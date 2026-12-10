@@ -334,6 +334,28 @@ object WidgetPickerTrampoline {
     onCancel = null
   }
 
+  fun deliverComponentSuccess(componentType: String, label: String) {
+    Log.d(TAG, "deliverComponentSuccess type=$componentType label=$label")
+    persistComponentAdd(componentType, label)
+    WidgetPopupOverlayWindow.setWidgetAddFlowActive(false)
+    clear()
+  }
+
+  private fun persistComponentAdd(componentType: String, label: String) {
+    val ctx = panelAddContext ?: return
+    val (spanX, spanY) = com.slideindex.app.widget.component.BuiltinComponentCatalog.defaultSpan(componentType)
+    val updated = WidgetPanelMutator.addComponentToPage(
+      ctx.appContext,
+      ctx.pagesProvider(),
+      ctx.pageIndex,
+      componentType,
+      label,
+      spanX = spanX,
+      spanY = spanY,
+    ) ?: return
+    schedulePersist(ctx.appContext, updated)
+  }
+
   private fun persistWidgetAdd(appWidgetId: Int) {
     val ctx = panelAddContext ?: return
     val updated = WidgetPanelMutator.addWidgetToPage(

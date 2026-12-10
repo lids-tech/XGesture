@@ -558,6 +558,8 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
   internal var pendingDragChild: WidgetCardContainer? = null
   internal var pendingDragDownX = 0f
   internal var pendingDragDownY = 0f
+  /** 排长按时那次按下的 `MotionEvent.downTime`；FIRE 时与当前手势比对，防止跨手势误触发。 */
+  internal var pendingDragDownTime = 0L
   internal var pendingDragLongPress: Runnable? = null
   // 编辑模式「点按」判定：按下点与抬起点的距离 ≤ touchSlop 才算点按（不是拖拽/滚动）。
   internal var editTapDownX = 0f

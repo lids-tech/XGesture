@@ -50,9 +50,12 @@ import com.slideindex.app.overlay.movescreen.MoveScreenPrefs
 import com.slideindex.app.pagescroll.PageScrollPrefs
 import com.slideindex.app.pagescroll.PageScrollSettings
 import com.slideindex.app.screendraw.ScreenDrawPrefs
+import com.slideindex.app.screendraw.ScreenDrawShape
 import com.slideindex.app.settings.AppCarouselSwitcherSettings
 import com.slideindex.app.settings.PreviousAppMode
 import com.slideindex.app.settings.TaskSwitcherCloseMode
+import com.slideindex.app.ui.animationstyle.AnimationStyleColorPickerDialog
+import com.slideindex.app.ui.animationstyle.AnimationStyleColorRow
 import com.slideindex.app.ui.miuix.MiuixAdaptiveDialog
 import com.slideindex.app.ui.miuix.MiuixDialogAction
 import com.slideindex.app.ui.miuix.MiuixLabeledTextField
@@ -142,7 +145,6 @@ fun ActionDetailScreen(
     val deeplinkTitle = stringResource(R.string.action_center_deeplink)
     val runLabel = stringResource(R.string.action_center_test)
     val formNote = stringResource(R.string.action_center_test_note)
-    val deeplink = AppLinks.actionUriString(action.type.name)
     val openSettings = onOpenSettings
 
     var url by rememberSaveable(action.type) { mutableStateOf("") }
@@ -167,6 +169,13 @@ fun ActionDetailScreen(
     var screenDrawInitialOrientation by remember(context) {
         mutableStateOf(ScreenDrawPrefs.readInitialOrientation(context))
     }
+    var screenDrawDefaultShape by remember(context) {
+        mutableStateOf(ScreenDrawPrefs.readDefaultShape(context))
+    }
+    var screenDrawTextBackgroundColor by remember(context) {
+        mutableIntStateOf(ScreenDrawPrefs.readTextBackgroundColor(context))
+    }
+    var showScreenDrawTextBackgroundPicker by remember { mutableStateOf(false) }
     var floatNavInitialForm by remember(context) {
         mutableStateOf(FloatNavPrefs.readInitialForm(context))
     }
@@ -232,6 +241,27 @@ fun ActionDetailScreen(
     val runEnabled = onTest != null &&
         entry.testKind != ActionTestKind.DISABLED &&
         builtAction != null
+    // 链接里带的是「当前表单里的参数」：填好再复制，外部调用就能直接执行；没填则只打开本页。
+    val deeplinkPayload = when (entry.testKind) {
+        ActionTestKind.OPEN_LINK,
+        ActionTestKind.SHELL,
+        ActionTestKind.KEY,
+        -> builtAction?.payload.orEmpty()
+        else -> ""
+    }
+    val deeplink = AppLinks.actionUriString(action.type.name, deeplinkPayload)
+    // 只有这三类动作用户能在本页填参数，提示“先填参数”才有意义；
+    // 启动器/轮盘/小组件要先去各自的配置页，别用同一句话误导。
+    val hasInlinePayloadForm = entry.testKind == ActionTestKind.OPEN_LINK ||
+        entry.testKind == ActionTestKind.SHELL ||
+        entry.testKind == ActionTestKind.KEY
+    val deeplinkHint = when {
+        entry.testKind == ActionTestKind.DISABLED ->
+            stringResource(R.string.action_center_deeplink_page_only)
+        hasInlinePayloadForm && deeplinkPayload.isBlank() ->
+            stringResource(R.string.action_center_deeplink_needs_payload)
+        else -> null
+    }
     val disabledReason = when {
         entry.testKind == ActionTestKind.DISABLED ->
             stringResource(entry.testDisabledReasonRes ?: R.string.action_center_test_unavailable)
@@ -319,6 +349,14 @@ fun ActionDetailScreen(
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                if (deeplinkHint != null) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = deeplinkHint,
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.primary,
+                                    )
+                                }
                             }
                             IconButton(
                                 onClick = {
@@ -1065,6 +1103,58 @@ fun ActionDetailScreen(
                             },
                         )
                         add(
+                            settingsCardScopeItem("screen-draw-default-shape") {
+                                val shapeValues = listOf(
+                                    ScreenDrawPrefs.MEMORY,
+                                    ScreenDrawShape.RECTANGLE.name,
+                                    ScreenDrawShape.OVAL.name,
+                                    ScreenDrawShape.TRIANGLE.name,
+                                    ScreenDrawShape.LINE.name,
+                                    ScreenDrawShape.DASHED_LINE.name,
+                                    ScreenDrawShape.ARROW.name,
+                                )
+                                val shapeLabels = listOf(
+                                    stringResource(R.string.screen_draw_tool_memory),
+                                    stringResource(R.string.screen_draw_shape_rectangle),
+                                    stringResource(R.string.screen_draw_shape_oval),
+                                    stringResource(R.string.screen_draw_shape_triangle),
+                                    stringResource(R.string.screen_draw_shape_line),
+                                    stringResource(R.string.screen_draw_shape_dashed_line),
+                                    stringResource(R.string.screen_draw_shape_arrow),
+                                )
+                                val selectedShapeIndex = shapeValues
+                                    .indexOf(screenDrawDefaultShape)
+                                    .coerceIn(0, shapeValues.lastIndex)
+                                SettingDropdownRow(
+                                    title = stringResource(R.string.screen_draw_default_shape_title),
+                                    subtitle = stringResource(
+                                        R.string.screen_draw_default_shape_summary,
+                                    ),
+                                    items = shapeLabels,
+                                    selectedIndex = selectedShapeIndex,
+                                    enabled = true,
+                                    onSelectedIndexChange = { index ->
+                                        shapeValues.getOrNull(index)?.let { value ->
+                                            screenDrawDefaultShape = value
+                                            ScreenDrawPrefs.writeDefaultShape(context, value)
+                                        }
+                                    },
+                                )
+                            },
+                        )
+                        add(
+                            settingsCardScopeItem("screen-draw-text-background") {
+                                AnimationStyleColorRow(
+                                    title = stringResource(R.string.screen_draw_text_background_title),
+                                    subtitle = stringResource(
+                                        R.string.screen_draw_text_background_summary,
+                                    ),
+                                    color = screenDrawTextBackgroundColor,
+                                    onClick = { showScreenDrawTextBackgroundPicker = true },
+                                )
+                            },
+                        )
+                        add(
                             settingsCardScopeItem("screen-draw-initial-form") {
                                 InitialFormSettingContent(
                                     title = stringResource(R.string.action_initial_form_title),
@@ -1221,6 +1311,17 @@ fun ActionDetailScreen(
             )
         }
     }
+
+    // 弹窗保持组合、只把 show 传下去：写成 `if (show) { ... }` 会直接摘掉组合，退场动画就没了。
+    AnimationStyleColorPickerDialog(
+        show = showScreenDrawTextBackgroundPicker,
+        initialColor = screenDrawTextBackgroundColor,
+        onDismissRequest = { showScreenDrawTextBackgroundPicker = false },
+        onColorPicked = { color ->
+            screenDrawTextBackgroundColor = color
+            ScreenDrawPrefs.writeTextBackgroundColor(context, color)
+        },
+    )
 }
 
 @Composable

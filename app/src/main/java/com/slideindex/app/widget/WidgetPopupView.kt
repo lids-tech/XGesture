@@ -350,8 +350,12 @@ class WidgetPopupCardLayout(
     private val adapter: WidgetPageAdapter
     private val dotsLayout: LinearLayout
     private val fabContainer: LinearLayout
+    private val tidyFab: ImageView
     private val addFab: ImageView
     private val closeFab: ImageView
+    private val undoBar: TextView
+    private var tidyUndoPage: WidgetPanelPage? = null
+    private val hideUndoRunnable = Runnable { hideUndoBar() }
 
     private val density = resources.displayMetrics.density
     private var cornerRadiusPx = OverlayMaterialSpec.DEFAULT.cornerRadiusPx(density)
@@ -417,7 +421,59 @@ class WidgetPopupCardLayout(
             },
         )
 
-        recyclerView = RecyclerView(context).apply {
+        val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+        recyclerView = object : RecyclerView(context) {
+            private var downX = 0f
+            private var downY = 0f
+            private var targetPage: WidgetPanelNestedScrollView? = null
+            private var targetCard: WidgetCardContainer? = null
+            private var yieldedToWidget = false
+
+            override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = e.x
+                        downY = e.y
+                        yieldedToWidget = false
+                        val pageView = findChildViewUnder(e.x, e.y) as? WidgetPanelNestedScrollView
+                        targetPage = pageView
+                        targetCard = if (scrollState == SCROLL_STATE_IDLE && pageView != null) {
+                            pageView.findCardAtPoint(e.x - pageView.left, e.y - pageView.top)
+                        } else {
+                            null
+                        }
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (yieldedToWidget) return false
+                        val card = targetCard
+                        val page = targetPage
+                        if (card != null && page != null) {
+                            val dx = e.x - downX
+                            val dy = e.y - downY
+                            if (kotlin.math.abs(dx) > touchSlop &&
+                                kotlin.math.abs(dx) > kotlin.math.abs(dy)
+                            ) {
+                                val canvas = page.getChildAt(0)
+                                val canvasX = (e.x - page.left) + page.scrollX - (canvas?.left ?: 0)
+                                val canvasY = (e.y - page.top) + page.scrollY - (canvas?.top ?: 0)
+                                val cardX = canvasX - card.left - card.translationX
+                                val cardY = canvasY - card.top - card.translationY
+                                if (card.canContentScrollAtPoint(cardX, cardY, 1, dx)) {
+                                    yieldedToWidget = true
+                                    return false
+                                }
+                            }
+                        }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        targetPage = null
+                        targetCard = null
+                        yieldedToWidget = false
+                    }
+                }
+                return super.onInterceptTouchEvent(e)
+            }
+        }.apply {
             layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
             PagerSnapHelper().attachToRecyclerView(this)
             overScrollMode = OVER_SCROLL_NEVER
@@ -430,6 +486,18 @@ class WidgetPopupCardLayout(
 
         adapter = WidgetPageAdapter()
         recyclerView.adapter = adapter
+        // 页从 RecyclerView 缓存里回来时不会重新 onBind：编辑态必须在这里补一次，
+        // 否则「进编辑态 → 滑到别的页 → 再滑回来」那一页没有编辑 chrome，点空白还会把面板关掉。
+        recyclerView.addOnChildAttachStateChangeListener(
+            object : RecyclerView.OnChildAttachStateChangeListener {
+                override fun onChildViewAttachedToWindow(view: View) {
+                    val scroll = view as? WidgetPanelNestedScrollView ?: return
+                    (scroll.getChildAt(0) as? WidgetCanvasLayout)?.editMode = editMode
+                }
+
+                override fun onChildViewDetachedFromWindow(view: View) = Unit
+            },
+        )
         // 动作指定了「打开第 N 页」时，第一帧就定位过去（否则会先画第 0 页再跳）。
         if (currentPageIndex > 0) {
             recyclerView.scrollToPosition(currentPageIndex)
@@ -441,6 +509,10 @@ class WidgetPopupCardLayout(
                     val lm = recyclerView.layoutManager as? LinearLayoutManager ?: return
                     val pos = lm.findFirstCompletelyVisibleItemPosition()
                     if (pos >= 0 && pos < pages.size) {
+                        if (pos != currentPageIndex) {
+                            // 撤销气泡只对「刚整理的那一页」有效：翻了页它指向的页就不是当前页了。
+                            hideUndoBar()
+                        }
                         currentPageIndex = pos
                         currentPageId = pages[pos].id.toString()
                         updateDots()
@@ -460,25 +532,41 @@ class WidgetPopupCardLayout(
         contentContainer.addView(dotsLayout)
 
         fabContainer = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+            // 横排而不是竖排：竖着叠三个 44dp 的圆会挡住约 2.5 行格子，
+            // 还会压住最下面那张卡片的缩放把手；横排只占一行高度。
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
         }
         val fabSize = (44f * density).roundToInt()
         val fabMargin = (8f * density).roundToInt()
         val fabSpacing = (10f * density).roundToInt()
 
-        addFab = createFabButton(R.drawable.ic_widget_add, 0xFF3B82F6.toInt()) {
-            launchWidgetPicker(currentPageIndex)
-        }
-        val addLp = LinearLayout.LayoutParams(fabSize, fabSize).apply {
-            bottomMargin = fabSpacing
-        }
-        fabContainer.addView(addFab, addLp)
+        tidyFab = createFabButton(
+            iconRes = R.drawable.ic_widget_tidy,
+            bgColor = 0xFF10B981.toInt(),
+            contentDescription = context.getString(R.string.widget_panel_tidy),
+        ) { tidyCurrentPage() }
+        fabContainer.addView(
+            tidyFab,
+            LinearLayout.LayoutParams(fabSize, fabSize).apply { marginEnd = fabSpacing },
+        )
 
-        closeFab = createFabButton(R.drawable.ic_widget_close, 0xFF374151.toInt()) {
-            setEditMode(false)
-        }
+        addFab = createFabButton(
+            iconRes = R.drawable.ic_widget_add,
+            bgColor = 0xFF3B82F6.toInt(),
+            contentDescription = context.getString(R.string.widget_panel_add_widget),
+        ) { launchWidgetPicker(currentPageIndex) }
+        fabContainer.addView(
+            addFab,
+            LinearLayout.LayoutParams(fabSize, fabSize).apply { marginEnd = fabSpacing },
+        )
+
+        closeFab = createFabButton(
+            iconRes = R.drawable.ic_widget_close,
+            bgColor = 0xFF374151.toInt(),
+            contentDescription = context.getString(R.string.widget_panel_exit_edit),
+        ) { setEditMode(false) }
         fabContainer.addView(closeFab, LinearLayout.LayoutParams(fabSize, fabSize))
 
         val fabContainerLp = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
@@ -487,6 +575,31 @@ class WidgetPopupCardLayout(
             bottomMargin = fabMargin
         }
         addView(fabContainer, fabContainerLp)
+
+        undoBar = TextView(context).apply {
+            text = context.getString(R.string.widget_panel_tidy_undo)
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            val hPad = (10f * density).roundToInt()
+            val vPad = (5f * density).roundToInt()
+            setPadding(hPad, vPad, hPad, vPad)
+            background = GradientDrawable().apply {
+                cornerRadius = 12f * density
+                setColor(0xCC111827.toInt())
+            }
+            visibility = View.GONE
+            isClickable = true
+            setOnClickListener { undoLastTidy() }
+        }
+        addView(
+            undoBar,
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.BOTTOM or Gravity.START
+                marginStart = fabMargin
+                bottomMargin = fabMargin
+            },
+        )
 
         updateHeader()
         updateDots()
@@ -614,7 +727,12 @@ class WidgetPopupCardLayout(
         applyCardBackground()
     }
 
-    private fun createFabButton(iconRes: Int, bgColor: Int, onClick: () -> Unit): ImageView {
+    private fun createFabButton(
+        iconRes: Int,
+        bgColor: Int,
+        contentDescription: CharSequence?,
+        onClick: () -> Unit,
+    ): ImageView {
         val fab = ImageView(context).apply {
             setImageResource(iconRes)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
@@ -625,32 +743,117 @@ class WidgetPopupCardLayout(
                 setColor(bgColor)
             }
             elevation = 6f * density
+            this.contentDescription = contentDescription
             setOnClickListener { onClick() }
         }
         return fab
     }
 
     fun setEditMode(enabled: Boolean) {
+        if (editMode == enabled) return
+        editMode = enabled
+        if (enabled) {
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        } else {
+            hideUndoBar()
+        }
         updateHeader()
         fabContainer.visibility = if (enabled) View.VISIBLE else View.GONE
-        // ⚠️ 这里**不能**整页 notifyItemRangeChanged：重绑会重新走"取宿主视图"流程，
-        // 而缓存里的宿主视图此刻还挂在旧卡片上 —— 新旧交替的瞬间会互相摘视图，
-        // 真机表现就是"进出编辑态后，滑到下一页就有组件空白"。
-        // 编辑态只需要就地刷新每个画布的编辑标记/网格，不需要重绑 RecyclerView。
-        applyEditModeInPlace(enabled)
+        // 就地切编辑 chrome，**不要**整页重绑：`notifyItemRangeChanged` 会让 RecyclerView 重建
+        // 每一页的 ViewHolder（新的 NestedScrollView ⇒ scrollY 归零，表现为「长按后回到顶部」），
+        // 还会把缓存里的 AppWidgetHostView 从旧容器摘下来重挂（集合型小组件的行点击会失效）。
+        applyEditModeToCanvases()
+        // 编辑态 header 会把内容整体顶下去，卡片高度得补上这段占位（否则底部页码点会被裁掉）。
+        applyPageMetrics(pages.getOrElse(currentPageIndex) { WidgetPanelPage() })
     }
 
-    /** 就地切换所有已绑定画布的编辑态（不触发 RecyclerView 重绑）。 */
-    private fun applyEditModeInPlace(enabled: Boolean) {
+    /** 把当前编辑态同步到 RecyclerView 里已经挂着的页。 */
+    private fun applyEditModeToCanvases() {
         for (i in 0 until recyclerView.childCount) {
-            val holder = recyclerView.getChildViewHolder(recyclerView.getChildAt(i))
-            val canvas = (holder as? WidgetPageViewHolder)?.canvasLayout ?: continue
-            canvas.editMode = enabled
-            canvas.requestLayout()
-            canvas.invalidate()
+            val scroll = recyclerView.getChildAt(i) as? WidgetPanelNestedScrollView ?: continue
+            (scroll.getChildAt(0) as? WidgetCanvasLayout)?.editMode = editMode
         }
-        // 当前可见页也要重算一次尺寸（编辑态多出缓冲行的滚动范围）。
-        applyPageMetrics(pages.getOrElse(currentPageIndex) { WidgetPanelPage() })
+    }
+
+    /**
+     * 编辑态顶部 header（「编辑模式」）额外占用的高度；浮窗外层据此把卡片高度补上。
+     *
+     * `WidgetPanelLayoutMetrics.computePanelBox` 只按 viewport + 页码点算高度，编辑态把
+     * header 由 GONE 变 VISIBLE 之后，内容会比卡片高出一行文字 —— 不补就会把页码点挤出卡片被裁掉。
+     */
+    fun editHeaderExtraHeightPx(): Int {
+        if (!editMode) return 0
+        if (headerTextView.text.isNullOrEmpty()) return 0
+        // header 永远是单行：用 UNSPECIFIED 量出来的高度与 LinearLayout 里 wrap_content 一致。
+        headerTextView.measure(
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        return headerTextView.measuredHeight
+    }
+
+    /** 当前页已布局的画布；没有则返回 null（切页动画中/尚未布局）。 */
+    private fun currentCanvas(): WidgetCanvasLayout? {
+        val itemView = recyclerView.findViewHolderForLayoutPosition(currentPageIndex)?.itemView
+            ?: return null
+        val scroll = itemView as? WidgetPanelNestedScrollView ?: return null
+        return scroll.getChildAt(0) as? WidgetCanvasLayout
+    }
+
+    /**
+     * 「整理」：把当前页按阅读顺序往上聚拢，消掉删删拖拖留下的空洞。
+     *
+     * 只改条目的 x / y，不动跨度；没有条目需要移动时什么也不写（[WidgetPanelGridLogic.compactPage]
+     * 返回同一个实例）。提交走 `commitPageChange`，**不走** `adapter.notifyItemChanged` —— 后者会
+     * 重绑整页，整理完等于把页面又滚回顶部一次。
+     */
+    private fun tidyCurrentPage() {
+        val canvas = currentCanvas() ?: return
+        // 拖动中 / 缩放预览中提交几何会和手势状态打架，直接忽略这一次点击。
+        if (canvas.draggingChild != null ||
+            canvas.canvasInteractionActive ||
+            canvas.anyChildPreviewingResize()
+        ) {
+            return
+        }
+        val page = canvas.canvasPage ?: pages.getOrNull(currentPageIndex) ?: return
+        val compacted = WidgetPanelGridLogic.compactPage(page)
+        if (compacted === page) {
+            // 本来就已经聚拢：给一次轻反馈，别让按钮看起来是坏的，也不产生一次落盘。
+            performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+            return
+        }
+        tidyUndoPage = page
+        canvas.commitPageChange(compacted)
+        (canvas.parent as? NestedScrollView)?.smoothScrollTo(0, 0)
+        performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        showUndoBar()
+    }
+
+    private fun showUndoBar() {
+        undoBar.visibility = View.VISIBLE
+        undoBar.removeCallbacks(hideUndoRunnable)
+        undoBar.postDelayed(hideUndoRunnable, UNDO_TIMEOUT_MS)
+    }
+
+    private fun hideUndoBar() {
+        undoBar.removeCallbacks(hideUndoRunnable)
+        undoBar.visibility = View.GONE
+        tidyUndoPage = null
+    }
+
+    /** 撤销上一次「整理」：把整理前的页面原样提交回去（同样走 commit，不重绑）。 */
+    private fun undoLastTidy() {
+        val page = tidyUndoPage ?: return
+        val canvas = currentCanvas() ?: return
+        // 快照和当前画布必须是同一页：`commitPageChange` 会整页覆盖，跨页提交会写坏别的页。
+        if (page.id != canvas.canvasPage?.id) {
+            hideUndoBar()
+            return
+        }
+        hideUndoBar()
+        canvas.commitPageChange(page)
+        performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
     }
 
     private fun notifyAllPagesChanged() {
@@ -734,6 +937,8 @@ class WidgetPopupCardLayout(
         }
         val previousSize = pages.size
         val previousIndex = currentPageIndex
+        // 外部（设置页/别的入口）改了这一页的内容：之前那份整理快照已经过期，撤销必须作废。
+        hideUndoBar()
         pages = next.toMutableList()
         // 按页 id 重新定位：前面删了一页时，index 会指到别的页上。
         val relocated = currentPageId
@@ -941,6 +1146,8 @@ class WidgetPopupCardLayout(
     companion object {
         private const val PANEL_PADDING_DP = 12f
         private const val PANEL_INNER_PADDING_DP = 4f
+        /** 「已整理 · 撤销」气泡停留时长。 */
+        private const val UNDO_TIMEOUT_MS = 3000L
         private const val TAG = "WidgetPopupCard"
     }
 }

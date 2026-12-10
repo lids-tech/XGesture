@@ -183,7 +183,21 @@
                     android:path="/notification-history"
                     android:scheme="xgesture" />
             </intent-filter>
-            <!-- 动作详情页：xgesture://open/action?type=<GestureActionType.name> -->
+        </activity>
+
+        <!--
+          动作链接：xgesture://open/action?type=<GestureActionType.name>[&payload=...]
+          必须独占这个 URI：MainActivity 一 onCreate 就 setContent 建整棵 UI，做不到“执行完不拉起界面”。
+          分流见 ActionLinkRoute：能执行就直接执行，不能执行才转发 MainActivity 打开动作页。
+        -->
+        <activity
+            android:name=".external.ActionLinkDispatchActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.SlideIndex.Transparent">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -192,6 +206,10 @@
                     android:host="open"
                     android:path="/action"
                     android:scheme="xgesture" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.slideindex.app.action.RUN_ACTION" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 
@@ -567,13 +585,6 @@
             android:theme="@style/Theme.SlideIndex.Transparent" />
 
         <activity
-            android:name=".service.RingLauncherSlotIconEditorTrampolineActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:taskAffinity=""
-            android:theme="@style/Theme.SlideIndex.Transparent" />
-
-        <activity
             android:name=".service.IconLibraryPickerTrampolineActivity"
             android:excludeFromRecents="true"
             android:exported="false"
@@ -908,12 +919,6 @@
             tools:ignore="ExportedService" />
 
         <service
-            android:name=".service.ClipboardFloatService"
-            android:enabled="true"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
-
-        <service
             android:name=".service.ScreenRecordService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
@@ -1141,5 +1146,9 @@
             android:name=".remind.RemindAlarmService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <activity
+            android:name=".widget.component.HotNewsDetailActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
     </application>
 </manifest>
