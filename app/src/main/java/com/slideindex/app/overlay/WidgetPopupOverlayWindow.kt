@@ -592,6 +592,19 @@ object WidgetPopupOverlayWindow {
       .onFailure { Log.w(TAG, "hideForWidgetAddFlow updateViewLayout failed", it) }
   }
 
+  /**
+   * 截屏前立刻把面板从屏幕上隐掉（不拆 Composition，避免在手势分发栈里同步 removeView 崩溃）；
+   * 随后可再配合 [dismiss] 延迟销毁窗口。
+   */
+  fun hideImmediatelyForCapture() {
+    if (Looper.myLooper() != Looper.getMainLooper()) {
+      mainHandler.post { hideImmediatelyForCapture() }
+      return
+    }
+    deactivateBackHandling()
+    hideForWidgetAddFlow()
+  }
+
   private fun resumeAfterWidgetAddFlow() {
     if (rootLayout == null || !isVisible || suspendedForPicker) return
     val root = rootLayout ?: return
@@ -648,6 +661,44 @@ object WidgetPopupOverlayWindow {
     params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
     runCatching { wm.updateViewLayout(root, params) }
     root.clearFocus()
+  }
+
+  /**
+   * 卡片内有原生文本输入框（如 AI 翻译微件）获得/失去焦点时调用：
+   * 原地调整软键盘模式并拉起/收起系统输入法，不重建窗口。
+   */
+  fun setInlineInputActive(active: Boolean) {
+    val root = rootLayout ?: return
+    val wm = windowManager ?: return
+    val params = layoutParams ?: return
+    if (suspendedForPicker || root.parent == null) return
+    if (active) {
+      params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+      params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+      runCatching { wm.updateViewLayout(root, params) }
+      mainHandler.postDelayed(
+        {
+          if (isVisible && root.isAttachedToWindow) {
+            val target = root.findFocus() ?: root
+            target.requestFocus()
+            runCatching {
+              val imm = root.context.getSystemService(Context.INPUT_METHOD_SERVICE)
+                as? android.view.inputmethod.InputMethodManager
+              imm?.showSoftInput(target, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+            }
+          }
+        },
+        120L,
+      )
+    } else {
+      params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
+      runCatching { wm.updateViewLayout(root, params) }
+      runCatching {
+        val imm = root.context.getSystemService(Context.INPUT_METHOD_SERVICE)
+          as? android.view.inputmethod.InputMethodManager
+        imm?.hideSoftInputFromWindow(root.windowToken, 0)
+      }
+    }
   }
 
   private fun updateOverlayTouchable(touchable: Boolean) {
