@@ -30,7 +30,6 @@ HomePreviousAppBlacklist        # 上一应用黑名单列表
 HotNews                         # 热榜内容列表，条目来自远端接口
 LauncherAutoFillBlacklist       # 自动填充黑名单列表
 IconThemeSettings               # 图标包列表
-LinkDispatchHistory             # 跳转记录流水
 LinkExtractionRules             # 提取规则卡片列表
 MacroList                       # 宏列表
 MessageReminderAllowedApps      # 应用列表
@@ -50,4 +49,3 @@ ShakeIndependentSensitivity     # 灵敏度滑条页（单值）
 ShakeLockScreenSettings         # 锁屏动作选择页
 ShareImageOcrHistory           # 长图识别历史列表
 AppLauncherFavoriteApps         # 常用应用勾选与拖拽排序列表
-AppLauncherSettings             # 行标题使用内联中文常量

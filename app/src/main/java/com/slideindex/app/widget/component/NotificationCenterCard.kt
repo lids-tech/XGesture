@@ -74,7 +74,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -415,6 +417,7 @@ fun NotificationCenterCard(
     onOpenFloat: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val isDark = isSystemInDarkTheme()
@@ -687,9 +690,11 @@ fun NotificationCenterCard(
             Toast.makeText(
                 context,
                 if (hasNotificationKey && listener == null) {
-                    context.getString(R.string.notification_center_clear_unavailable)
+                    resources.getString(R.string.notification_center_clear_unavailable)
                 } else {
-                    context.getString(R.string.notification_center_clear_batch_done, targets.size)
+                    resources.getQuantityString(
+                        R.plurals.notification_center_clear_batch_done, targets.size, targets.size,
+                    )
                 },
                 Toast.LENGTH_SHORT,
             ).show()
@@ -701,7 +706,9 @@ fun NotificationCenterCard(
         }
     }
 
-    val subtitle = stringResource(R.string.notification_center_subtitle, visibleEntries.size)
+    val subtitle = pluralStringResource(
+        R.plurals.notification_center_subtitle, visibleEntries.size, visibleEntries.size,
+    )
 
     Box(modifier = modifier.fillMaxSize().clip(NotificationCenterOuterShape)) {
         Column(

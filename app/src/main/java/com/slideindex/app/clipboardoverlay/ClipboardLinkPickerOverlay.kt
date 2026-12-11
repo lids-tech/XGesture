@@ -58,6 +58,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -298,6 +299,7 @@ private fun ClipboardLinkPickerContent(
     onDismiss: () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val resources = LocalResources.current
     val density = LocalDensity.current
     val isDark = LocalAppDarkTheme.current
     val handlers = remember(entries) { mutableStateMapOf<String, LinkHandlerInfo>() }
@@ -399,7 +401,11 @@ private fun ClipboardLinkPickerContent(
                             )
                             Spacer(Modifier.weight(1f))
                             Text(
-                                text = if (allSelected) "取消全选" else "全选",
+                                text = if (allSelected) {
+                                    stringResource(R.string.clipboard_link_picker_overlay_deselect_all)
+                                } else {
+                                    stringResource(R.string.clipboard_link_picker_overlay_select_all)
+                                },
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.primary,
@@ -444,7 +450,10 @@ private fun ClipboardLinkPickerContent(
                                     onLongClick = {
                                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                         cm?.setPrimaryClip(ClipData.newPlainText("url", entry.url))
-                                        Toast.makeText(context, "已复制链接", Toast.LENGTH_SHORT).show()
+                                        val copied = resources.getString(
+                                            R.string.clipboard_link_picker_overlay_link_copied,
+                                        )
+                                        Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
                                     },
                                 )
                             }
@@ -477,7 +486,10 @@ private fun ClipboardLinkPickerContent(
                                 shape = CircleShape,
                             ) {
                                 val confirmLabel = if (selectedUrls.isNotEmpty()) {
-                                    "打开选中 (${selectedUrls.size})"
+                                    stringResource(
+                                        R.string.clipboard_link_picker_overlay_open_selected,
+                                        selectedUrls.size,
+                                    )
                                 } else {
                                     stringResource(R.string.clipboard_overlay_pick_links_open_all)
                                 }

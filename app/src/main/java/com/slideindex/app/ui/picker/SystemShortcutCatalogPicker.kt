@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -71,6 +72,7 @@ fun rememberLoadedShortcutCatalog(
     enabled: Boolean = true,
 ): LoadedShortcutCatalog {
     val context = LocalContext.current
+    val resources = LocalResources.current
     remember(context) {
         DynamicShortcutsManager.ensureInitialized(context)
         true
@@ -106,12 +108,12 @@ fun rememberLoadedShortcutCatalog(
                         )
                     }
                     catalog = staticCatalog
-                    source = "静态"
+                    source = resources.getString(R.string.system_shortcut_catalog_source_static)
                     total = staticCatalog.groups.sumOf { it.shortcuts.size }
                     error = null
                 } catch (_: Exception) {
                     catalog = AppShortcutLoader.ShortcutCatalog(createHosts = emptyList())
-                    error = "静态快捷方式加载失败"
+                    error = resources.getString(R.string.system_shortcut_catalog_error_static)
                 } finally {
                     loading = false
                     scanProgress = null
@@ -145,7 +147,7 @@ fun rememberLoadedShortcutCatalog(
                     error = result.error
                 } catch (_: Exception) {
                     catalog = AppShortcutLoader.ShortcutCatalog(createHosts = emptyList())
-                    error = "快捷方式加载失败"
+                    error = resources.getString(R.string.system_shortcut_catalog_error)
                 } finally {
                     loading = false
                     scanProgress = null
@@ -167,7 +169,7 @@ fun rememberLoadedShortcutCatalog(
                     error = result.error
                 } catch (_: Exception) {
                     catalog = AppShortcutLoader.ShortcutCatalog(createHosts = emptyList())
-                    error = "桌面固化快捷方式加载失败"
+                    error = resources.getString(R.string.system_shortcut_catalog_error_dynamic)
                 } finally {
                     loading = false
                     scanProgress = null
@@ -216,7 +218,7 @@ private fun ShortcutCreateSection(
                 } else {
                     Icons.Default.KeyboardArrowDown
                 },
-                contentDescription = if (showHosts) "收起创建快捷方式" else "展开创建快捷方式",
+                contentDescription = if (showHosts) stringResource(R.string.system_shortcut_catalog_collapse_hosts) else stringResource(R.string.system_shortcut_catalog_expand_hosts),
             )
         }
         if (showHosts) {
@@ -336,9 +338,9 @@ fun LazyListScope.systemShortcutCatalogItems(
             val emptyHint = when {
                 searchQuery.isNotBlank() -> stringResource(R.string.shortcut_kind_empty)
                 activeSourceMode == ShortcutTestMode.DYNAMIC ->
-                    "当前为「桌面固化」模式，尚未导入任何固化的快捷方式。请先前往「扩展 -> 测试快捷方式 -> 桌面固化」完成导入，或切换为静态清单/提权扫描模式。"
+                    stringResource(R.string.system_shortcut_catalog_empty_dynamic)
                 activeSourceMode == ShortcutTestMode.PRIVILEGE ->
-                    "当前为「提权扫描」模式，暂无可用的快捷方式。请先在「扩展 -> 测试快捷方式 -> 提权扫描」中确保 Root/Shizuku 授权正常，或切换为静态清单模式。"
+                    stringResource(R.string.system_shortcut_catalog_empty_privilege)
                 else -> stringResource(R.string.shortcut_kind_empty)
             }
             Text(

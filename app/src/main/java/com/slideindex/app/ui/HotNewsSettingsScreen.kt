@@ -6,13 +6,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -22,7 +25,9 @@ import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -37,6 +42,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +58,7 @@ import com.slideindex.app.ui.miuix.MiuixSettingsFab
 import com.slideindex.app.ui.miuix.MiuixSettingsFabInset
 import com.slideindex.app.ui.miuix.groupedCardItems
 import com.slideindex.app.ui.miuix.miuixGroupedRowInsets
+import com.slideindex.app.ui.settings.components.LazySettingsItem
 import com.slideindex.app.ui.settings.components.MiuixNavigationRow
 import com.slideindex.app.ui.settings.components.SettingSegmentedRow
 import com.slideindex.app.ui.settings.components.SettingsScreenScaffold
@@ -95,6 +102,49 @@ private const val SourceItemKeyPrefix = "hot-news-source-"
 @Composable
 fun HotNewsSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    var enabledCount by remember { mutableIntStateOf(HotNewsPrefs.enabledSources(context).size) }
+    var addCustomTrigger by remember { mutableIntStateOf(0) }
+    val addCustomTitle = stringResource(R.string.hot_news_add_custom_title)
+
+    SettingsScreenScaffold(
+        title = stringResource(R.string.hot_news_sources_title),
+        subtitle = stringResource(
+            R.string.hot_news_sources_subtitle,
+            enabledCount,
+            HotNewsSources.ALL.size,
+        ),
+        onBack = onBack,
+        scrollContent = false,
+        fabInset = MiuixSettingsFabInset,
+        floatingActionButton = {
+            MiuixSettingsFab(
+                onClick = { addCustomTrigger++ },
+                icon = Icons.Default.Add,
+                contentDescription = addCustomTitle,
+            )
+        },
+    ) {
+        LazySettingsItem(key = "hot-news-settings-body", fillParentMaxSize = true) {
+            HotNewsSettingsBody(
+                modifier = Modifier.fillMaxSize(),
+                addCustomTrigger = addCustomTrigger,
+                onSettingChanged = {
+                    enabledCount = HotNewsPrefs.enabledSources(context).size
+                },
+            )
+        }
+    }
+}
+
+@Composable
+fun HotNewsSettingsBody(
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(top = 8.dp, bottom = 24.dp),
+    addCustomTrigger: Int = 0,
+    onSettingChanged: () -> Unit = {},
+) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val allIds = remember { HotNewsSources.ALL.map { it.id } }
 
@@ -115,6 +165,7 @@ fun HotNewsSettingsScreen(onBack: () -> Unit) {
 
     fun persistSourceOrder(order: List<String>, enabled: Set<String>) {
         HotNewsPrefs.setEnabledSources(context, order.filter { id -> id in enabled })
+        onSettingChanged()
     }
 
     fun setSourceEnabled(sourceId: String, enabled: Boolean) {
@@ -123,7 +174,7 @@ fun HotNewsSettingsScreen(onBack: () -> Unit) {
             // prefs 把「空列表」当作「全部启用」，留一个源才能表达"只剩一个"。
             Toast.makeText(
                 context,
-                context.getString(R.string.hot_news_keep_one_source),
+                resources.getString(R.string.hot_news_keep_one_source),
                 Toast.LENGTH_SHORT,
             ).show()
             return
@@ -161,6 +212,13 @@ fun HotNewsSettingsScreen(onBack: () -> Unit) {
 
     var showAggregateDialog by remember { mutableStateOf(false) }
     var aggregateDraft by remember { mutableStateOf("") }
+
+    LaunchedEffect(addCustomTrigger) {
+        if (addCustomTrigger > 0) {
+            feedError = null
+            showAddCustomDialog = true
+        }
+    }
 
     // ------------------------------------------------ 拖拽排序
 
@@ -225,26 +283,10 @@ fun HotNewsSettingsScreen(onBack: () -> Unit) {
 
     // ------------------------------------------------ 页面
 
-    SettingsScreenScaffold(
-        title = stringResource(R.string.hot_news_sources_title),
-        subtitle = stringResource(
-            R.string.hot_news_sources_subtitle,
-            enabledIds.size,
-            HotNewsSources.ALL.size,
-        ),
-        onBack = onBack,
-        listState = listState,
-        fabInset = MiuixSettingsFabInset,
-        floatingActionButton = {
-            MiuixSettingsFab(
-                onClick = {
-                    feedError = null
-                    showAddCustomDialog = true
-                },
-                icon = Icons.Default.Add,
-                contentDescription = addCustomTitle,
-            )
-        },
+    LazyColumn(
+        state = listState,
+        modifier = modifier,
+        contentPadding = contentPadding,
     ) {
         // 数据源（可拖拽排序）：每行一段 CardSegment，首/末段圆角 + 末段 12dp 组间距。
         displayOrder.forEachIndexed { index, sourceId ->
@@ -328,7 +370,7 @@ fun HotNewsSettingsScreen(onBack: () -> Unit) {
             items = listOf(
                 settingsCardScopeItem("hot-news-widget-style") {
                     SettingSegmentedRow(
-                        title = widgetStyleTitle,
+                        title = stringResource(R.string.hot_news_widget_style_title),
                         subtitle = widgetStyleSubtitle,
                         items = listOf(HotNewsPrefs.WIDGET_STYLE_DIFFUSE, HotNewsPrefs.WIDGET_STYLE_MINIMAL),
                         selected = widgetStyle,
@@ -336,12 +378,13 @@ fun HotNewsSettingsScreen(onBack: () -> Unit) {
                         onSelect = { style ->
                             widgetStyle = style
                             HotNewsPrefs.setWidgetStyle(context, style)
+                            onSettingChanged()
                         },
                     )
                 },
                 settingsCardScopeItem("hot-news-open-mode") {
                     SettingSegmentedRow(
-                        title = openModeTitle,
+                        title = stringResource(R.string.hot_news_open_mode_title),
                         subtitle = openModeSubtitle,
                         items = listOf(true, false),
                         selected = openInApp,
@@ -349,12 +392,13 @@ fun HotNewsSettingsScreen(onBack: () -> Unit) {
                         onSelect = { inApp ->
                             openInApp = inApp
                             HotNewsPrefs.setOpenInApp(context, inApp)
+                            onSettingChanged()
                         },
                     )
                 },
                 settingsCardScopeItem("hot-news-refresh-interval") {
                     SettingSegmentedRow(
-                        title = refreshTitle,
+                        title = stringResource(R.string.hot_news_refresh_title),
                         subtitle = refreshSubtitle,
                         items = refreshOptions,
                         selected = refreshMinutes,
@@ -362,12 +406,13 @@ fun HotNewsSettingsScreen(onBack: () -> Unit) {
                         onSelect = { minutes ->
                             refreshMinutes = minutes
                             HotNewsPrefs.setRefreshMinutes(context, minutes)
+                            onSettingChanged()
                         },
                     )
                 },
                 settingsCardScopeItem("hot-news-aggregate") {
                     MiuixNavigationRow(
-                        title = aggregateTitle,
+                        title = stringResource(R.string.hot_news_aggregate_title),
                         summary = aggregateSummary,
                         onClick = {
                             aggregateDraft = aggregateBases.joinToString("\n")
@@ -394,7 +439,7 @@ fun HotNewsSettingsScreen(onBack: () -> Unit) {
         onConfirm = {
             val url = feedUrl.trim()
             if (!url.startsWith("http://") && !url.startsWith("https://")) {
-                feedError = context.getString(R.string.hot_news_add_custom_invalid_url)
+                feedError = resources.getString(R.string.hot_news_add_custom_invalid_url)
             } else {
                 feedChecking = true
                 feedError = null
@@ -419,8 +464,8 @@ fun HotNewsSettingsScreen(onBack: () -> Unit) {
                     feedChecking = false
                     if (result.error != null || result.items.isEmpty()) {
                         val detail = result.error
-                            ?: context.getString(R.string.hot_news_add_custom_empty_feed)
-                        feedError = context.getString(R.string.hot_news_add_custom_failed, detail)
+                            ?: resources.getString(R.string.hot_news_add_custom_empty_feed)
+                        feedError = resources.getString(R.string.hot_news_add_custom_failed, detail)
                     } else {
                         HotNewsPrefs.addCustomSource(context, url, feedName)
                         customSources = HotNewsPrefs.customSources(context)

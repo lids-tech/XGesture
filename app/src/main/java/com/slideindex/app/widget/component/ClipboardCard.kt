@@ -118,6 +118,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -583,7 +584,7 @@ fun ClipboardCard(modifier: Modifier = Modifier) {
 @Composable
 private fun ClipboardCardContent(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    // 长按卡身起拖要用真 View（`View.startDragAndDrop`）；Compose 侧拿不到窗口句柄。
+    val resources = LocalResources.current
     val cardDragView = LocalView.current
     val scope = rememberCoroutineScope()
     val isDark = isSystemInDarkTheme()
@@ -777,16 +778,15 @@ private fun ClipboardCardContent(modifier: Modifier = Modifier) {
             add(
                 ClipboardItemMenuEntry.Action(
                     R.drawable.ic_iconoir_copy,
-                    context.getString(R.string.clipboard_card_menu_copy),
+                    resources.getString(R.string.clipboard_card_menu_copy),
                 ) {
                     copyClipboardEntry(context, target)
                 },
             )
             add(
-                // 标签就是「粘贴」两个字：本次改动不新增 string 资源（只动这几个文件）。
                 ClipboardItemMenuEntry.Action(
                     R.drawable.ic_iconoir_paste_clipboard,
-                    "粘贴",
+                    resources.getString(R.string.clipboard_card_menu_paste),
                 ) {
                     pasteClipboardEntry(context, target)
                 },
@@ -794,7 +794,7 @@ private fun ClipboardCardContent(modifier: Modifier = Modifier) {
             add(
                 ClipboardItemMenuEntry.Action(
                     R.drawable.ic_iconoir_share_android,
-                    context.getString(R.string.clipboard_card_menu_share),
+                    resources.getString(R.string.clipboard_card_menu_share),
                 ) {
                     shareClipboardEntry(context, target)
                 },
@@ -807,7 +807,7 @@ private fun ClipboardCardContent(modifier: Modifier = Modifier) {
                 add(
                     ClipboardItemMenuEntry.Action(
                         R.drawable.ic_iconoir_nav_arrow_right,
-                        context.getString(R.string.clipboard_card_menu_browser),
+                        resources.getString(R.string.clipboard_card_menu_browser),
                     ) {
                         openClipboardLink(context, link)
                     },
@@ -863,7 +863,7 @@ private fun ClipboardCardContent(modifier: Modifier = Modifier) {
                         runCatching { repo.delete(entry.id) }
                         Toast.makeText(
                             context,
-                            context.getString(R.string.clipboard_card_deleted_group, 1),
+                            resources.getQuantityString(R.plurals.clipboard_card_deleted_group, 1, 1),
                             Toast.LENGTH_SHORT,
                         ).show()
                     }
@@ -1020,7 +1020,9 @@ private fun ClipboardCardContent(modifier: Modifier = Modifier) {
                     ids.forEach { id -> runCatching { repo.delete(id) } }
                     Toast.makeText(
                         context,
-                        context.getString(R.string.clipboard_card_deleted_group, ids.size),
+                        resources.getQuantityString(
+                            R.plurals.clipboard_card_deleted_group, ids.size, ids.size,
+                        ),
                         Toast.LENGTH_SHORT,
                     ).show()
                 }
@@ -1085,7 +1087,9 @@ private fun ClipboardCardContent(modifier: Modifier = Modifier) {
                 // 多选：进入后卡头出现勾选框、底部出现批量操作条。搜索与多选互斥，
                 // 进入多选先退出搜索（否则键盘 + 勾选同时抢焦点）。
                 Text(
-                    text = if (selecting) "取消" else "多选",
+                    text = stringResource(
+                        if (selecting) R.string.clipboard_card_action_cancel else R.string.clipboard_card_action_multi_select,
+                    ),
                     color = if (selecting) scheme.primary else palette.subColor,
                     fontSize = 10.sp,
                     maxLines = 1,
@@ -1196,7 +1200,23 @@ private fun ClipboardCardContent(modifier: Modifier = Modifier) {
                                 modifier = Modifier.fillMaxSize(),
                             )
                         } else if (listStyle == ClipboardFloatListStyle.SINGLE_LINE) {
-                            // ── 单行样式：一条记录一行，不再两列瀑布流 ────────────────
+                            val startEntryDrag: (ClipboardEntry, ClipboardDragSnapshot?) -> Unit = { target, snapshot ->
+                                ClipboardItemMenuOverlayWindow.dismiss()
+                                actionBar.dismiss()
+                                WidgetPopupOverlayWindow.dismiss()
+                                if (ComponentFloatOverlayWindow.isShowing) {
+                                    ComponentFloatOverlayWindow.dismiss()
+                                }
+                                startClipboardEntryDrag(
+                                    view = cardDragView,
+                                    entry = target,
+                                    label = target.dragLabel(context),
+                                    snapshot = snapshot,
+                                ).also { started ->
+                                    if (!started) toast(R.string.history_drag_unsupported)
+                                }
+                            }
+                            // ── 单行样式：一条记录一行，支持长按 Drag&Drop + 右侧竖向三点跟手菜单 ──
                             androidx.compose.foundation.lazy.LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(bottom = 2.dp),
@@ -1211,6 +1231,7 @@ private fun ClipboardCardContent(modifier: Modifier = Modifier) {
                                         entry = entry,
                                         dateLabel = dateLabeller.label(entry.createdAtEpochMs),
                                         favorited = entry.id in favoriteIds,
+                                        actionBar = actionBar,
                                         selectionMode = selecting,
                                         selected = entry.id in selectedIds,
                                         onToggleSelected = {
@@ -1230,6 +1251,12 @@ private fun ClipboardCardContent(modifier: Modifier = Modifier) {
                                             ClipboardItemMenuOverlayWindow.dismiss()
                                             actionBar.show(target, actionsForEntry(target), anchorX)
                                         },
+                                        onBeginToolbarDrag = { target, anchorX ->
+                                            ClipboardItemMenuOverlayWindow.dismiss()
+                                            actionBar.beginDrag(target, actionsForEntry(target), anchorX)
+                                        },
+                                        onToolbarAction = handleEntryAction,
+                                        onDragStart = startEntryDrag,
                                     )
                                 }
                                 if (hasMore) {
@@ -1402,7 +1429,7 @@ private fun ClipboardCardContent(modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "已选 ${selectedIds.size} 项",
+                    text = stringResource(R.string.clipboard_card_selected_count, selectedIds.size),
                     color = scheme.onSurface,
                     fontSize = 10.sp,
                     maxLines = 1,
@@ -1685,19 +1712,19 @@ private fun ClipboardSingleLineRow(
     entry: ClipboardEntry,
     dateLabel: String,
     favorited: Boolean,
+    actionBar: ClipboardActionBarState,
     selectionMode: Boolean,
     selected: Boolean,
     onToggleSelected: () -> Unit,
     onOpen: (ClipboardEntry, Rect) -> Unit,
     onPreview: (ClipboardEntry) -> Unit,
     onShowToolbar: (ClipboardEntry, Float) -> Unit,
+    onBeginToolbarDrag: (ClipboardEntry, Float) -> Unit,
+    onToolbarAction: (ClipboardEntry, ClipboardAction) -> Unit,
+    onDragStart: (ClipboardEntry, ClipboardDragSnapshot?) -> Unit,
 ) {
     val scheme = MiuixTheme.colorScheme
-    val haptic = LocalHapticFeedback.current
-    val rowBounds = remember { mutableStateOf(Rect.Zero) }
-    val currentOpen by rememberUpdatedState(onOpen)
     val currentPreview by rememberUpdatedState(onPreview)
-    val currentShowToolbar by rememberUpdatedState(onShowToolbar)
     val hasImage = entry.hasImageContent()
     val bodyText = remember(entry) { entry.cardBodyText() }
     val typeLabel = stringResource(entry.cardTypeLabelRes())
@@ -1706,19 +1733,12 @@ private fun ClipboardSingleLineRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .onGloballyPositioned { rowBounds.value = it.boundsInWindow() }
-            .combinedClickable(
-                onClick = {
-                    if (selectionMode) onToggleSelected() else currentOpen(entry, rowBounds.value)
-                },
-                onLongClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    if (selectionMode) {
-                        onToggleSelected()
-                    } else {
-                        currentShowToolbar(entry, rowBounds.value.center.x)
-                    }
-                },
+            .clipboardEntrySurfaceGestures(
+                entry = entry,
+                selectionMode = selectionMode,
+                onToggleSelected = onToggleSelected,
+                onOpen = onOpen,
+                onDragStart = onDragStart,
             ),
         shape = ClipboardGroupShape,
         color = scheme.surfaceContainer.copy(alpha = 0.55f),
@@ -1778,16 +1798,17 @@ private fun ClipboardSingleLineRow(
                 maxLines = 1,
             )
             if (!selectionMode) {
-                Box(
-                    modifier = Modifier
-                        .size(17.dp)
-                        .clip(CircleShape)
-                        .clickable { currentShowToolbar(entry, rowBounds.value.center.x) }
-                        .semantics { contentDescription = moreDescription },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ClipboardMoreHorizGlyph(tint = scheme.onSurfaceVariantSummary)
-                }
+                Spacer(Modifier.width(2.dp))
+                ClipboardMoreMenuButton(
+                    entry = entry,
+                    actionBar = actionBar,
+                    moreDescription = moreDescription,
+                    vertical = true,
+                    buttonSize = 22.dp,
+                    onShowToolbar = onShowToolbar,
+                    onBeginToolbarDrag = onBeginToolbarDrag,
+                    onToolbarAction = onToolbarAction,
+                )
             }
         }
     }
@@ -1810,10 +1831,6 @@ private fun ClipboardEntryCard(
     onDragStart: (ClipboardEntry, ClipboardDragSnapshot?) -> Unit,
 ) {
     val scheme = MiuixTheme.colorScheme
-    val haptic = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-    // 拖影位图的圆角 / 细边 / 阴影都按屏幕像素算，组合期取一次密度。
-    val localDensity = LocalDensity.current
     val hasImage = entry.hasImageContent()
     val bodyText = remember(entry) { entry.cardBodyText() }
     val typeLabel = stringResource(entry.cardTypeLabelRes())
@@ -1821,88 +1838,15 @@ private fun ClipboardEntryCard(
     val pinnedDescription = stringResource(R.string.clipboard_card_action_pin_top)
     val favoriteDescription = stringResource(R.string.clipboard_card_action_favorite)
 
-    // 拖拽快照：卡身根布局自己录一层 graphics layer，长按瞬间取它的像素当拖影
-    // （字号 / 行高 / 缩略图 / 圆角全原样带走，不再按 dp 手绘一套）。
-    val snapshotLayer = rememberGraphicsLayer()
-    // 手指在卡内的落点：拖影的触摸点按它摆（菜单锚点用整张条目卡片的矩形，不用这个点）。
-    val pressPoint = remember { mutableStateOf(Offset.Zero) }
-
-    // 三点的窗口坐标：点击时的初始高亮、长按跟手时的 x 基准、下滑取消的 y 基准都从这里取。
-    val dotBounds = remember { mutableStateOf(Rect.Zero) }
-    // 本条目卡片在**窗口根**里的矩形（不是整张面板卡根）：点卡身的菜单锚点用它换算屏幕坐标。
-    val entryBounds = remember { mutableStateOf(Rect.Zero) }
-    // 手势协程的 key 不含回调：用最新引用，避免松手时执行到旧 lambda（旧的收藏 / 置顶快照）。
-    val currentShowToolbar by rememberUpdatedState(onShowToolbar)
-    val currentBeginToolbarDrag by rememberUpdatedState(onBeginToolbarDrag)
-    val currentToolbarAction by rememberUpdatedState(onToolbarAction)
-    val currentOpen by rememberUpdatedState(onOpen)
-    val currentDragStart by rememberUpdatedState(onDragStart)
-
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .onGloballyPositioned { entryBounds.value = it.boundsInWindow() }
-            .drawWithContent {
-                if (size.width > 0f && size.height > 0f) {
-                    // 录制前先铺一层**不透明**底色，再录卡片内容：卡片 Surface 本身是 55%
-                    // 半透明底，直接录会得到一张半透明拖影，贴到系统拖影层上就发灰。
-                    snapshotLayer.record(
-                        size = androidx.compose.ui.unit.IntSize(
-                            size.width.toInt(),
-                            size.height.toInt(),
-                        ),
-                    ) {
-                        drawRect(color = scheme.surfaceContainer.copy(alpha = 1f))
-                        this@drawWithContent.drawContent()
-                    }
-                    // 屏幕上仍按原来的玻璃观感画内容（不画录制层，避免卡片变成实心底）。
-                    drawContent()
-                } else {
-                    drawContent()
-                }
-            }
-            .pointerInput(entry.id) {
-                // 只观察、不消费：记下每次按下的落点（拖影触摸点 + 菜单锚点共用）。
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        event.changes
-                            .firstOrNull { it.changedToDownIgnoreConsumed() }
-                            ?.let { pressPoint.value = it.position }
-                    }
-                }
-            }
-            .combinedClickable(
-                onClick = {
-                    if (selectionMode) onToggleSelected() else currentOpen(entry, entryBounds.value)
-                },
-                onLongClick = {
-                    if (selectionMode) {
-                        // 多选态：长按也当勾选，不再起拖（拖拽会关掉浮窗，勾选就丢了）。
-                        onToggleSelected()
-                    } else {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        // 合成位图要等一帧，放协程里做；拿到后再起拖，预览与屏幕上的卡片一致。
-                        scope.launch {
-                            val snapshot = runCatching {
-                                val styled = buildClipboardDragShadowBitmap(
-                                    source = snapshotLayer.toImageBitmap(),
-                                    density = localDensity.density,
-                                    surfaceColor = scheme.surfaceContainer,
-                                    borderColor = scheme.onSurface.copy(alpha = 0.10f),
-                                )
-                                ClipboardDragSnapshot(
-                                    bitmap = styled.bitmap,
-                                    touchPoint = pressPoint.value + Offset(
-                                        styled.insetPx.toFloat(),
-                                        styled.insetPx.toFloat(),
-                                    ),
-                                )
-                            }.getOrNull()
-                            currentDragStart(entry, snapshot)
-                        }
-                    }
-                },
+            .clipboardEntrySurfaceGestures(
+                entry = entry,
+                selectionMode = selectionMode,
+                onToggleSelected = onToggleSelected,
+                onOpen = onOpen,
+                onDragStart = onDragStart,
             ),
         shape = ClipboardGroupShape,
         color = scheme.surfaceContainer.copy(alpha = 0.55f),
@@ -1948,72 +1892,16 @@ private fun ClipboardEntryCard(
                     )
                 }
                 if (!selectionMode) {
-                // 横向三点（⋯）：点 = 静态工具条；长按 = 跟手工具条（横移按比例切项 /
-                // 下滑 48dp 取消 / 松手执行）。两个入口展开的是**同一条**工具条。
-                Box(
-                    modifier = Modifier
-                        .size(17.dp)
-                        .clip(CircleShape)
-                        .onGloballyPositioned { dotBounds.value = it.boundsInWindow() }
-                        .pointerInput(entry.id) {
-                            val cancelPx = ClipboardActionCancelDp.dp.toPx()
-                            awaitPointerEventScope {
-                                var activePointer: PointerId? = null
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val down = event.changes.firstOrNull { it.changedToDownIgnoreConsumed() }
-                                    if (down != null && activePointer == null) {
-                                        activePointer = down.id
-                                        actionBar.notePress(dotBounds.value.topLeft + down.position)
-                                    }
-                                    val pointer = activePointer ?: continue
-                                    val change = event.changes.firstOrNull { it.id == pointer } ?: continue
-                                    if (actionBar.drag && actionBar.entry?.id == entry.id) {
-                                        // 跟手期间吞掉事件：既不让 pager / 瀑布流滚动，也不让卡片点击生效。
-                                        change.consume()
-                                        val previousHighlight = actionBar.highlight
-                                        val wasCancel = actionBar.cancel
-                                        actionBar.track(
-                                            windowPoint = dotBounds.value.topLeft + change.position,
-                                            cancelPx = cancelPx,
-                                        )
-                                        // 切一格一 tick；滑进取消态一次长按反馈；松手一次结束反馈。
-                                        if (actionBar.highlight != previousHighlight) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        }
-                                        if (!wasCancel && actionBar.cancel) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        }
-                                        if (!change.pressed) {
-                                            val action = actionBar.finish()
-                                            haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                                            activePointer = null
-                                            if (action != null) currentToolbarAction(entry, action)
-                                        }
-                                    } else if (!change.pressed) {
-                                        activePointer = null
-                                    }
-                                }
-                            }
-                        }
-                        .pointerInput(entry.id) {
-                            detectTapGestures(
-                                onTap = {
-                                    currentShowToolbar(entry, dotBounds.value.center.x)
-                                },
-                                onLongPress = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    currentBeginToolbarDrag(entry, dotBounds.value.center.x)
-                                },
-                            )
-                        }
-                        .semantics {
-                            contentDescription = moreDescription
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ClipboardMoreHorizGlyph(tint = scheme.onSurfaceVariantSummary)
-                }
+                    ClipboardMoreMenuButton(
+                        entry = entry,
+                        actionBar = actionBar,
+                        moreDescription = moreDescription,
+                        vertical = false,
+                        buttonSize = 17.dp,
+                        onShowToolbar = onShowToolbar,
+                        onBeginToolbarDrag = onBeginToolbarDrag,
+                        onToolbarAction = onToolbarAction,
+                    )
                 }
             }
 
@@ -2138,6 +2026,197 @@ private fun ClipboardMoreHorizGlyph(
     }
 }
 
+@Composable
+private fun ClipboardMoreVertGlyph(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        repeat(3) {
+            Box(
+                modifier = Modifier
+                    .size(2.6.dp)
+                    .clip(CircleShape)
+                    .background(tint),
+            )
+        }
+    }
+}
+
+/**
+ * 单行条目与瀑布流卡片共用的点按 / 长按 Drag&Drop 交互修饰符。
+ */
+@Composable
+private fun Modifier.clipboardEntrySurfaceGestures(
+    entry: ClipboardEntry,
+    selectionMode: Boolean,
+    onToggleSelected: () -> Unit,
+    onOpen: (ClipboardEntry, Rect) -> Unit,
+    onDragStart: (ClipboardEntry, ClipboardDragSnapshot?) -> Unit,
+): Modifier {
+    val scheme = MiuixTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val localDensity = LocalDensity.current
+    val snapshotLayer = rememberGraphicsLayer()
+    val pressPoint = remember { mutableStateOf(Offset.Zero) }
+    val entryBounds = remember { mutableStateOf(Rect.Zero) }
+    val currentOpen by rememberUpdatedState(onOpen)
+    val currentDragStart by rememberUpdatedState(onDragStart)
+
+    return this
+        .onGloballyPositioned { entryBounds.value = it.boundsInWindow() }
+        .drawWithContent {
+            if (size.width > 0f && size.height > 0f) {
+                snapshotLayer.record(
+                    size = androidx.compose.ui.unit.IntSize(
+                        size.width.toInt(),
+                        size.height.toInt(),
+                    ),
+                ) {
+                    drawRect(color = scheme.surfaceContainer.copy(alpha = 1f))
+                    this@drawWithContent.drawContent()
+                }
+                drawContent()
+            } else {
+                drawContent()
+            }
+        }
+        .pointerInput(entry.id) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes
+                        .firstOrNull { it.changedToDownIgnoreConsumed() }
+                        ?.let { pressPoint.value = it.position }
+                }
+            }
+        }
+        .combinedClickable(
+            onClick = {
+                if (selectionMode) onToggleSelected() else currentOpen(entry, entryBounds.value)
+            },
+            onLongClick = {
+                if (selectionMode) {
+                    onToggleSelected()
+                } else {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    scope.launch {
+                        val snapshot = runCatching {
+                            val styled = buildClipboardDragShadowBitmap(
+                                source = snapshotLayer.toImageBitmap(),
+                                density = localDensity.density,
+                                surfaceColor = scheme.surfaceContainer,
+                                borderColor = scheme.onSurface.copy(alpha = 0.10f),
+                            )
+                            ClipboardDragSnapshot(
+                                bitmap = styled.bitmap,
+                                touchPoint = pressPoint.value + Offset(
+                                    styled.insetPx.toFloat(),
+                                    styled.insetPx.toFloat(),
+                                ),
+                            )
+                        }.getOrNull()
+                        currentDragStart(entry, snapshot)
+                    }
+                }
+            },
+        )
+}
+
+/**
+ * 剪贴板条目三点按钮（支持横/竖三点，点击静态工具条 + 长按跟手滑动工具条）。
+ */
+@Composable
+private fun ClipboardMoreMenuButton(
+    entry: ClipboardEntry,
+    actionBar: ClipboardActionBarState,
+    moreDescription: String,
+    vertical: Boolean,
+    buttonSize: androidx.compose.ui.unit.Dp,
+    onShowToolbar: (ClipboardEntry, Float) -> Unit,
+    onBeginToolbarDrag: (ClipboardEntry, Float) -> Unit,
+    onToolbarAction: (ClipboardEntry, ClipboardAction) -> Unit,
+) {
+    val scheme = MiuixTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
+    val dotBounds = remember { mutableStateOf(Rect.Zero) }
+    val currentShowToolbar by rememberUpdatedState(onShowToolbar)
+    val currentBeginToolbarDrag by rememberUpdatedState(onBeginToolbarDrag)
+    val currentToolbarAction by rememberUpdatedState(onToolbarAction)
+
+    Box(
+        modifier = Modifier
+            .size(buttonSize)
+            .clip(CircleShape)
+            .onGloballyPositioned { dotBounds.value = it.boundsInWindow() }
+            .pointerInput(entry.id) {
+                val cancelPx = ClipboardActionCancelDp.dp.toPx()
+                awaitPointerEventScope {
+                    var activePointer: PointerId? = null
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val down = event.changes.firstOrNull { it.changedToDownIgnoreConsumed() }
+                        if (down != null && activePointer == null) {
+                            activePointer = down.id
+                            actionBar.notePress(dotBounds.value.topLeft + down.position)
+                        }
+                        val pointer = activePointer ?: continue
+                        val change = event.changes.firstOrNull { it.id == pointer } ?: continue
+                        if (actionBar.drag && actionBar.entry?.id == entry.id) {
+                            change.consume()
+                            val previousHighlight = actionBar.highlight
+                            val wasCancel = actionBar.cancel
+                            actionBar.track(
+                                windowPoint = dotBounds.value.topLeft + change.position,
+                                cancelPx = cancelPx,
+                            )
+                            if (actionBar.highlight != previousHighlight) {
+                                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            }
+                            if (!wasCancel && actionBar.cancel) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                            if (!change.pressed) {
+                                val action = actionBar.finish()
+                                haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                                activePointer = null
+                                if (action != null) currentToolbarAction(entry, action)
+                            }
+                        } else if (!change.pressed) {
+                            activePointer = null
+                        }
+                    }
+                }
+            }
+            .pointerInput(entry.id) {
+                detectTapGestures(
+                    onTap = {
+                        currentShowToolbar(entry, dotBounds.value.center.x)
+                    },
+                    onLongPress = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        currentBeginToolbarDrag(entry, dotBounds.value.center.x)
+                    },
+                )
+            }
+            .semantics {
+                contentDescription = moreDescription
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (vertical) {
+            ClipboardMoreVertGlyph(tint = scheme.onSurfaceVariantSummary)
+        } else {
+            ClipboardMoreHorizGlyph(tint = scheme.onSurfaceVariantSummary)
+        }
+    }
+}
+
 /**
  * 多选态的勾选框：与卡头其它小图标同尺寸（17dp 触点 / 16dp iconoir）。
  *
@@ -2150,12 +2229,15 @@ private fun ClipboardSelectionCheck(
     onClick: () -> Unit,
 ) {
     val scheme = MiuixTheme.colorScheme
+    val selectionCd = stringResource(
+        if (selected) R.string.clipboard_card_unselect else R.string.clipboard_card_select,
+    )
     Box(
         modifier = Modifier
             .size(17.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick)
-            .semantics { contentDescription = if (selected) "取消选择" else "选择" },
+            .semantics { contentDescription = selectionCd },
         contentAlignment = Alignment.Center,
     ) {
         Icon(

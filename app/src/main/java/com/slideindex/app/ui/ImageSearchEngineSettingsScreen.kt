@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -88,6 +89,7 @@ fun ImageSearchEngineSettingsScreen(
     var showJsonImport by remember { mutableStateOf(false) }
     var showDataManagementSheet by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val resources = LocalResources.current
 
     val openDataDocumentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -97,12 +99,20 @@ fun ImageSearchEngineSettingsScreen(
                 context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
             }.getOrNull()
             if (raw.isNullOrBlank()) {
-                Toast.makeText(context, "读取文件失败", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    resources.getString(R.string.image_search_engine_settings_screen_read_file_failed),
+                    Toast.LENGTH_SHORT,
+                ).show()
             } else {
                 runCatching { SearchEngineImporter.parseJsonText(raw) }
                     .onSuccess { onImportParsed(it) }
                     .onFailure {
-                        Toast.makeText(context, "未找到可导入的分享目标", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            resources.getString(R.string.image_search_engine_settings_screen_no_import_target),
+                            Toast.LENGTH_SHORT,
+                        ).show()
                     }
             }
         }
@@ -120,7 +130,11 @@ fun ImageSearchEngineSettingsScreen(
             }.getOrDefault(false)
             Toast.makeText(
                 context,
-                if (ok) "备份已保存" else "保存失败",
+                if (ok) {
+                    resources.getString(R.string.image_search_engine_settings_screen_backup_saved)
+                } else {
+                    resources.getString(R.string.image_search_engine_settings_screen_save_failed)
+                },
                 Toast.LENGTH_SHORT,
             ).show()
         }

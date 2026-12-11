@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -72,6 +73,7 @@ fun LinkDispatchHistoryScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
 
@@ -101,7 +103,7 @@ fun LinkDispatchHistoryScreen(
                 MiuixTopBarIconButton(onClick = { showClearDialog = true }) {
                     MiuixSymbolIcon(
                         icon = MiuixIcons.Symbol.Delete.at(305f),
-                        contentDescription = "清空记录",
+                        contentDescription = stringResource(R.string.link_dispatch_history_clear_title),
                         tint = MiuixTheme.colorScheme.error,
                     )
                 }
@@ -118,7 +120,7 @@ fun LinkDispatchHistoryScreen(
                 MiuixLabeledTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    label = "搜索网址、规则名称或目标应用",
+                    label = stringResource(R.string.link_dispatch_history_search_hint),
                     useLabelAsPlaceholder = false,
                     singleLine = true,
                 )
@@ -135,7 +137,7 @@ fun LinkDispatchHistoryScreen(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         MiuixText(
-                            text = if (searchQuery.isNotBlank()) "没有匹配的记录" else "暂无链接跳转记录",
+                            text = if (searchQuery.isNotBlank()) stringResource(R.string.link_dispatch_history_no_matches) else stringResource(R.string.link_dispatch_history_empty),
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
@@ -155,7 +157,7 @@ fun LinkDispatchHistoryScreen(
                     ) {
                         BasicComponent(
                             modifier = Modifier.fillMaxWidth(),
-                            title = item.matchedRuleName ?: "系统默认打开",
+                            title = item.matchedRuleName ?: stringResource(R.string.link_dispatch_history_default_open),
                             summary = "${dateFormat.format(Date(item.timestamp))}\n${item.rawUrl}",
                             startAction = if (!item.targetPackage.isNullOrBlank()) {
                                 {
@@ -166,8 +168,8 @@ fun LinkDispatchHistoryScreen(
                             } else null,
                             endActions = {
                                 val chipText = when {
-                                    item.steps.size > 1 -> "${item.steps.size} 跳"
-                                    item.isReDispatch -> "重分发"
+                                    item.steps.size > 1 -> stringResource(R.string.link_dispatch_steps_count, item.steps.size)
+                                    item.isReDispatch -> stringResource(R.string.link_dispatch_history_redispatch)
                                     else -> null
                                 }
                                 if (chipText != null) {
@@ -198,7 +200,7 @@ fun LinkDispatchHistoryScreen(
     if (detail != null) {
         MiuixBottomSheet(
             show = true,
-            title = "跳转详情",
+            title = stringResource(R.string.link_dispatch_history_detail_title),
             onDismissRequest = { selectedItemForDetail = null },
         ) {
             Column(
@@ -209,7 +211,7 @@ fun LinkDispatchHistoryScreen(
             ) {
                 // 原始网址
                 Column {
-                    MiuixText(text = "原始网址", style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    MiuixText(text = stringResource(R.string.link_dispatch_history_raw_url), style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -224,7 +226,7 @@ fun LinkDispatchHistoryScreen(
                 // 桥接链路：下一跳的输入就是上一跳的产物，末跳产物取 finalUrl
                 if (detail.steps.size > 1) {
                     Column {
-                        MiuixText(text = "跳转链路", style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                        MiuixText(text = stringResource(R.string.link_dispatch_redirect_chain), style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -257,7 +259,7 @@ fun LinkDispatchHistoryScreen(
                 // 最终跳转目标
                 if (detail.finalUrl != detail.rawUrl) {
                     Column {
-                        MiuixText(text = "解析后最终地址", style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                        MiuixText(text = stringResource(R.string.link_dispatch_history_final_url), style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -292,13 +294,13 @@ fun LinkDispatchHistoryScreen(
                         role = GlassDialogButtonRole.Normal,
                         onClick = {
                             clipboardManager.setText(AnnotatedString(detail.finalUrl))
-                            Toast.makeText(context, "网址已复制", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, resources.getString(R.string.link_dispatch_history_url_copied), Toast.LENGTH_SHORT).show()
                             selectedItemForDetail = null
                         },
                         modifier = Modifier.weight(1f),
                     ) {
                         MiuixText(
-                            text = "复制网址",
+                            text = stringResource(R.string.link_dispatch_history_copy_url),
                             style = MiuixTheme.textStyles.button,
                             maxLines = 1,
                         )
@@ -320,7 +322,7 @@ fun LinkDispatchHistoryScreen(
                         modifier = Modifier.weight(1f),
                     ) {
                         MiuixText(
-                            text = "重新打开",
+                            text = stringResource(R.string.link_dispatch_history_reopen),
                             style = MiuixTheme.textStyles.button,
                             maxLines = 1,
                         )
@@ -333,16 +335,16 @@ fun LinkDispatchHistoryScreen(
     // 清空确认弹窗
     MiuixConfirmDialog(
         show = showClearDialog,
-        title = "清空记录",
-        message = "确定要清空所有跳转历史记录吗？",
+        title = stringResource(R.string.link_dispatch_history_clear_title),
+        message = stringResource(R.string.link_dispatch_history_clear_message),
         onDismissRequest = { showClearDialog = false },
-        confirmText = "清空",
-        dismissText = "取消",
+        confirmText = stringResource(R.string.link_dispatch_history_clear_action),
+        dismissText = stringResource(R.string.link_dispatch_history_cancel),
         onConfirm = {
             showClearDialog = false
             scope.launch {
                 LinkDispatchHistoryRepository.clearHistory(context)
-                Toast.makeText(context, "历史记录已清空", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resources.getString(R.string.link_dispatch_history_cleared), Toast.LENGTH_SHORT).show()
             }
         },
     )
