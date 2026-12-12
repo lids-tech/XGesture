@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.slideindex.app.R
+import com.slideindex.app.launcher.QuickLauncherPanelDefaults
 import com.slideindex.app.ui.SymbolsIcon
 import com.slideindex.app.ui.miuix.CardSegment
 import com.slideindex.app.ui.miuix.LocalMiuixScreenBackdrop
@@ -63,7 +64,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 小组件面板列表：和快速启动器 / 快捷轮盘一样，先列表、再进编辑。
  *
  * 以前 `WidgetPanel` 这条导航直接进编辑器，多面板只能在编辑器里用页签切；
- * 排序也只能靠"新建顺序"。这里补上列表 + 拖动排序 + 新建 + 长按管理（编辑 / 删除），
+ * 排序也只能靠"新建顺序"。这里补上列表 + 拖动排序 + 新建 + 长按管理（编辑 / 复制 / 删除），
  * 交互与快速启动器 / 快捷轮盘列表一致。
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -74,10 +75,11 @@ fun WidgetPanelListScreen(
     onCreate: () -> Unit,
     onOpen: (Long) -> Unit,
     onReorder: (List<WidgetPanelPage>) -> Unit,
+    onDuplicate: (Long) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
-    // 长按卡片：弹锚在手指位置的玻璃菜单（编辑 / 删除）。保留最后一次目标/锚点，
+    // 长按卡片：弹锚在手指位置的玻璃菜单（编辑 / 复制 / 删除）。保留最后一次目标/锚点，
     // 关闭时先播完退场动画再移除（与快速启动器列表同一套做法）。
     var menuTarget by remember { mutableStateOf<WidgetPanelPage?>(null) }
     var lastMenuTarget by remember { mutableStateOf<WidgetPanelPage?>(null) }
@@ -256,6 +258,11 @@ fun WidgetPanelListScreen(
                 DropdownItem(
                     text = stringResource(R.string.widget_panel_edit),
                     onClick = { onOpen(target.id) },
+                ),
+                DropdownItem(
+                    text = stringResource(R.string.quick_launcher_panel_duplicate),
+                    enabled = displayPages.size < QuickLauncherPanelDefaults.MAX_PANELS,
+                    onClick = { onDuplicate(target.id) },
                 ),
                 DropdownItem(
                     text = stringResource(R.string.widget_panel_delete),

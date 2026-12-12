@@ -1,6 +1,7 @@
 package com.slideindex.app.ui.navigation
 
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import top.yukonga.miuix.kmp.nav.core.NavEntryBuilder
@@ -13,6 +14,7 @@ fun NavEntryBuilder.widgetPanelNavEntries(ctx: MainNavContext) {
     hiltEntry<AppNavKey.WidgetPanel> {
         val viewModel: WidgetPanelEditorViewModel = hiltViewModel()
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+        val context = LocalContext.current
         WidgetPanelListScreen(
             pages = uiState.pages,
             onBack = { ctx.navigateBackTo(AppNavKey.ExtensionHub) },
@@ -25,6 +27,13 @@ fun NavEntryBuilder.widgetPanelNavEntries(ctx: MainNavContext) {
             },
             onOpen = { pageId -> ctx.navigate(AppNavKey.WidgetPanelEdit(pageId)) },
             onReorder = { pages -> viewModel.setPages(pages) },
+            onDuplicate = { pageId ->
+                val index = uiState.pages.indexOfFirst { it.id == pageId }
+                if (index >= 0) {
+                    WidgetPanelMutator.duplicatePage(context, uiState.pages, index)
+                        ?.let { viewModel.setPages(it) }
+                }
+            },
             onDelete = { pageId ->
                 val index = uiState.pages.indexOfFirst { it.id == pageId }
                 if (index >= 0) {
