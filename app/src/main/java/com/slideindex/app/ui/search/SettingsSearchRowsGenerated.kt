@@ -141,6 +141,7 @@ internal val SettingsSearchRowsFromSource: Map<AppNavKey, List<Int>> = mapOf(
         R.string.float_ball_pick_merge_links,
         R.string.float_ball_pick_auto_select_all,
         R.string.float_ball_pick_copy_dismiss_panel,
+        R.string.float_ball_pick_clear_selection_on_copy,
         R.string.float_ball_pick_text_first_panel,
         R.string.float_ball_pick_search_grid_state_title,
         R.string.float_ball_pick_haptic_enabled,
@@ -707,6 +708,7 @@ internal val SettingsSearchRowsFromSource: Map<AppNavKey, List<Int>> = mapOf(
         R.string.freezer_import_frozen_apps,
     ),
     AppNavKey.ExtensionHub to listOf(
+        R.string.hot_news_title,
         R.string.drag_drop_flow_title,
         R.string.link_dispatch_title,
         R.string.extension_freezer_title,

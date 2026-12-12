@@ -56,12 +56,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -75,6 +77,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.slideindex.app.R
+import com.slideindex.app.widget.component.RegisterWidgetScrollProbe
+import com.slideindex.app.widget.component.RegionScrollProbe
+import com.slideindex.app.widget.component.WidgetScrollArea
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -106,9 +111,14 @@ fun AppLauncherCard(
     val density = LocalDensity.current
     val isDark = isSystemInDarkTheme()
 
+    // 有窗口模糊时才是「压在毛玻璃上的半透明」；模糊关闭 / 系统不支持 / 面板与预览宿主
+    // 里 hasWindowBlur = false，卡片必须自己兜成不透明实色（窗口层只剩一层 opacityPercent
+    // 的 tint，半透明底会直接透出后面的应用）。
     val surfaceColor = when {
-        isDark -> Color(0x521E2026)
-        else -> Color(0x48F4F6FA)
+        hasWindowBlur && isDark -> Color(0x521E2026)
+        hasWindowBlur -> Color(0x48F4F6FA)
+        isDark -> Color(0xFF1E2026)
+        else -> Color(0xFFF4F6FA)
     }
     val borderColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.65f)
     val dialogSurfaceColor = if (isDark) Color(0xFF282A2F) else Color(0xFFFFFFFF)
@@ -216,6 +226,39 @@ fun AppLauncherCard(
             1 to LazyListState(),
             2 to LazyListState(),
         )
+    }
+
+    // ── 与外层面板协商滑动权（契约见 WidgetScrollProbe）──────────────────────────
+    // 横向：Tab pager 是「假无限翻页」（3 × 1000 页），没有可交棒的边界；一旦认领，
+    // 面板在整张卡片上就永远翻不了页。因此面板里横向一律让给面板，切 Tab 用顶部 Tab 条
+    // （独立悬浮窗没有面板翻页，横滑仍然可用）。
+    // 纵向：当前 Tab 的列表滚到头后，若是「下拉展开最近应用」或「上推收起」，这一下仍归卡片。
+    var pagerBounds by remember { mutableStateOf(Rect.Zero) }
+    val pullOpensDrawer = config.recentDrawerMode != AppLauncherPrefs.RECENT_DRAWER_OFF
+    RegisterWidgetScrollProbe(pullOpensDrawer) {
+        RegionScrollProbe {
+            listOf(
+                WidgetScrollArea(
+                    horizontal = false,
+                    bounds = { pagerBounds },
+                    canScrollBackward = {
+                        val state = listStates[pagerState.currentPage % tabs.size]
+                        if (state?.canScrollBackward == true) {
+                            true
+                        } else {
+                            // 列表已在顶部：这一下会用来下拉展开「最近应用」抽屉（仅应用 Tab、无搜索、抽屉未展开）。
+                            state?.canScrollBackward == false && pullOpensDrawer &&
+                                !recentDrawerExpanded &&
+                                tabs[pagerState.currentPage % tabs.size] == AppLauncherPrefs.TAB_APPS &&
+                                searchTokens.isEmpty()
+                        }
+                    },
+                    canScrollForward = {
+                        listStates[pagerState.currentPage % tabs.size]?.canScrollForward == true
+                    },
+                ),
+            )
+        }
     }
 
     var capsuleState by remember { mutableStateOf<QuickCapsuleMenuState?>(null) }
@@ -423,6 +466,7 @@ fun AppLauncherCard(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .onGloballyPositioned { pagerBounds = it.boundsInRoot() }
                     .nestedScroll(nestedScrollConnection),
             ) { page ->
                 val tab = tabs[page % tabs.size]

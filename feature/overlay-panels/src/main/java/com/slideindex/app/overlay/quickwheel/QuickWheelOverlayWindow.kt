@@ -402,6 +402,7 @@ object QuickWheelOverlayWindow {
                                 onDismiss = { dismissForSession(mySession) },
                                 externalTracking = externalTracking,
                                 showCenter = showCenter,
+                                showSecondaryDots = !editorWheel.hideSecondaryDots,
                                 adaptive = adaptive,
                                 secondaryAdaptive = secondaryAdaptive,
                                 primarySectorMaskOverride = primarySectorMaskOverride,

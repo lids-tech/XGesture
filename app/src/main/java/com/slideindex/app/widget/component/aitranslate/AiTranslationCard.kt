@@ -59,9 +59,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -82,6 +85,9 @@ import com.slideindex.app.translate.overlay.TranslateTextDragShadowBuilder
 import com.slideindex.app.translate.overlay.labelRes
 import com.slideindex.app.translate.overlay.sourceLabelRes
 import com.slideindex.app.widget.component.LocalComponentFloatWindowBlur
+import com.slideindex.app.widget.component.RegisterWidgetScrollProbe
+import com.slideindex.app.widget.component.RegionScrollProbe
+import com.slideindex.app.widget.component.WidgetScrollArea
 import kotlinx.coroutines.launch
 
 private enum class LanguageMenuTarget {
@@ -134,10 +140,11 @@ fun AiTranslationCard(
 
     val outerShape = RoundedCornerShape(18.dp)
     val outerBorder = if (dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.65f)
+    // 模糊不可用时走不透明实色：窗口层只剩一层 tint，半透明底会透出后面的应用。
     val containerBg = when {
         isFloatBlurred -> Color.Transparent
-        dark -> Color(0xCC1E222B)
-        else -> Color(0xE6EEF1F8)
+        dark -> Color(0xFF1E222B)
+        else -> Color(0xFFEEF1F8)
     }
     val boxBg = if (dark) Color(0xFF282D38) else Color(0xFFF6F7FB)
     val chipBg = if (dark) Color(0xFF313746) else Color.White
@@ -508,6 +515,23 @@ fun AiTranslationCard(
             }
         }
 
+        // 与外层面板协商滑动权（契约见 WidgetScrollProbe）：整张卡只有结果区可纵向滚动，
+        // 滚到边界就把面板整页滚动交还；横向没有卡片内滚动，翻页一律归面板。
+        var resultBounds by remember { mutableStateOf(Rect.Zero) }
+        val resultScroll = rememberScrollState()
+        RegisterWidgetScrollProbe {
+            RegionScrollProbe {
+                listOf(
+                    WidgetScrollArea(
+                        horizontal = false,
+                        bounds = { resultBounds },
+                        canScrollBackward = { resultScroll.canScrollBackward },
+                        canScrollForward = { resultScroll.canScrollForward },
+                    ),
+                )
+            }
+        }
+
         // 结果区：loading → errorText → empty → result
         Box(
             modifier = Modifier
@@ -516,6 +540,7 @@ fun AiTranslationCard(
                 .heightIn(min = 54.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(boxBg)
+                .onGloballyPositioned { resultBounds = it.boundsInRoot() }
                 .pointerInput(result, loading, errorText) {
                     detectTapGestures(
                         onLongPress = {
@@ -538,7 +563,6 @@ fun AiTranslationCard(
                 }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
-            val resultScroll = rememberScrollState()
             when {
                 loading -> {
                     Text(

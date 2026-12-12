@@ -57,6 +57,17 @@ class SettingsSearchIndexTest {
     }
 
     @Test
+    fun `shared-key pages get unique result keys`() {
+        // 「内」同时命中「内置动作」与「应用内直达」（都落 ActionCenter）：
+        // 列表 key 必须带标题，否则 LazyColumn 抛重复 key（2026-12-11 真机崩溃）。
+        val results = buildSettingsSearchResults(rankSettingsSearch(items, "内"))
+        val shared = results.pageHits.groupBy { it.page.key }.filterValues { it.size > 1 }
+        assertTrue("查询「内」应命中共用同一路由的多个页面", shared.isNotEmpty())
+        val keys = results.pageHits.map { settingsSearchPageItemKey(it) }
+        assertEquals("页面命中 key 重复", keys.size, keys.distinct().size)
+    }
+
+    @Test
     fun `titles are not blank`() {
         val blank = items.filter { it.title.isBlank() || it.pageTitle.isBlank() }
         assertTrue("存在空标题的索引项：$blank", blank.isEmpty())
@@ -86,7 +97,7 @@ class SettingsSearchIndexTest {
     @Test
     fun `row counts stay stable`() {
         val total = SettingsSearchIndex.pages.sumOf { it.rows.size }
-        assertEquals("索引总行数变了：有意的增删请更新这个快照", 658, total)
+        assertEquals("索引总行数变了：有意的增删请更新这个快照", 664, total)
 
         val byTab = SettingsSearchIndex.pages
             .groupingBy { it.tab }
@@ -94,10 +105,13 @@ class SettingsSearchIndexTest {
         assertEquals(
             "各 tab 行数变了：有意的增删请更新这个快照",
             mapOf(
-                MainBottomNavDestination.Home to 393,
+                // 2026-12-11：7 个内置组件搜索统一落库组件页——热点 4 行、通知 2 行、运行 4 行
+                // 经 rowsKey 挂 Library；热点设置页条目保留（Home，4 行重复计）；HotNews 页移出索引；
+                // 扩展 hub 新增热点入口行 +1（Extension）。
+                MainBottomNavDestination.Home to 368,
                 MainBottomNavDestination.Shake to 38,
-                MainBottomNavDestination.Library to 1,
-                MainBottomNavDestination.Extension to 226,
+                MainBottomNavDestination.Library to 31,
+                MainBottomNavDestination.Extension to 227,
             ),
             byTab,
         )

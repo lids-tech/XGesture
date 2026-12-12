@@ -1334,6 +1334,10 @@ class OverlaySettingsMutator @Inject constructor(
         it[SettingsPreferenceKeys.FLOAT_BALL_PICK_COPY_DISMISS_PANEL] = enabled
     }
 
+    suspend fun setFloatBallPickClearSelectionOnCopy(enabled: Boolean) = editor.edit {
+        it[SettingsPreferenceKeys.FLOAT_BALL_PICK_CLEAR_SELECTION_ON_COPY] = enabled
+    }
+
     suspend fun setFloatBallPickCopyButtonPosition(position: PickResultCopyButtonPosition) = editor.edit {
         it[SettingsPreferenceKeys.FLOAT_BALL_PICK_COPY_BUTTON_POSITION] = position.storageKey
     }

@@ -1221,7 +1221,9 @@
     <string name="float_ball_pick_merge_links">Объединять ссылки при разбивке на слова</string>
     <string name="float_ball_pick_merge_links_desc">URL или ссылка считается одним блоком: одно нажатие выделяет адрес целиком. Если выключить, ссылка делится по двоеточию, косой черте и точке. Долгое нажатие разбивает блок на символы.</string>
     <string name="float_ball_pick_copy_dismiss_panel">Закрывать панель после копирования</string>
-    <string name="float_ball_pick_copy_dismiss_panel_desc">Если включено, нажатие «Копировать выделенное» закрывает панель выделения; копирование долгим нажатием оставляет панель открытой</string>
+    <string name="float_ball_pick_copy_dismiss_panel_desc">Вкл.: копирование касанием закрывает панель, долгим нажатием — оставляет открытой. Выкл.: касание оставляет панель, долгое нажатие закрывает</string>
+    <string name="float_ball_pick_clear_selection_on_copy">Снимать выделение после копирования</string>
+    <string name="float_ball_pick_clear_selection_on_copy_desc">Если после копирования панель остаётся открытой, выделение сбрасывается — можно сразу выбирать следующий фрагмент</string>
     <string name="float_ball_pick_copy_button_position">Положение кнопки копирования</string>
     <string name="float_ball_pick_copy_button_position_left">Слева</string>
     <string name="float_ball_pick_copy_button_position_right">Справа</string>
@@ -1963,6 +1965,7 @@
     <string name="gesture_action_volume_panel">Панель расширения</string>
     <string name="gesture_action_volume_panel_desc">Всплывающая панель яркости, будильника, уведомлений, звонков и медиагромкости</string>
     <string name="volume_panel_brightness">Яркость</string>
+    <string name="expand_panel_brightness_permission_needed">Для переключения автояркости нужно разрешение «Изменение системных настроек»</string>
     <string name="volume_panel_alarm">Будильник</string>
     <string name="volume_panel_notification">Уведомления</string>
     <string name="volume_panel_ring">Звонки</string>
@@ -2240,6 +2243,7 @@
     <string name="expand_panel_shortcut_add">Добавить ярлык</string>
     <string name="expand_panel_shortcut_pick">Выбрать приложение</string>
     <string name="expand_panel_edit_hint">Редактирование: нажмите на слот для изменения, на − для удаления; долгое нажатие на пустое место — выход</string>
+    <string name="expand_panel_slots_downgrade_warning">Слотов больше 8: редактирование слотов в старой версии потеряет приложения с 9-го</string>
     <string name="expand_panel_clear_slot">Очистить этот слот</string>
     <string name="expand_panel_editing_slot">Изменение слота %1$d · %2$s</string>
     <string name="expand_panel_slot_add_label">Добавить</string>
@@ -5140,6 +5144,8 @@
     <string name="quick_wheel_name_hint">Имя колеса</string>
     <string name="quick_wheel_long_press_time">Время долгого нажатия</string>
     <string name="quick_wheel_long_press_time_desc">Сколько удерживать контейнер, чтобы сработало длинное действие и раскрылся второй уровень</string>
+    <string name="quick_wheel_hide_secondary_dots">Скрыть красные точки второго уровня</string>
+    <string name="quick_wheel_hide_secondary_dots_desc">Скрывает красную точку на контейнерах, открывающих второй уровень, для более чистого вида. В режиме редактирования точки остаются.</string>
     <string name="quick_wheel_backdrop_blur">Размытие фона</string>
     <string name="quick_wheel_backdrop_blur_desc">Сила размытия; при отключённом межоконном размытии остаётся только оттенок</string>
     <string name="quick_wheel_backdrop_tint">Тон фона</string>
@@ -5727,6 +5733,10 @@
     <string name="widget_panel_follow_global_title">Следовать глобальному материалу</string>
     <string name="widget_panel_hub_subtitle">Несколько панелей, перетащите для сортировки</string>
     <string name="widget_panel_list_subtitle">Выберите панель для редактирования или создайте новую</string>
+    <string name="widget_panel_edit">Изменить</string>
+    <string name="widget_panel_manage">Управление</string>
+    <string name="widget_panel_delete">Удалить панель</string>
+    <string name="widget_panel_delete_confirm_named">Удалить «%1$s»? Жесты, привязанные к этой панели, будут открывать первую оставшуюся панель.</string>
     <string name="widget_tab_widgets">Виджеты</string>
     <string name="countdown_keep_screen_on_channel">Экран включён</string>
     <string name="countdown_keep_screen_on_title">Экран остаётся включённым</string>

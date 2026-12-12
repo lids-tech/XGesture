@@ -61,7 +61,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -108,12 +107,6 @@ import kotlinx.coroutines.launch
 
 private val AccentFallback = Color(0xFF4C6EF5)
 private val FavoriteHeartColor = Color(0xFFE53935)
-
-internal val HOT_NEWS_SCROLL_PROBE_TAG: Int = "hot_news_scroll_probe".hashCode()
-
-internal interface HotNewsScrollProbe {
-    fun canScroll(x: Float, y: Float, axis: Int, delta: Float): Boolean
-}
 
 private data class HotNewsCardPalette(
     val isDark: Boolean,
@@ -166,8 +159,12 @@ private fun hotNewsCardPalette(
     if (isDark) {
         HotNewsCardPalette(
             isDark = true,
-            outerContainer = (if (hasWindowBlur) Color(0x521E2026) else Color(0xB81E2026))
-                .withHotNewsMaterialOpacity(materialOpacityFactor),
+            // 模糊不可用时卡片自己兜成不透明实色；此时不能再乘材质不透明度，否则又变回半透明。
+            outerContainer = if (hasWindowBlur) {
+                Color(0x521E2026).withHotNewsMaterialOpacity(materialOpacityFactor)
+            } else {
+                Color(0xFF1E2026)
+            },
             outerBorder = Color(0x3DFFFFFF),
             innerCardBg = Color(0x9E252830).withHotNewsMaterialOpacity(materialOpacityFactor),
             innerCardBorder = Color(0x24FFFFFF),
@@ -185,8 +182,12 @@ private fun hotNewsCardPalette(
     } else {
         HotNewsCardPalette(
             isDark = false,
-            outerContainer = (if (hasWindowBlur) Color(0x48F4F6FA) else Color(0xC8F4F6FA))
-                .withHotNewsMaterialOpacity(materialOpacityFactor),
+            // 同上：不透明兜底不参与材质不透明度缩放。
+            outerContainer = if (hasWindowBlur) {
+                Color(0x48F4F6FA).withHotNewsMaterialOpacity(materialOpacityFactor)
+            } else {
+                Color(0xFFF4F6FA)
+            },
             outerBorder = Color(0x70FFFFFF),
             innerCardBg = Color(0xDEFFFFFF).withHotNewsMaterialOpacity(materialOpacityFactor),
             innerCardBorder = Color(0x52FFFFFF),
@@ -247,38 +248,33 @@ fun HotNewsCard(
     var pagerBounds by remember { mutableStateOf(Rect.Zero) }
     var bottomRowBounds by remember { mutableStateOf(Rect.Zero) }
 
-    val composeHost = remember(view) {
-        generateSequence(view as View?) { it.parent as? View }
-            .firstOrNull { it is androidx.compose.ui.platform.ComposeView }
-    }
-    DisposableEffect(composeHost) {
-        val probe = object : HotNewsScrollProbe {
-            override fun canScroll(x: Float, y: Float, axis: Int, delta: Float): Boolean {
-                if (delta == 0f) return false
-                return when (axis) {
-                    1 -> {
-                        when {
-                            pagerBounds.contains(Offset(x, y)) ->
-                                if (delta < 0f) pagerState.canScrollForward else pagerState.canScrollBackward
-                            bottomRowBounds.contains(Offset(x, y)) ->
-                                if (delta < 0f) bottomRowState.canScrollForward else bottomRowState.canScrollBackward
-                            else -> false
-                        }
-                    }
-                    0 -> {
-                        if (!pagerBounds.contains(Offset(x, y))) return false
-                        val activeListState = pageListStates[pagerState.currentPage] ?: return false
-                        if (delta < 0f) activeListState.canScrollForward else activeListState.canScrollBackward
-                    }
-                    else -> false
-                }
-            }
-        }
-        composeHost?.setTag(HOT_NEWS_SCROLL_PROBE_TAG, probe)
-        onDispose {
-            if (composeHost?.getTag(HOT_NEWS_SCROLL_PROBE_TAG) === probe) {
-                composeHost.setTag(HOT_NEWS_SCROLL_PROBE_TAG, null)
-            }
+    // 与外层面板协商滑动权：命中的区域按各自的滚动边界回答，区域外 / 到边界一律交还面板。
+    RegisterWidgetScrollProbe {
+        RegionScrollProbe {
+            listOf(
+                WidgetScrollArea(
+                    horizontal = true,
+                    bounds = { pagerBounds },
+                    canScrollBackward = { pagerState.canScrollBackward },
+                    canScrollForward = { pagerState.canScrollForward },
+                ),
+                WidgetScrollArea(
+                    horizontal = true,
+                    bounds = { bottomRowBounds },
+                    canScrollBackward = { bottomRowState.canScrollBackward },
+                    canScrollForward = { bottomRowState.canScrollForward },
+                ),
+                WidgetScrollArea(
+                    horizontal = false,
+                    bounds = { pagerBounds },
+                    canScrollBackward = {
+                        pageListStates[pagerState.currentPage]?.canScrollBackward ?: false
+                    },
+                    canScrollForward = {
+                        pageListStates[pagerState.currentPage]?.canScrollForward ?: false
+                    },
+                ),
+            )
         }
     }
 

@@ -3,6 +3,7 @@ package com.slideindex.app.widget.component
 import android.content.Context
 import android.graphics.PixelFormat
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -86,6 +87,7 @@ import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.slideindex.app.R
 import com.slideindex.app.di.OverlayDependencyAccess
+import com.slideindex.app.overlay.OverlayBlurGate
 import com.slideindex.app.overlay.OverlayCompose
 import com.slideindex.app.overlay.OverlayComposeOwner
 import com.slideindex.app.overlay.canBlurInOverlay
@@ -371,10 +373,14 @@ object ComponentFloatOverlayWindow {
             val blurRadiusPx = spec.blurRadiusPx(density)
             // 与设置页/其它浮层共用同一套判断：窗口允许模糊 × 该面板卡片模糊模式开启 ×
             // 半径 > 0 × 系统支持跨窗模糊（S+）。任何一项不成立都退回纯色底。
+            // 系统那半边（省电模式 / ROM 关掉跨窗模糊）也要问：setupBackgroundBlur 拿不到 drawable 时
+            // 只会静默留一层 tint，内容若继续按「有模糊」画透明底，就塌成 OverlayBlurGate 约定里
+            // 明确禁止的半透明 tint（见 LocalComponentFloatWindowBlur 的消费者）。
             val blurActive = windowBlur &&
                 spec.isWidgetPanelCardBlurEnabled &&
                 blurRadiusPx > 0 &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                OverlayBlurGate.isSystemBlurEnabled(wm)
             val cornerRadiusPx = spec.cornerRadiusPx(density)
             val tintColor = spec.tintColor(isDark)
             val borderColor = spec.innerBorderColor(isDark)
@@ -437,7 +443,12 @@ object ComponentFloatOverlayWindow {
                     // alpha < 0.5：关闭窗口模糊，只留内容，避免“20% 还糊着”。
                     blurActive -> view.background = null
 
-                    else -> view.background = ColorDrawable(tintColor)
+                    // 模糊不可用：卡片走不透明实色后，窗口底也必须是不透明 + 同圆角，
+                    // 否则卡片 20dp 圆角外会露出四个方角（越不透明越明显）。
+                    else -> view.background = GradientDrawable().apply {
+                        setColor(spec.solidFallbackColor(isDark))
+                        cornerRadius = cornerRadiusPx
+                    }
                 }
                 applyWindowBackgroundAlpha()
                 // 窗口刚挂上时 setupBackgroundBlur 可能走它自己的 post 重试拿 drawable；
