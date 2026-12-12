@@ -168,8 +168,8 @@ internal object WidgetCanvasLayoutGeometry {
         val topLeftY = y - layout.dragTouchOffsetY - layout.paddingTop
         // spanX 可能大于当前列数（例如切到更窄的列数设置后残留的宽卡片），
         // 此时 coerceIn 的上界为负会抛 "Cannot coerce value to an empty range"。
-        val newHoverX = kotlin.math.round(topLeftX / step)
-            .toInt()
+        // 触摸坐标在视觉空间（镜像面板里从右往左），落点要换算回网格逻辑列再存。
+        val newHoverX = layout.logicalColumnOf(kotlin.math.round(topLeftX / step).toInt(), item.spanX)
             .coerceIn(0, (layout.pageColumnCount - item.spanX).coerceAtLeast(0))
         val candidateHoverY = kotlin.math.round(topLeftY / step).toInt().coerceAtLeast(0)
         layout.ensureBufferRowsBelow(candidateHoverY + item.spanY)

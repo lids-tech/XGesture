@@ -734,7 +734,7 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       val canvas = this@WidgetCanvasLayout
       onEditSubActions = {
         val target = this
-        if (target.item.itemType != ITEM_TYPE_WIDGET) {
+        if (target.item.supportsSubActions) {
           canvas.onEditSubActions?.invoke(target.item)
         }
       }
@@ -814,7 +814,7 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       val child = getChildAt(i) as? WidgetCardContainer ?: continue
       if (child == dragging) continue
       val targetItem = previewPage.items.find { it.appWidgetId == child.item.appWidgetId } ?: child.item
-      val targetLeft = paddingLeft + targetItem.x * step
+      val targetLeft = paddingLeft + visualColumnOf(targetItem.x, targetItem.spanX) * step
       val targetTop = paddingTop + targetItem.y * step
       val targetTransX = (targetLeft - child.left).toFloat()
       val targetTransY = (targetTop - child.top).toFloat()
@@ -968,16 +968,20 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
     }
   }
 
+  /** 网格逻辑列 → 视觉列（左边缘呼出的镜像面板从右往左排）。 */
+  internal fun visualColumnOf(logicalColumn: Int, spanX: Int): Int =
+    if (isMirroredLayout) (pageColumnCount - logicalColumn - spanX).coerceAtLeast(0) else logicalColumn
+
+  /** 视觉列 → 网格逻辑列（[visualColumnOf] 的逆）。 */
+  internal fun logicalColumnOf(visualColumn: Int, spanX: Int): Int =
+    if (isMirroredLayout) (pageColumnCount - visualColumn - spanX).coerceAtLeast(0) else visualColumn
+
   override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
     for (i in 0 until childCount) {
       val child = getChildAt(i) as? WidgetCardContainer ?: continue
       if (child == draggingChild) continue
       val item = child.item
-      val visualColumn = if (isMirroredLayout) {
-        (pageColumnCount - item.x - item.spanX).coerceAtLeast(0)
-      } else {
-        item.x
-      }
+      val visualColumn = visualColumnOf(item.x, item.spanX)
       val left = paddingLeft + visualColumn * currentGridStepPx
       val top = paddingTop + item.y * currentGridStepPx
       child.layout(left, top, left + child.measuredWidth, top + child.measuredHeight)
@@ -990,26 +994,10 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
     }
   }
 
+  // 镜像面板只在「网格列 → 视觉列」这一层换算（[visualColumnOf]）：子 View 的 left 就是视觉位置，
+  // 所以触摸坐标**不能再整体翻转**，否则 findTouchTarget / 子 View 命中会被镜像两次，点左却执行右。
   override fun dispatchTouchEvent(event: MotionEvent): Boolean =
-    return dispatchWithMirror(event)
-
-
-  /** 镜像模式：把触摸坐标按画布宽度翻转后再交给手势处理器（多指也正确）。 */
-  private fun dispatchWithMirror(event: MotionEvent): Boolean {
-    if (!isMirroredLayout) return touchHandler.dispatchTouchEvent(event)
-    val mirrored = MotionEvent.obtain(event)
-    mirrored.transform(
-      android.graphics.Matrix().apply {
-        setScale(-1f, 1f)
-        postTranslate(width.toFloat(), 0f)
-      },
-    )
-    return try {
-      touchHandler.dispatchTouchEvent(mirrored)
-    } finally {
-      mirrored.recycle()
-    }
-  }
+    touchHandler.dispatchTouchEvent(event)
   override fun onDetachedFromWindow() {
     // 页被重建/摘除时，长按计时器还挂在主线程上：不撤销的话，它会把重建后的新画布直接带进编辑态。
     touchHandler.cancelPendingTimers()
@@ -1058,7 +1046,7 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       val page = canvasPage
       val isFree = page == null ||
         WidgetPanelGridLogic.isAreaFree(page, item.x, item.y, spanX, spanY, item.appWidgetId)
-      val left = paddingLeft + item.x * step
+      val left = paddingLeft + visualColumnOf(item.x, spanX) * step
       val top = paddingTop + item.y * step
       val right = left + spanX * step
       val bottom = top + spanY * step
@@ -1074,7 +1062,7 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       val page = canvasPage ?: return
       val isFree = WidgetPanelGridLogic.isAreaFree(page, hoverCellX, hoverCellY, item.spanX, item.spanY, item.appWidgetId)
       dragPreviewPaint.color = if (isFree) 0x664CAF50 else 0x66F44336
-      val left = paddingLeft + hoverCellX * step
+      val left = paddingLeft + visualColumnOf(hoverCellX, item.spanX) * step
       val top = paddingTop + hoverCellY * step
       val right = left + item.spanX * step
       val bottom = top + item.spanY * step

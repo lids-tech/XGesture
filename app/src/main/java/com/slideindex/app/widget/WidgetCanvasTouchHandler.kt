@@ -501,10 +501,10 @@ internal class WidgetCanvasTouchHandler(
 
     private fun scheduleBrowseLongPress(child: WidgetCardContainer, x: Float, y: Float) {
         cancelBrowseLongPress()
-        // 只允许「小组件卡」用长按进入编辑（要拖动 / 调跨度）；
+        // 「内容卡」（小组件 / 内置组件）用长按进入编辑（要拖动 / 调跨度）；
         // 应用 / 动作 / 快捷方式格子不进编辑——真机反馈"长按应用也进编辑了，很容易误触"，
         // 这类格子要动它们只能长按**空白处**进编辑后再拖。
-        if (child.item.itemType != ITEM_TYPE_WIDGET) {
+        if (!child.item.isContentCard) {
             return
         }
         // 点在小组件自己的可交互内容上时，不抢长按：那会把这次点击取消掉
@@ -549,8 +549,8 @@ internal class WidgetCanvasTouchHandler(
                 if (child == null) {
                     cancelBrowseLongPress()
                     cancelSubMenuLongPress()
-                } else if (child.item.itemType == ITEM_TYPE_WIDGET) {
-                    // 小组件卡：长按边框仍进编辑（要能拖动 / 调跨度）。
+                } else if (child.item.isContentCard) {
+                    // 内容卡（小组件 / 内置组件）：长按边框仍进编辑（要能拖动 / 调跨度）。
                     cancelSubMenuLongPress()
                     scheduleBrowseLongPress(child, event.x, event.y)
                 } else if (child.item.subActions.isNotEmpty()) {
@@ -813,7 +813,7 @@ internal class WidgetCanvasTouchHandler(
                     !scrolled &&
                     isTap &&
                     tapTarget != null &&
-                    tapTarget.item.itemType != ITEM_TYPE_WIDGET
+                    tapTarget.item.supportsSubActions
                 ) {
                     layout.onEditSubActions?.invoke(tapTarget.item)
                 }

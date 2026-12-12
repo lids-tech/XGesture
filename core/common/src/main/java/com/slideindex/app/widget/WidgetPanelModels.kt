@@ -241,6 +241,19 @@ data class WidgetPanelItem(
     val componentType: String = "",
 )
 
+/**
+ * 该格子是否有「长按二级菜单」。
+ *
+ * 小组件（[ITEM_TYPE_WIDGET]）与内置组件卡（[ITEM_TYPE_COMPONENT]）都是内容卡：
+ * 内容自己吃触摸，编辑模式下也不给二级菜单入口。
+ */
+val WidgetPanelItem.supportsSubActions: Boolean
+  get() = itemType != ITEM_TYPE_WIDGET && itemType != ITEM_TYPE_COMPONENT
+
+/** 内容卡（小组件 / 内置组件）：内容自己吃触摸，长按只从边框/空白处进编辑。 */
+val WidgetPanelItem.isContentCard: Boolean
+  get() = itemType == ITEM_TYPE_WIDGET || itemType == ITEM_TYPE_COMPONENT
+
 data class WidgetPanelPage(
     val id: Long = 1L,
     val name: String = "",

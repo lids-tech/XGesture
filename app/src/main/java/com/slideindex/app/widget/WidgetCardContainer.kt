@@ -993,9 +993,9 @@ class WidgetCardContainer(
       val hasConfigure = info?.configure != null
       configureButton.visibility = if (enabled && hasConfigure) VISIBLE else GONE
     }
-    // 二级菜单入口：只有应用 / 动作 / 快捷方式有（小组件卡没有二级菜单）。
+    // 二级菜单入口：只有应用 / 动作 / 快捷方式有（小组件卡与内置组件卡都没有二级菜单）。
     subActionsButton.visibility =
-      if (enabled && item.itemType != ITEM_TYPE_WIDGET) VISIBLE else GONE
+      if (enabled && item.supportsSubActions) VISIBLE else GONE
     invalidate()
   }
 
