@@ -308,9 +308,14 @@ class WidgetPopupCardLayout(
         LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
       )
     }
-    recyclerView.scrollToPosition(currentPageIndex)
+    // ⚠️ 顺序不能反：adapter 为 null（releaseAllPageViews 里置空）时 itemCount = 0，
+    // 此时 scrollToPosition 设的 pending position 会被 LinearLayoutManager 判为越界丢掉
+    // （updateAnchorFromPendingData: position >= getItemCount() → NO_POSITION），
+    // 紧接着 notifyDataSetChanged 从第 0 页开始布局 —— 真机表现：窗口尺寸/位置切到了目标页，
+    // 内容还停在第 0 页。这里与 init 的顺序保持一致：先装 adapter，再定位。
     recyclerView.adapter = adapter
     adapter.notifyDataSetChanged()
+    recyclerView.scrollToPosition(currentPageIndex)
     updateDots()
     updateHeader()
     applyCardBackground()
@@ -330,19 +335,17 @@ class WidgetPopupCardLayout(
     if (index < 0 || index == currentPageIndex) return
     currentPageIndex = index
     currentPageId = pages[index].id.toString()
-    // ⚠️ 只能用瞬时的 scrollToPosition：
-    // smoothScrollToPosition 会先跑滚动动画，而紧接着 applyPageMetrics 会改窗口尺寸，
-    // 两者同时在跑时 RecyclerView 的滚动会被布局打断 —— 真机表现：
-    // 切到第二页空白、从第四页切第二页反而落回第一页。
-    // scrollToPosition 只设置下一帧要定位的页，布局一次到位，不会再被尺寸变化打断。
+    // 点击切页 = 手指滑动翻页，走同一条路径：滚过去，落位后由 onScrollStateChanged(IDLE)
+    // 统一改 currentPageIndex 并按新页重算整窗尺寸。
+    // 千万别在这里自己调 applyPageMetrics 改尺寸：尺寸一变就触发整窗重排，
+    // 那次普通布局会把 RecyclerView 的定位打回第 0 页（真机表现：窗口尺寸是目标页、
+    // 内容还是第 0 页；手指再滑一格才"变回来"）。
     //
-    // 另外这次 bind 要**一帧建完**：呼出用的分帧建卡 + 淡入，切页时看起来就是
-    // "先空白、再一张张淡入"，像页面没内容。切页只让目标页关掉分帧。
+    // 这次 bind 要**一帧建完**：呼出用的分帧建卡 + 淡入在切页时看起来像"先空白再一张张淡入"。
     suppressChunkedBindPageId = pages[index].id.toString()
-    recyclerView.scrollToPosition(index)
     updateDots()
     updateHeader()
-    applyPageMetrics(pages[index])
+    recyclerView.smoothScrollToPosition(index)
   }
 
   private val recyclerContainer: FrameLayout
