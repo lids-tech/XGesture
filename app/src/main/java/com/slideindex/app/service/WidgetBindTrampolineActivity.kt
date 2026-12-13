@@ -21,6 +21,8 @@ class WidgetBindTrampolineActivity : ComponentActivity() {
   private var appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
   private var selectedProvider: ComponentName? = null
   private var bindingInProgress = false
+  /** 结果是否已交付给 [WidgetPickerTrampoline]（onDestroy 兜底用，避免重复交付）。 */
+  private var delivered = false
 
   private val bindLauncher = registerForActivityResult(
     ActivityResultContracts.StartActivityForResult()
@@ -94,6 +96,16 @@ class WidgetBindTrampolineActivity : ComponentActivity() {
 
   override fun onDestroy() {
     active = false
+    // 兜底：绑定/配置对话框被腰斩（用户划掉任务、系统回收、系统对话框异常退出）时，
+    // 结果回调不会来。这里补一次取消，否则 isWidgetAddFlowActive 会永久卡在 true，
+    // 小组件面板此后一直停在隐藏态（呼不出来，只能重启 app）。
+    if (!delivered && !isChangingConfigurations) {
+      delivered = true
+      if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+        WidgetPopupHost.deleteAppWidgetId(this, appWidgetId)
+      }
+      WidgetPickerTrampoline.deliverCancel()
+    }
     super.onDestroy()
   }
 
@@ -128,12 +140,14 @@ class WidgetBindTrampolineActivity : ComponentActivity() {
       finishCanceled()
       return
     }
+    delivered = true
     WidgetPickerTrampoline.deliverSuccess(appWidgetId)
     finish()
   }
 
   private fun finishCanceled() {
     Log.d(TAG, "finishCanceled called")
+    delivered = true
     WidgetPopupHost.deleteAppWidgetId(this, appWidgetId)
     WidgetPickerTrampoline.deliverCancel()
     finish()

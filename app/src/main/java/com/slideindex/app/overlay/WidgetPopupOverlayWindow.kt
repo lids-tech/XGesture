@@ -96,8 +96,20 @@ object WidgetPopupOverlayWindow {
   private var backHandler: OverlayViewBackHandler? = null
   private var chromeRaiseToken = 0
 
+  /**
+   * 真的在屏幕上，而不是"自认为在显示"。
+   *
+   * 只看 isVisible 不够：窗口可能已被系统摘掉（root 不再附着），或被
+   * hideForWidgetAddFlow / hideForExternalDrag 置成 GONE / alpha=0 而 isVisible 没跟着改。
+   * 出现这种僵死态时，show() 会在开头静默 return true，面板从此再也呼不出来
+   * （现场：呼出无反应、日志里连一条失败记录都没有，重启 app 才恢复）。
+   */
   val isShowing: Boolean
-    get() = rootLayout != null && isVisible && !suspendedForPicker
+    get() {
+      val root = rootLayout ?: return false
+      return isVisible && !suspendedForPicker &&
+        root.isAttachedToWindow && root.visibility == View.VISIBLE
+    }
 
   val isAddFlowActive: Boolean
     get() = isWidgetAddFlowActive
@@ -132,6 +144,23 @@ object WidgetPopupOverlayWindow {
     // 否则新面板建好后会被那次延后的 cleanup 拆掉。
     // 注意：这里的 cleanup 不会销毁复用窗口（只隐藏），所以复用分支仍然成立。
     flushScheduledCleanup()
+    // 还留着 rootLayout 却不在 isShowing 状态：上一轮收尾没跑完，或窗口已被 picker /
+    // 拖拽 / 系统摘掉。这里就地复位，否则僵死的标志会把这次呼出吞掉。
+    if (rootLayout?.isAttachedToWindow == false) {
+      Log.w(TAG, "show: 窗口已不在屏上（被系统摘掉），重建")
+      destroyWindowCompletely()
+    }
+    val staleRoot = rootLayout
+    if (staleRoot != null) {
+      Log.w(
+        TAG,
+        "show: 恢复到可见（僵死态 self-heal）visibility=${staleRoot.visibility} " +
+          "suspendedForPicker=$suspendedForPicker addFlow=$isWidgetAddFlowActive",
+      )
+      suspendedForPicker = false
+      savedFlagsBeforePickerSuspend = null
+      isWidgetAddFlowActive = false
+    }
     // 走到这里说明要重新显示：上一次 dismiss 的"已摘窗口"标记作废。
     windowDetachedForDismiss = false
     if (!PermissionHelper.isAccessibilityServiceEnabledForOverlays(context)) {
@@ -194,6 +223,8 @@ object WidgetPopupOverlayWindow {
       // 镜像跟着本次呼出侧重设：不变的话左边呼出会沿用上次右边的非镜像布局。
       card.rebindForReuse(settings, initialPageIndex, mirrored = side == PanelSide.LEFT)
       root.visibility = View.VISIBLE
+      // hideForExternalDrag 会把 alpha 降到 0 且不改 isVisible；复用窗口时补回不透明。
+      root.alpha = 1f
     } else {
       root = WidgetPopupRootLayout(hostContext, onDismissOutside = { dismiss() })
       // 内置组件卡片是 ComposeView，挂在原生视图树里；Compose 的 recomposer 会从窗口根视图

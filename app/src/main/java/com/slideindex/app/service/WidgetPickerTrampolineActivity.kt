@@ -114,9 +114,11 @@ class WidgetPickerTrampolineActivity : ComponentActivity() {
   }
 
   override fun onDestroy() {
-    // 没有正常回传就被销毁（返回键被系统吞掉、任务被划掉等）：补一次取消，
-    // 否则面板会一直停在“添加流程中”的隐藏态。
-    if (isFinishing && !delivered) {
+    // 没有正常回传就被销毁（返回键被系统吞掉、任务被划掉、进程被回收）：补一次取消，
+    // 否则面板会一直停在“添加流程中”的隐藏态，而 isWidgetAddFlowActive 卡在 true 后
+    // 面板就再也呼不出来（只能重启 app）。
+    // 不能只看 isFinishing：任务被划掉/被系统回收时 onDestroy 照样来，isFinishing 却是 false。
+    if (!delivered && !isChangingConfigurations) {
       delivered = true
       WidgetPickerTrampoline.deliverCancel()
     }
