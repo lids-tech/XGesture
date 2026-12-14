@@ -374,7 +374,12 @@ object FloatBallPickResultPanel {
     }
 
     private fun updateWindowFocusableForMode(mode: PickResultTextMode) {
-        updateWindowFocusable(focusable = true)
+        // 只有「编辑文字」模式需要本窗拉起输入法 → 才抢焦点。
+        // 点词/选择模式保持 FLAG_NOT_FOCUSABLE：否则面板一露头就把焦点从目标 App 抢走，
+        // 系统随即收起输入法（先开键盘再取词时，表现为"键盘先收起来，面板再弹出来"）。
+        // 不抢焦点后键盘高度仍由 rememberOverlayImeBottomHeight() 真实读到，
+        // 面板据此上浮；键盘收起时它回 0，面板自动回落。
+        updateWindowFocusable(focusable = mode == PickResultTextMode.EDIT)
         val wm = session.windowManager ?: return
         val view = composeView ?: return
         val params = session.layoutParams ?: return
@@ -467,13 +472,26 @@ object FloatBallPickResultPanel {
      *   （宁可交回系统返回，也**不绕过**键盘优先规则去直接 `handlePanelBack()`）。
      */
     internal fun requestBackIfShowing(): Boolean {
-        val handler = backHandler
         if (!isShowing) return false
-        // 日志包：只有"面板显示着、但 handler 缺失"这一档会被悄无声息地交回系统
-        // （还没建好 / 被 WeakReference 回收 / 转被动外壳后已 deactivate），留一条痕迹好定位。
-        // ⚠️ 不能无条件打：每次返回手势都会进本方法，而 OverlayBackTrace 只有 40 行环形缓冲（满了挤掉旧记录）。
-        if (handler == null) backLog("pick panel requestBack: showing=true handler=null")
-        return handler?.dispatchBack("injector") ?: false
+        val handler = backHandler
+        val consumed = handler?.dispatchBack("injector") ?: false
+        if (consumed) return true
+
+        // 走到这里有两种可能：
+        //   ① handler 缺失（还没建好 / 被 WeakReference 回收 / 被动外壳已 deactivate）；
+        //   ② handler 在但自己的返回链没认领（例如子层判定异常）。
+        // 两种情况原来都直接 `return false` → 调用方落到 `GLOBAL_ACTION_BACK`，
+        // 而这个面板在部分 ROM 上**收不到系统返回**（见方法 KDoc），于是"手势返回点了没反应、
+        // 面板关不掉"。这里补一条兜底：键盘优先仍然保留（键盘弹着只收键盘、面板不动），
+        // 否则直接把面板收起来，保证一次返回至少前进一层。
+        if (isPanelImeVisible()) {
+            backLog("pick panel requestBack: chain declined, ime visible → keep panel")
+            // 键盘优先：本次返回归键盘消费（调用方不要再落 GLOBAL_ACTION_BACK）。
+            return true
+        }
+        backLog("pick panel requestBack: chain declined (handler=${handler != null}) → dismiss")
+        dismiss()
+        return true
     }
 
     /** Re-bind back handling after predictive-back setting changes while the panel is visible. */
@@ -1186,11 +1204,9 @@ object FloatBallPickResultPanel {
     }
 
     private fun updateWindowFocusable(focusable: Boolean) {
-        if (focusable) {
-            applyPanelShellActive(focusable = true)
-        } else {
-            applyPanelShellPassive()
-        }
+        // 注意：不可获焦 ≠ 不可见。非编辑态要"看得见、点得到、手势返回能收"，只是不抢焦点。
+        // 走 applyPanelShellPassive() 是"隐藏壳"（NOT_TOUCHABLE + GONE），会把面板直接藏掉。
+        applyPanelShellActive(focusable = focusable)
     }
 
     /** Invisible prefetch shell: must not intercept touches beneath float-ball chrome. */
@@ -1222,10 +1238,14 @@ object FloatBallPickResultPanel {
             view.isFocusable = true
             view.isFocusableInTouchMode = true
             view.requestFocus()
-            activatePanelBackHandling()
         } else {
-            deactivatePanelBackHandling()
+            view.isFocusable = false
+            view.isFocusableInTouchMode = false
+            view.clearFocus()
         }
+        // 返回处理两种情况都要装：手势返回由 injector 路由到 requestBackIfShowing()，
+        // 依赖这里的 backHandler 存在；非获焦分支若拆掉它，就变成"返回关不掉面板"。
+        activatePanelBackHandling()
     }
 
     private fun activatePanelBackHandling() {

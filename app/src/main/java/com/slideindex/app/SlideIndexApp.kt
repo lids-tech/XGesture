@@ -834,8 +834,9 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
                     override val revision = repo.revision
                     override suspend fun loadPage(
                         limit: Int,
+                        starredOnly: Boolean,
                     ): List<com.slideindex.app.clipboard.ClipboardEntry> =
-                        repo.loadHistoryPage(limit = limit).entries
+                        repo.loadHistoryPage(limit = limit, starredOnly = starredOnly).entries
 
                     override suspend fun search(
                         query: String,
@@ -848,6 +849,13 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
 
                     override suspend fun setPinned(id: String, pinned: Boolean) {
                         repo.setPinned(id, pinned)
+                    }
+
+                    override suspend fun setStarred(
+                        ids: Collection<String>,
+                        starred: Boolean,
+                    ) {
+                        repo.setStarred(ids, starred)
                     }
                 }
             }
@@ -896,7 +904,7 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
                         // 「先显示入口按钮」勾上时首帧就是 chip 态；不勾就直接展开大窗。
                         startCollapsed = showChip,
                     ) {
-                        com.slideindex.app.widget.component.ClipboardCard()
+                        com.slideindex.app.widget.component.ClipboardCard(resetCategoryOnEnter = true)
                     }
                 }
 

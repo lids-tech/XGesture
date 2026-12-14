@@ -2246,6 +2246,8 @@ object FloatBallOverlay : PickGuardSession {
         } else {
             1f
         }
+        // 三态样式与指针、区域取词共用同一份设置；球这条路径原本一个颜色都不设。
+        settings?.let { view.applyHintChrome(it) }
         view.setChromeState(
             visible = layersVisible,
             paused = cursorPausedState?.value == true,
@@ -3259,6 +3261,18 @@ object FloatBallOverlay : PickGuardSession {
         } else {
             touchHost?.cancelPickSelection() == true
         }
+
+    /**
+     * 输入层接管的多指豁免用：悬浮球当前是否处于"可取消的选中态"（黄框 / 区域选择）。
+     *
+     * 同步判断 + 回主线程取消的写法，与 `FloatingPointerHoverSelectController.canCancelPickToActive`
+     * 同构：模块侧要在 **binder 线程**立刻决定这一下第二指是"只取消选中"还是"结束会话"。
+     */
+    fun canCancelPickSelectionForModule(): Boolean =
+        cursorPausedState?.value == true || regionalPickActive
+
+    /** 输入层接管的多指豁免：取消选中、回红十字，保留本次拖动（会话继续）。 */
+    fun cancelPickSelectionForModule(): Boolean = cancelBallPickSelection()
 
     private fun onCursorPaused() {
         if (cursorVisibleState?.value != true) return

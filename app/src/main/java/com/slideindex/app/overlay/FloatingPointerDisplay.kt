@@ -299,6 +299,9 @@ internal fun FloatingPointerDisplay(
                 AndroidView(
                     factory = { ctx -> FloatBallCursorPreviewView(ctx) },
                     update = { view ->
+                        // 三态样式（指针 / 图标 / 边框 / 填充 / 风格）统一由 applyHintChrome 写入，
+                        // 悬浮球与区域取词走同一个函数，避免三处各写一份、只接一条路径。
+                        view.applyHintChrome(settings)
                         view.setChromeState(
                             visible = hoverSelectChrome.visible,
                             paused = hoverSelectChrome.paused,

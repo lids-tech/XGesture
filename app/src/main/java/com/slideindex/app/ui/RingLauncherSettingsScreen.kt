@@ -32,8 +32,12 @@ import com.slideindex.app.settings.FvRingLauncherAxis
 import com.slideindex.app.settings.FvRingLauncherAxisMergeDirection
 import com.slideindex.app.settings.FvRingLauncherSettings
 import com.slideindex.app.settings.fvRingLauncherFor
-import com.slideindex.app.ui.miuix.MiuixConfirmDialog
+import com.slideindex.app.ui.miuix.MiuixAdaptiveDialog
+import com.slideindex.app.ui.miuix.MiuixDialogAction
+import com.slideindex.app.ui.miuix.MiuixDialogActionsRow
 import com.slideindex.app.ui.miuix.groupedCardItems
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import com.slideindex.app.ui.settings.components.SettingLinkRow
 import com.slideindex.app.ui.settings.components.SettingNavigationRow
 import com.slideindex.app.ui.settings.components.SettingSwitchRow
@@ -282,7 +286,7 @@ fun RingLauncherSettingsScreen(
                             title = stringResource(R.string.fv_ring_launcher_icon_shape_title),
                             items = shapes.map { it.second },
                             selectedIndex = shapes.indexOfFirst { it.first == currentAxisSettings.iconShape }.coerceAtLeast(0),
-                            onSelectedIndexChange = { index ->
+                            onSelectedIndexChange = { index: Int ->
                                 val selected = shapes[index].first
                                 updateCurrentAxisSettings { it.copy(iconShape = selected) }
                             },
@@ -377,6 +381,114 @@ fun RingLauncherSettingsScreen(
                     },
                 )
 
+                // 手写检索条：圆环弹出时底部多一条手写板 + 输入框 + 三颗编辑按钮
+                add(
+                    settingsCardScopeItem("search-enabled") {
+                        SettingSwitchRow(
+                            title = stringResource(R.string.fv_ring_launcher_search_enabled_title),
+                            subtitle = stringResource(R.string.fv_ring_launcher_search_enabled_desc),
+                            checked = currentAxisSettings.searchEnabled,
+                            enabled = true,
+                            onCheckedChange = { checked ->
+                                updateCurrentAxisSettings { it.copy(searchEnabled = checked) }
+                            },
+                        )
+                    },
+                )
+
+                // 四个按钮作为一个整体，位置模型对齐悬浮球：贴左/贴右 + 距边缘 + 垂直位置。
+                add(
+                    settingsCardScopeItem("search-buttons-side") {
+                        SettingDropdownRow(
+                            title = stringResource(R.string.fv_ring_launcher_search_side_title),
+                            items = listOf(
+                                stringResource(R.string.float_ball_position_left),
+                                stringResource(R.string.float_ball_position_right),
+                            ),
+                            selectedIndex = if (currentAxisSettings.searchButtonsSide ==
+                                FvRingLauncherSettings.SEARCH_BUTTONS_SIDE_LEFT
+                            ) {
+                                0
+                            } else {
+                                1
+                            },
+                            onSelectedIndexChange = { index: Int ->
+                                updateCurrentAxisSettings { s ->
+                                    s.copy(
+                                        searchButtonsSide = if (index == 0) {
+                                            FvRingLauncherSettings.SEARCH_BUTTONS_SIDE_LEFT
+                                        } else {
+                                            FvRingLauncherSettings.SEARCH_BUTTONS_SIDE_RIGHT
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                    },
+                )
+                add(
+                    settingsCardScopeItem("search-offset-x") {
+                        // 用「整数百分比」当滑条单位：区间跨度 85 > 10，组件走的是整数吸附，
+                        // 不会再落进 0..1 小数区间的 0.1 量化分支。存回设置时再除以 100。
+                        SettingsSliderRow(
+                            title = stringResource(R.string.fv_ring_launcher_search_offset_x_title),
+                            value = (currentAxisSettings.searchButtonsEdgeFraction * 100f)
+                                .roundToInt().toFloat(),
+                            valueRange = (FvRingLauncherSettings.MIN_SEARCH_BUTTONS_EDGE_FRACTION * 100f)
+                                .roundToInt().toFloat()..
+                                (FvRingLauncherSettings.MAX_SEARCH_BUTTONS_EDGE_FRACTION * 100f)
+                                    .roundToInt().toFloat(),
+                            steps = 84,
+                            enabled = currentAxisSettings.searchEnabled,
+                            label = "${(currentAxisSettings.searchButtonsEdgeFraction * 100f).roundToInt()}%",
+                            onValueChange = { percent ->
+                                updateCurrentAxisSettings { s ->
+                                    s.copy(searchButtonsEdgeFraction = percent / 100f)
+                                }
+                            },
+                        )
+                    },
+                )
+                add(
+                    settingsCardScopeItem("search-offset-y") {
+                        // 同上：以整数百分比（5..95）为单位，换算回 0.05..0.95 的比例存储。
+                        SettingsSliderRow(
+                            title = stringResource(R.string.fv_ring_launcher_search_offset_y_title),
+                            value = (currentAxisSettings.searchButtonsVerticalFraction * 100f)
+                                .roundToInt().toFloat(),
+                            valueRange = (FvRingLauncherSettings.MIN_SEARCH_BUTTONS_VERTICAL_FRACTION * 100f)
+                                .roundToInt().toFloat()..
+                                (FvRingLauncherSettings.MAX_SEARCH_BUTTONS_VERTICAL_FRACTION * 100f)
+                                    .roundToInt().toFloat(),
+                            steps = 89,
+                            enabled = currentAxisSettings.searchEnabled,
+                            label = "${(currentAxisSettings.searchButtonsVerticalFraction * 100f).roundToInt()}%",
+                            onValueChange = { percent ->
+                                updateCurrentAxisSettings { s ->
+                                    s.copy(searchButtonsVerticalFraction = percent / 100f)
+                                }
+                            },
+                        )
+                    },
+                )
+                // 按钮大小
+                add(
+                    settingsCardScopeItem("search-button-size") {
+                        SettingsSliderRow(
+                            title = stringResource(R.string.fv_ring_launcher_search_size_title),
+                            value = currentAxisSettings.searchButtonsSizeDp,
+                            valueRange = FvRingLauncherSettings.MIN_SEARCH_BUTTONS_SIZE_DP..
+                                FvRingLauncherSettings.MAX_SEARCH_BUTTONS_SIZE_DP,
+                            steps = 0,
+                            enabled = currentAxisSettings.searchEnabled,
+                            label = "${currentAxisSettings.searchButtonsSizeDp.toInt()} dp",
+                            onValueChange = { it2 ->
+                                updateCurrentAxisSettings { s -> s.copy(searchButtonsSizeDp = it2) }
+                            },
+                        )
+                    },
+                )
+
                 // 恢复默认外观
                 add(
                     settingsCardScopeItem("reset-defaults") {
@@ -397,63 +509,84 @@ fun RingLauncherSettingsScreen(
         )
     }
 
-    // 同步确认对话框
-    pendingSyncTarget?.let { target ->
-        val mergeKindLabel = stringResource(
-            when (target) {
-                RingLauncherSyncDialogTarget.APPEARANCE -> R.string.fv_ring_launcher_link_merge_appearance_kind
-                RingLauncherSyncDialogTarget.SLOTS -> R.string.fv_ring_launcher_link_merge_slot_kind
-            },
-        )
-        val currentAxisLabel = stringResource(
-            if (selectedAxis == FvRingLauncherAxis.VERTICAL) {
-                R.string.fv_ring_launcher_axis_vertical
-            } else {
-                R.string.fv_ring_launcher_axis_horizontal
-            },
-        )
-        val otherAxisLabel = stringResource(
-            if (selectedAxis == FvRingLauncherAxis.VERTICAL) {
-                R.string.fv_ring_launcher_axis_horizontal
-            } else {
-                R.string.fv_ring_launcher_axis_vertical
-            },
-        )
+    // 同步方式选择：说明交给对话框 summary，动作是**三颗整宽玻璃按钮**（竖排）。
+    //
+    // 不要用 Picker 行：Picker 是"从一列值里选一个"，这里的两个动作不是值；而且
+    // Md3PickerListRow 是实心 surfaceContainer 卡片，塞进 GlassDialog 会出现"玻璃框里两张实心卡"。
+    // 也不要一行并排：标签是"当前轴覆盖另一轴"（7 字），GlassDialogButton 内部 maxLines=1 会截断。
+    // 取消必须是**显式第三颗**：只靠点外部/返回，用户看不出还能取消（曾经删过一次，属于修错对象）。
+    // 边距由对话框内容区负责，这里不写 horizontal padding（AGENTS 5.7 / 5.8）。
+    val syncTarget = pendingSyncTarget
+    val mergeKindLabel = stringResource(
+        when (syncTarget) {
+            RingLauncherSyncDialogTarget.SLOTS -> R.string.fv_ring_launcher_link_merge_slot_kind
+            else -> R.string.fv_ring_launcher_link_merge_appearance_kind
+        },
+    )
+    val currentAxisLabel = stringResource(
+        if (selectedAxis == FvRingLauncherAxis.VERTICAL) {
+            R.string.fv_ring_launcher_axis_vertical
+        } else {
+            R.string.fv_ring_launcher_axis_horizontal
+        },
+    )
+    val otherAxisLabel = stringResource(
+        if (selectedAxis == FvRingLauncherAxis.VERTICAL) {
+            R.string.fv_ring_launcher_axis_horizontal
+        } else {
+            R.string.fv_ring_launcher_axis_vertical
+        },
+    )
+    val applySync: (FvRingLauncherAxisMergeDirection) -> Unit = { direction ->
+        when (syncTarget) {
+            RingLauncherSyncDialogTarget.APPEARANCE -> {
+                onLinkAppearanceAxesChange(true, selectedAxis, direction)
+            }
+            RingLauncherSyncDialogTarget.SLOTS -> {
+                onLinkSlotAxesChange(true, selectedAxis, direction)
+            }
+            null -> Unit
+        }
+        pendingSyncTarget = null
+    }
 
-        MiuixConfirmDialog(
-            show = true,
-            title = stringResource(R.string.fv_ring_launcher_link_merge_title),
-            message = stringResource(
-                R.string.fv_ring_launcher_link_merge_message,
-                mergeKindLabel,
-                currentAxisLabel,
-                otherAxisLabel,
+    MiuixAdaptiveDialog(
+        show = syncTarget != null,
+        title = stringResource(R.string.fv_ring_launcher_link_merge_title),
+        summary = stringResource(
+            R.string.fv_ring_launcher_link_merge_message,
+            mergeKindLabel,
+            currentAxisLabel,
+            otherAxisLabel,
+        ),
+        onDismissRequest = { pendingSyncTarget = null },
+    ) {
+        MiuixDialogActionsRow(
+            actions = listOf(
+                MiuixDialogAction(
+                    text = stringResource(R.string.fv_ring_launcher_link_merge_use_current),
+                    onClick = { applySync(FvRingLauncherAxisMergeDirection.USE_CURRENT_AXIS) },
+                    primary = true,
+                ),
             ),
-            confirmText = stringResource(R.string.fv_ring_launcher_link_merge_use_current),
-            onConfirm = {
-                when (target) {
-                    RingLauncherSyncDialogTarget.APPEARANCE -> {
-                        onLinkAppearanceAxesChange(true, selectedAxis, FvRingLauncherAxisMergeDirection.USE_CURRENT_AXIS)
-                    }
-                    RingLauncherSyncDialogTarget.SLOTS -> {
-                        onLinkSlotAxesChange(true, selectedAxis, FvRingLauncherAxisMergeDirection.USE_CURRENT_AXIS)
-                    }
-                }
-                pendingSyncTarget = null
-            },
-            secondaryConfirmText = stringResource(R.string.fv_ring_launcher_link_merge_use_other),
-            onSecondaryConfirm = {
-                when (target) {
-                    RingLauncherSyncDialogTarget.APPEARANCE -> {
-                        onLinkAppearanceAxesChange(true, selectedAxis, FvRingLauncherAxisMergeDirection.USE_OTHER_AXIS)
-                    }
-                    RingLauncherSyncDialogTarget.SLOTS -> {
-                        onLinkSlotAxesChange(true, selectedAxis, FvRingLauncherAxisMergeDirection.USE_OTHER_AXIS)
-                    }
-                }
-                pendingSyncTarget = null
-            },
-            onDismissRequest = { pendingSyncTarget = null },
+        )
+        Spacer(Modifier.height(12.dp))
+        MiuixDialogActionsRow(
+            actions = listOf(
+                MiuixDialogAction(
+                    text = stringResource(R.string.fv_ring_launcher_link_merge_use_other),
+                    onClick = { applySync(FvRingLauncherAxisMergeDirection.USE_OTHER_AXIS) },
+                ),
+            ),
+        )
+        Spacer(Modifier.height(12.dp))
+        MiuixDialogActionsRow(
+            actions = listOf(
+                MiuixDialogAction(
+                    text = stringResource(android.R.string.cancel),
+                    onClick = { pendingSyncTarget = null },
+                ),
+            ),
         )
     }
 }

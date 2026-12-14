@@ -10,7 +10,9 @@ import com.slideindex.app.R
 import com.slideindex.app.clipboard.ClipboardPayload
 import com.slideindex.app.clipboardoverlay.ClipboardLinkPickerOverlay
 import com.slideindex.app.link.LinkDispatchResult
+import com.slideindex.app.link.LinkDispatcher
 import com.slideindex.app.link.LinkLauncher
+import com.slideindex.app.link.LinkRuleRepository
 import com.slideindex.app.overlay.pickresult.PickResultUrl
 import com.slideindex.app.settings.AppSettings
 import com.slideindex.app.settings.ClipboardLinkCapsuleLimits
@@ -75,14 +77,15 @@ internal object ClipboardLinkCapsuleCoordinator {
             val targets = withContext(Dispatchers.IO) {
                 urls.map { url ->
                     runCatching {
-                        ClipboardLinkCapsuleTargets.predict(appContext, url, text, deep = false)
-                    }.getOrNull()
+                        // 一条链接可能命中多条规则：命中几条就返回几个目标，全部弹成独立胶囊。
+                        ClipboardLinkCapsuleTargets.predictAll(appContext, url, text)
+                    }.getOrDefault(emptyList())
                 }
             }
             val plan = ClipboardLinkCapsulePlanner.plan(
                 urls = urls,
                 maxItems = ClipboardLinkCapsuleLimits.coerceMaxItems(settings.clipboardLinkCapsuleMaxItems),
-                targets = targets.map { it ?: CapsuleTarget(null, CapsuleChipKind.MANUAL) },
+                targets = targets,
                 manualLabel = manualLabel,
                 summaryLabel = summaryLabel,
             )
@@ -92,8 +95,10 @@ internal object ClipboardLinkCapsuleCoordinator {
                 settings.clipboardLinkCapsuleAutoDismissSeconds,
             ) * 1_000L
 
-            // 单链接会做后台深解析：先让图标位转起来，解析完成/超时后由 updateChip 清掉。
-            val resolvingPlan = if (plan.urls.size == 1) {
+            // 单链接 + 单胶囊会做后台深解析：先让图标位转起来，解析完成/超时后由 updateChip 清掉。
+            // 一条链接命中多条规则时图标是**同步算好的**（predictAll），不该转圈——否则每个
+            // 胶囊都转，而 updateChip 只清 0 号，其余会一直转到自动收起。
+            val resolvingPlan = if (plan.urls.size == 1 && plan.chips.size == 1) {
                 plan.copy(chips = plan.chips.map { it.copy(resolving = true) })
             } else {
                 plan
@@ -125,9 +130,35 @@ internal object ClipboardLinkCapsuleCoordinator {
             }
 
             // 单链接：后台深度解析短链，命中目标变了就原地刷新（胶囊宽度动画 + 通知内容一起换）。
+            // 多规则（一条链接命中多条）时不刷新：那些胶囊各自锁定一条规则，换掉第 0 个会串味。
+            val singleTarget = targets.firstOrNull()?.takeIf { it.size == 1 }?.single()
+            // 单链接：后台解析短链，解析出真实地址后用真实地址重新枚举**全部**规则。
+            // 首帧只用原始地址匹配（不拖慢弹出）；解析后胶囊变多了才整份替换。
+            var replanned = false
             if (plan.urls.size == 1 && capsuleShown) {
                 val url = plan.urls.first()
-                val fast = targets.firstOrNull()
+                val resolvedTargets = runCatching {
+                    ClipboardLinkCapsuleTargets.predictResolvedAll(appContext, url)
+                }.getOrNull()
+                if (!resolvedTargets.isNullOrEmpty()) {
+                    val newPlan = ClipboardLinkCapsulePlanner.plan(
+                        urls = listOf(url),
+                        maxItems = ClipboardLinkCapsuleLimits.coerceMaxItems(
+                            settings.clipboardLinkCapsuleMaxItems,
+                        ),
+                        targets = listOf(resolvedTargets),
+                        manualLabel = manualLabel,
+                        summaryLabel = summaryLabel,
+                    )
+                    if (newPlan.chips.size > plan.chips.size) {
+                        ClipboardLinkCapsuleOverlay.updatePlan(newPlan)
+                        replanned = true
+                    }
+                }
+            }
+            if (!replanned && plan.urls.size == 1 && capsuleShown && singleTarget != null) {
+                val url = plan.urls.first()
+                val fast = singleTarget
                 val deep = withTimeoutOrNull(DEEP_RESOLVE_TIMEOUT_MS) {
                     withContext(Dispatchers.IO) {
                         runCatching {
@@ -172,6 +203,10 @@ internal object ClipboardLinkCapsuleCoordinator {
                         autoDismissMs = autoDismissMs,
                     )
                 }
+            } else if (capsuleShown) {
+                // 没有后台深解析的路径（多链接 / 多规则）：图标一开始就是算好的，
+                // 保险起见把任何残留 spinner 收掉，别让它转到自动收起。
+                ClipboardLinkCapsuleOverlay.clearResolving()
             }
         }
     }
@@ -193,6 +228,32 @@ internal object ClipboardLinkCapsuleCoordinator {
             runCatching {
                 // 下滑 = 「反转」打开：本项目里对应小窗模式（LinkGo-X 的 reverse 语义）。
                 val windowMode = if (reverse) false else null
+                // 规则胶囊：只按这条规则路由并执行，不再从全量规则里挑第一条。
+                // 短链解析过时用解析后的真实地址，否则原始短链根本命中不了这条规则。
+                val ruleId = chip.ruleId
+                if (ruleId != null) {
+                    val rule = LinkRuleRepository.loadRules(context).firstOrNull { it.id == ruleId }
+                    if (rule == null) {
+                        Log.w(TAG, "rule gone: $ruleId")
+                        return@runCatching
+                    }
+                    val routeUrl = chip.dispatchUrl ?: url
+                    val trace = LinkDispatcher.routeCandidateWithTrace(
+                        context = context,
+                        rawUrl = routeUrl,
+                        candidateRule = rule,
+                        sourcePackage = "",
+                        sourceText = sourceText,
+                    )
+                    LinkLauncher.openRouted(
+                        context = context,
+                        rawUrl = routeUrl,
+                        result = trace.finalResult,
+                        steps = trace.steps,
+                        forceWindowMode = windowMode,
+                    )
+                    return@runCatching
+                }
                 val pinned = chip.route
                 if (pinned != null && !chip.resolving) {
                     // 所见即所得：直接用弹窗时算好的结果，不再重新路由。

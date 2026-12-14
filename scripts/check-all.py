@@ -42,7 +42,7 @@ class Check:
 CHECKS: list[Check] = [
     Check(
         "dialog-exit",
-        "Dialog 不被当作页面导航（AGENTS 5.4）",
+        "弹窗被条件组合，退场动画丢失",
         ["scripts/check-dialog-exit.py"],
     ),
     Check(
@@ -98,6 +98,11 @@ CHECKS: list[Check] = [
         "notices",
         "第三方许可两份文件一致",
         ["scripts/check-notices-sync.py"],
+    ),
+    Check(
+        "docs-drift",
+        "DEPENDENCY_AUDIT.md 与构建配置不脱节",
+        ["scripts/check-docs-drift.py"],
     ),
     Check(
         "text-color",

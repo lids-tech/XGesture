@@ -255,6 +255,30 @@ internal object SettingsPreferenceKeys {
     val FV_RING_LAUNCHER_SHOW_TOOLBAR = booleanPreferencesKey("fv_ring_launcher_show_toolbar")
     val FV_RING_LAUNCHER_HORIZONTAL_SHOW_TOOLBAR =
         booleanPreferencesKey("fv_ring_launcher_horizontal_show_toolbar")
+    /** 圆环底部「手写检索条」总开关。 */
+    val FV_RING_LAUNCHER_SEARCH_ENABLED =
+        booleanPreferencesKey("fv_ring_launcher_search_enabled")
+    val FV_RING_LAUNCHER_HORIZONTAL_SEARCH_ENABLED =
+        booleanPreferencesKey("fv_ring_launcher_horizontal_search_enabled")
+    /** 检索条四按钮贴左/贴右。 */
+    val FV_RING_LAUNCHER_SEARCH_BUTTONS_SIDE =
+        intPreferencesKey("fv_ring_launcher_search_buttons_side")
+    val FV_RING_LAUNCHER_HORIZONTAL_SEARCH_BUTTONS_SIDE =
+        intPreferencesKey("fv_ring_launcher_horizontal_search_buttons_side")
+    /** 手写检索条三按钮的位置微调（dp）。 */
+    val FV_RING_LAUNCHER_SEARCH_BUTTONS_OFFSET_X =
+        floatPreferencesKey("fv_ring_launcher_search_buttons_offset_x")
+    val FV_RING_LAUNCHER_SEARCH_BUTTONS_OFFSET_Y =
+        floatPreferencesKey("fv_ring_launcher_search_buttons_offset_y")
+    val FV_RING_LAUNCHER_HORIZONTAL_SEARCH_BUTTONS_OFFSET_X =
+        floatPreferencesKey("fv_ring_launcher_horizontal_search_buttons_offset_x")
+    val FV_RING_LAUNCHER_HORIZONTAL_SEARCH_BUTTONS_OFFSET_Y =
+        floatPreferencesKey("fv_ring_launcher_horizontal_search_buttons_offset_y")
+    /** 手写检索条三按钮的直径（dp）。 */
+    val FV_RING_LAUNCHER_SEARCH_BUTTONS_SIZE =
+        floatPreferencesKey("fv_ring_launcher_search_buttons_size")
+    val FV_RING_LAUNCHER_HORIZONTAL_SEARCH_BUTTONS_SIZE =
+        floatPreferencesKey("fv_ring_launcher_horizontal_search_buttons_size")
 
     /**
      * 圆环启动器偏好键由 `fv_app_switcher_*` 改名为 `fv_ring_launcher_*` 后，
@@ -422,6 +446,67 @@ internal object SettingsPreferenceKeys {
     val FLOATING_POINTER_CLICK_HAPTIC = booleanPreferencesKey("floating_pointer_click_haptic")
     /** 取词红框停留后才显示。 */
     val FLOATING_POINTER_RIPPLE_COLOR = intPreferencesKey("floating_pointer_ripple_color")
+
+    // 「文本识别态」三色：指针 / 文本标识图标 / 控件边框（默认沿用原来的黄）。
+    val FLOATING_POINTER_TEXT_POINTER_COLOR =
+        intPreferencesKey("floating_pointer_text_pointer_color")
+    val FLOATING_POINTER_TEXT_ICON_COLOR =
+        intPreferencesKey("floating_pointer_text_icon_color")
+    val FLOATING_POINTER_TEXT_ICON_BG_COLOR =
+        intPreferencesKey("floating_pointer_text_icon_bg_color")
+    val FLOATING_POINTER_TEXT_BORDER_COLOR =
+        intPreferencesKey("floating_pointer_text_border_color")
+    val FLOATING_POINTER_TEXT_FILL_COLOR =
+        intPreferencesKey("floating_pointer_text_fill_color")
+    val FLOATING_POINTER_TEXT_BORDER_STYLE =
+        intPreferencesKey("floating_pointer_text_border_style")
+    val FLOATING_POINTER_TEXT_ICON_TEXT =
+        stringPreferencesKey("floating_pointer_text_icon_text")
+    val FLOATING_POINTER_TEXT_ICON_BG_ENABLED =
+        booleanPreferencesKey("floating_pointer_text_icon_bg_enabled")
+    /** 自定义取词提示样式（关闭时三处消费方走旧版默认）。 */
+    val FLOATING_POINTER_HINT_STYLE_CUSTOM =
+        booleanPreferencesKey("floating_pointer_hint_style_custom")
+
+    // 普通控件高亮（指针滑过任意控件时的框选）：颜色 / 风格 / 填充。
+    val FLOATING_POINTER_HOVER_BORDER_COLOR =
+        intPreferencesKey("floating_pointer_hover_border_color")
+    val FLOATING_POINTER_HOVER_BORDER_STYLE =
+        intPreferencesKey("floating_pointer_hover_border_style")
+    val FLOATING_POINTER_HOVER_FILL_COLOR =
+        intPreferencesKey("floating_pointer_hover_fill_color")
+
+    // 截图态（文本态里拖拽出来的框选）：边框色 / 风格 / 填充色。
+    val FLOATING_POINTER_CAPTURE_BORDER_COLOR =
+        intPreferencesKey("floating_pointer_capture_border_color")
+    val FLOATING_POINTER_CAPTURE_BORDER_STYLE =
+        intPreferencesKey("floating_pointer_capture_border_style")
+    val FLOATING_POINTER_CAPTURE_FILL_COLOR =
+        intPreferencesKey("floating_pointer_capture_fill_color")
+
+    // 虚线边框"流动"（蚂蚁线）开关：三套框选各一份。
+    val FLOATING_POINTER_TEXT_BORDER_FLOW =
+        booleanPreferencesKey("floating_pointer_text_border_flow")
+    val FLOATING_POINTER_HOVER_BORDER_FLOW =
+        booleanPreferencesKey("floating_pointer_hover_border_flow")
+    val FLOATING_POINTER_CAPTURE_BORDER_FLOW =
+        booleanPreferencesKey("floating_pointer_capture_border_flow")
+
+    // 虚线流动速度（1–10，越大越快）。
+    val FLOATING_POINTER_TEXT_BORDER_FLOW_SPEED =
+        intPreferencesKey("floating_pointer_text_border_flow_speed")
+    val FLOATING_POINTER_HOVER_BORDER_FLOW_SPEED =
+        intPreferencesKey("floating_pointer_hover_border_flow_speed")
+    val FLOATING_POINTER_CAPTURE_BORDER_FLOW_SPEED =
+        intPreferencesKey("floating_pointer_capture_border_flow_speed")
+
+    // 框选圆角（dp，0 = 直角）。
+    val FLOATING_POINTER_TEXT_BORDER_CORNER =
+        intPreferencesKey("floating_pointer_text_border_corner")
+    val FLOATING_POINTER_HOVER_BORDER_CORNER =
+        intPreferencesKey("floating_pointer_hover_border_corner")
+    val FLOATING_POINTER_CAPTURE_BORDER_CORNER =
+        intPreferencesKey("floating_pointer_capture_border_corner")
     val FLOATING_POINTER_RIPPLE_SIZE_DP = floatPreferencesKey("floating_pointer_ripple_size_dp")
     val FLOATING_POINTER_RIPPLE_DURATION_MS = intPreferencesKey("floating_pointer_ripple_duration_ms")
     val FLOATING_POINTER_TRAIL_TYPE = intPreferencesKey("floating_pointer_trail_type")

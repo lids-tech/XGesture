@@ -487,6 +487,12 @@ sealed interface AppNavKey : NavKey {
 /** 组合动作库（命名保存的组合）。 */
 @Serializable data object ExtensionCompositePresets : AppNavKey
 
+/** 「注入文本」管理页（面板外观 + 分组/条目库）。 */
+@Serializable data object InjectTextSettings : AppNavKey
+
+/** 「注入文本」某个分组内部的条目列表。 */
+@Serializable data class InjectTextGroupEntries(val groupId: String) : AppNavKey
+
 /** 组合动作新建/编辑页；[presetId] 为空表示新建。 */
 @Serializable data class CompositePresetEditor(val presetId: String?) : AppNavKey
 
@@ -760,6 +766,8 @@ sealed interface AppNavKey : NavKey {
     /** 「取词 → 拾取与手感」：拾取十字与指针手感参数（原「取词拾取配置」页）。 */
     @Serializable data object FloatBallPickHandfeel : AppNavKey
     @Serializable data object FloatBallPickPanelLayoutBehavior : AppNavKey
+    /** 「取词 → 提示样式」：三态颜色/边框/圆角/流动，指针、悬浮球、区域取词共用。 */
+    @Serializable data object FloatBallPickHintStyle : AppNavKey
     @Serializable data object ShareImageOcrHistory : AppNavKey
     @Serializable data object FloatBallTranslation : AppNavKey
     @Serializable data object CloudTranslateSettings : AppNavKey
