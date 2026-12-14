@@ -1561,6 +1561,59 @@ class OverlaySettingsMutator @Inject constructor(
         it[SettingsPreferenceKeys.CLIPBOARD_OVERLAY_GLASS_ENABLED] = enabled
     }
 
+    suspend fun setClipboardLinkCapsuleEnabled(enabled: Boolean) = editor.edit {
+        it[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_ENABLED] = enabled
+    }
+
+    suspend fun setClipboardLinkCapsuleAutoDismissSeconds(seconds: Int) = editor.edit {
+        it[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_AUTO_DISMISS_SECONDS] =
+            ClipboardLinkCapsuleLimits.coerceAutoDismissSeconds(seconds)
+    }
+
+    suspend fun setClipboardLinkCapsuleMaxItems(count: Int) = editor.edit {
+        it[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_MAX_ITEMS] =
+            ClipboardLinkCapsuleLimits.coerceMaxItems(count)
+    }
+
+    suspend fun setClipboardLinkCapsuleDismissOnTouchOutside(enabled: Boolean) = editor.edit {
+        it[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_DISMISS_ON_TOUCH_OUTSIDE] = enabled
+    }
+
+    /**
+     * 记住胶囊停靠位置：贴哪条竖边 + 纵向归一化比例（胶囊中心）。
+     *
+     * 脏值直接夹回取值域：窗口每次都是按这份配置重算坐标的，越界值会让胶囊落在屏幕外。
+     */
+    suspend fun setClipboardLinkCapsuleAnchor(edge: String, yRatio: Float) = editor.edit {
+        it[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_EDGE] =
+            ClipboardLinkCapsuleLimits.normalizeEdge(edge)
+        it[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_Y_RATIO] =
+            ClipboardLinkCapsuleLimits.coerceYRatio(yRatio)
+    }
+
+    suspend fun setClipboardLinkCapsuleNotifyEnabled(enabled: Boolean) = editor.edit {
+        it[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_NOTIFY_ENABLED] = enabled
+    }
+
+    suspend fun setClipboardLinkCapsuleSizeDp(value: Float) = editor.edit {
+        it[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_SIZE_DP] =
+            ClipboardLinkCapsuleLimits.coerceSizeDp(value)
+    }
+
+    suspend fun setClipboardLinkCapsuleSpacingDp(value: Float) = editor.edit {
+        it[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_SPACING_DP] =
+            ClipboardLinkCapsuleLimits.coerceSpacingDp(value)
+    }
+
+    suspend fun setClipboardLinkCapsuleDisplayStyle(style: String) = editor.edit {
+        it[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_DISPLAY_STYLE] =
+            ClipboardLinkCapsuleLimits.normalizeDisplayStyle(style)
+    }
+
+    suspend fun setClipboardLinkCapsuleHideWhenUnmatched(enabled: Boolean) = editor.edit {
+        it[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_HIDE_WHEN_UNMATCHED] = enabled
+    }
+
     suspend fun setClipboardScreenshotMonitoring(enabled: Boolean) = editor.edit {
         it[SettingsPreferenceKeys.CLIPBOARD_SCREENSHOT_MONITORING] = enabled
     }
@@ -1775,10 +1828,6 @@ class OverlaySettingsMutator @Inject constructor(
         it[key] = (it[key] ?: 0) + 1
     }
 
-    suspend fun setStashPanelBackgroundBlurEnabled(enabled: Boolean) = editor.edit {
-        it[SettingsPreferenceKeys.STASH_PANEL_BACKGROUND_BLUR_ENABLED] = enabled
-    }
-
     suspend fun setOverlayBlurEnabled(enabled: Boolean) = editor.edit {
         it[SettingsPreferenceKeys.OVERLAY_BLUR_ENABLED] = enabled
     }
@@ -1835,19 +1884,16 @@ class OverlaySettingsMutator @Inject constructor(
         it[SettingsPreferenceKeys.EXPAND_PANEL_BLUR_MODE_ID] = modeId
     }
 
+    suspend fun setStashPanelBlurModeId(modeId: Int) = editor.edit {
+        it[SettingsPreferenceKeys.STASH_PANEL_BLUR_MODE_ID] = modeId
+    }
+
     suspend fun setPickResultBlurModeId(modeId: Int) = editor.edit {
         it[SettingsPreferenceKeys.PICK_RESULT_BLUR_MODE_ID] = modeId
     }
 
     suspend fun setWidgetPanelBlurModeId(modeId: Int) = editor.edit {
         it[SettingsPreferenceKeys.WIDGET_PANEL_BLUR_MODE_ID] = modeId
-    }
-
-    suspend fun setStashPanelBackgroundBlurRadiusDp(value: Int) = editor.edit {
-        it[SettingsPreferenceKeys.STASH_PANEL_BACKGROUND_BLUR_RADIUS_DP] = value.coerceIn(
-            AppSettings.STASH_PANEL_BLUR_RADIUS_MIN_DP,
-            AppSettings.STASH_PANEL_BLUR_RADIUS_MAX_DP,
-        )
     }
 
     /** 从贴边指示条打开收纳面板时先显示哪个页签，见 [StashPanelHandleOpenTab]。 */
@@ -2503,6 +2549,16 @@ class OverlaySettingsMutator @Inject constructor(
 
     suspend fun setDragDropFlowRingOffsetYDp(value: Float) = editor.edit {
         it[SettingsPreferenceKeys.DRAG_DROP_FLOW_RING_OFFSET_Y_DP] = value.coerceIn(-200f, 200f)
+    }
+
+    suspend fun setDragDropFlowRingSpacingDp(value: Float) = editor.edit {
+        it[SettingsPreferenceKeys.DRAG_DROP_FLOW_RING_SPACING_DP] =
+            value.coerceIn(DragDropFlowRingLimits.MIN_SPACING_DP, DragDropFlowRingLimits.MAX_SPACING_DP)
+    }
+
+    suspend fun setDragDropFlowRingIconSizeDp(value: Float) = editor.edit {
+        it[SettingsPreferenceKeys.DRAG_DROP_FLOW_RING_ICON_SIZE_DP] =
+            value.coerceIn(DragDropFlowRingLimits.MIN_ICON_DP, DragDropFlowRingLimits.MAX_ICON_DP)
     }
 
     suspend fun setDragDropFlowHapticEnabled(enabled: Boolean) = editor.edit {

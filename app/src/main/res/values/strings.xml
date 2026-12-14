@@ -23,6 +23,8 @@
     <string name="action_center_panel_other">Other panels</string>
     <string name="action_category_advanced_tools">Advanced tools</string>
     <string name="library_tab_shortcuts">Shortcuts</string>
+    <string name="library_section_actions">Actions &amp; widgets</string>
+    <string name="library_section_shortcuts">Shortcuts &amp; links</string>
     <string name="main_nav_extension">Extensions</string>
     <string name="extension_section_launch_panel">Launchers &amp; panels</string>
     <string name="extension_section_shortcuts">Shortcuts &amp; actions</string>
@@ -2619,6 +2621,14 @@
     <string name="side_gestures_tab_long_distance">Long</string>
     <string name="side_gestures_tab_compound">Compound</string>
     <string name="side_gestures_swipe_directions_section">Swipe gestures</string>
+    <string name="side_gestures_slot_copy">Copy this gesture</string>
+    <string name="side_gestures_slot_paste">Paste into this gesture</string>
+    <string name="side_gestures_slot_copy_done">Copied to clipboard</string>
+    <string name="side_gestures_slot_paste_done">Pasted</string>
+    <string name="side_gestures_slot_paste_empty">No gesture settings in the clipboard</string>
+    <string name="side_gestures_slot_clipboard_summary">Copies only the action type and trigger mode; paste into any gesture on any button</string>
+    <string name="side_gestures_slot_long_press_label">Long press to manage this gesture</string>
+
     <string name="side_gestures_direction_straight_section">Straight swipe</string>
     <string name="side_gestures_direction_pause_section">Hover after short swipe</string>
     <string name="side_gestures_direction_short_slot">Short swipe</string>
@@ -4468,8 +4478,8 @@ Questions: open a GitHub Issue on the project repository.</string>
     <string name="stash_panel_settings_desc">Edge handle and side panel settings</string>
     <string name="clipboard_float_settings_desc">Appearance and interaction for the floating clipboard window; settings below also apply when opened via gestures.</string>
     <string name="stash_panel_section_appearance">Side panel</string>
-    <string name="stash_panel_background_blur">Background blur</string>
-    <string name="stash_panel_background_blur_desc">Android 12+ blurs content behind the panel; the header blurs in-panel content while scrolling</string>
+    <string name="stash_panel_blur_mode_title">Side panel blur</string>
+    <string name="stash_panel_blur_mode_desc">Blur rendering mode for the side panel (stash / clipboard)</string>
     <string name="overlay_blur_enabled">Panel blur</string>
     <string name="overlay_blur_enabled_desc">Frosted glass behind floating panels. Turn off to use solid panels: system cross-window blur and in-panel blur are both disabled. Wallpaper blur is not affected</string>
     <string name="overlay_blur_radius_title">Panel blur radius</string>
@@ -5151,7 +5161,6 @@ or revoke permanent Root for Shell in APatch.</string>
     <string name="activity_shortcut_pick_app_desc">Pick an installed app to add a shortcut from</string>
     <string name="settings_backup_preview_cloud_config">Includes cloud OCR/translation API keys, endpoints, and prompts</string>
     <string name="clipboard_overlay_screenshot_editor" translatable="false" />
-    <string name="clipboard_overlay_remote_copy_package" translatable="false">com.google.android.gms/.nearby.sharing.RemoteCopyShareSheetActivity</string>
     <string name="clipboard_monitoring_mode_lsposed">LSPosed · System allowlist</string>
     <string name="clipboard_monitoring_mode_lsposed_desc">Uses the LSPosed module to make allowlisted apps look like the default IME, so they can read the clipboard in the background without stealing focus; the module must be active with System Framework scope</string>
     <string name="clipboard_lsposed_whitelist">LSPosed allowlist</string>
@@ -5229,6 +5238,41 @@ or revoke permanent Root for Shell in APatch.</string>
     <string name="clipboard_monitoring_capture_logcat">System log reading</string>
     <string name="clipboard_monitoring_capture_logcat_desc">Reads logcat and filters clipboard changes; better compatibility with older devices</string>
     <string name="clipboard_monitor_notification_lsposed_running">LSPosed allowlist mode</string>
+    <!-- 剪贴板链接悬浮胶囊（移植自 LinkGo-X）：设置页分区 + 胶囊文案 + 实时活动通知。 -->
+    <string name="clipboard_link_capsule_section">Link capsule</string>
+    <string name="clipboard_link_capsule_enabled">Show link capsule</string>
+    <string name="clipboard_link_capsule_enabled_desc">When copied text contains links, a capsule pops up at the screen edge; tap it to open the target app directly</string>
+    <string name="clipboard_link_capsule_enabled_desc_no_overlay">Overlay permission is missing, so the capsule cannot be displayed. Grant it in the diagnostics above.</string>
+    <string name="clipboard_link_capsule_auto_dismiss_title">Auto-dismiss delay</string>
+    <string name="clipboard_link_capsule_auto_dismiss_summary">Seconds before the capsule and its notification disappear when untouched</string>
+    <string name="clipboard_link_capsule_seconds">%1$d s</string>
+    <string name="clipboard_link_capsule_items_value">%1$d</string>
+    <string name="clipboard_link_capsule_max_items_title">Links shown in the capsule</string>
+    <string name="clipboard_link_capsule_max_items_summary">Extra links are folded into the summary capsule at the end</string>
+    <string name="clipboard_link_capsule_hide_unmatched_title">Hide when no rule matches</string>
+    <string name="clipboard_link_capsule_hide_unmatched_summary">Only show the capsule when a dispatch rule matches; otherwise keep it hidden</string>
+    <string name="clipboard_link_capsule_dismiss_outside_title">Hide on outside tap</string>
+    <string name="clipboard_link_capsule_dismiss_outside_summary">Dismiss the capsule immediately when tapping anywhere outside it</string>
+    <string name="clipboard_link_capsule_notify_title">Status bar live activity</string>
+    <string name="clipboard_link_capsule_notify_summary">Also post a notification that can open or choose links directly</string>
+    <string name="clipboard_link_capsule_reset_position">Reset capsule position</string>
+    <string name="clipboard_link_capsule_reset_position_summary">Move it back to the right edge at two-thirds of the screen height</string>
+    <string name="clipboard_link_capsule_position_reset">Capsule position reset</string>
+    <string name="clipboard_link_capsule_open_in_app">Open in %1$s</string>
+    <string name="clipboard_link_capsule_dispatch_by">Dispatched by %1$s</string>
+    <string name="clipboard_link_capsule_manual">Select manually</string>
+    <string name="clipboard_link_capsule_summary">Choose link</string>
+    <string name="clipboard_link_capsule_notify_single_title">Open in %1$s</string>
+    <string name="clipboard_link_capsule_notify_title_fallback">Link detected</string>
+    <string name="clipboard_link_capsule_notify_multi_title">%1$d links detected</string>
+    <string name="clipboard_link_capsule_notify_multi_text">Tap to choose which link to open</string>
+    <string name="clipboard_link_capsule_notify_channel_name">Clipboard link capsule</string>
+    <string name="clipboard_link_capsule_notify_channel_desc">Shows direct-open and choose actions when a link is copied</string>
+    <string name="clipboard_link_capsule_action_jump">Open now</string>
+    <string name="clipboard_link_capsule_action_choose">Choose</string>
+    <string name="clipboard_link_capsule_action_copy">Copy link</string>
+    <string name="clipboard_link_capsule_action_copy_all">Copy all</string>
+    <string name="clipboard_link_capsule_copied">Link copied</string>
     <string name="inspire_image_edit_add_text">Add text</string>
     <string name="inspire_image_edit_brush_drag_hint">Tap or drag left/right to adjust the brush size</string>
     <string name="inspire_image_edit_brush_value">%1$d px</string>
@@ -5750,6 +5794,23 @@ or revoke permanent Root for Shell in APatch.</string>
     <string name="settings_search_section_rows">Settings items</string>
     <!-- 链接分发 / 提取规则 / 跳转记录：标题原先硬编码在 Kotlin 里，迁出来才能进设置搜索索引 -->
     <string name="link_rules_title">Link dispatch rules</string>
+    <string name="link_capsule_title">Capsule message</string>
+    <string name="link_capsule_enable">Enable capsule message</string>
+    <string name="link_capsule_enable_summary">When off, matching dispatch rules no longer show side capsules</string>
+    <string name="link_capsule_summary">Appearance of the side capsule shown when a dispatch rule matches</string>
+    <string name="link_capsule_size">Capsule size</string>
+    <string name="link_capsule_spacing">Queue spacing</string>
+    <string name="link_capsule_display">Content</string>
+    <string name="link_capsule_display_sentence">Icon + “Open in …”</string>
+    <string name="link_capsule_display_icon">Icon only</string>
+    <string name="link_capsule_display_name">Rule name only</string>
+    <string name="link_capsule_display_both">Icon + rule name</string>
+    <string name="link_capsule_duration">Stay duration</string>
+    <string name="link_capsule_duration_value">%1$d s</string>
+    <string name="link_capsule_animation">Entrance animation</string>
+    <string name="link_capsule_animation_slide">Slide in</string>
+    <string name="link_capsule_animation_fade">Fade in</string>
+    <string name="link_capsule_animation_scale">Scale in</string>
     <string name="link_rules_reorder_title">%1$d selected</string>
     <string name="link_extraction_rules_title">Link extraction rules</string>
     <string name="link_extraction_rules_subtitle">Regexes that find links in text, matched from top to bottom</string>
@@ -5782,13 +5843,15 @@ or revoke permanent Root for Shell in APatch.</string>
     <!-- 热点资讯 · 数据源页 -->
     <string name="hot_news_sources_title">Sources</string>
     <string name="hot_news_sources_subtitle">All sources (%1$d of %2$d enabled) · drag the handle on the right to reorder</string>
+    <string name="hot_news_sources_enabled_count">%1$d sources enabled</string>
+    <string name="hot_news_source_disabled">Disabled</string>
+    <string name="hot_news_source_pending">Waiting for refresh</string>
     <string name="hot_news_drag_handle">Drag to reorder</string>
     <string name="hot_news_keep_one_source">Keep at least one source</string>
     <string name="hot_news_category_hot">Hot list</string>
     <string name="hot_news_category_news">News</string>
     <string name="hot_news_category_community">Community</string>
     <string name="hot_news_custom_section">Custom sources</string>
-    <string name="hot_news_custom_empty">No custom sources yet. Tap + at the bottom right to add one by RSS URL.</string>
     <string name="hot_news_custom_delete">Delete \"%1$s\"</string>
     <string name="hot_news_add_custom_title">Add custom RSS</string>
     <string name="hot_news_add_custom_feed_label">Feed URL</string>
@@ -6526,8 +6589,11 @@ or revoke permanent Root for Shell in APatch.</string>
     <string name="browser_selector_done">Done</string>
     <string name="browser_selector_hidden_apps_header">Hidden apps (tap to unhide)</string>
     <string name="browser_selector_hint_manage">Tap to hide or show · Long-press an icon to reorder</string>
+    <string name="browser_selector_hint_rule_mode">Tap an app to create a jump rule for it</string>
     <string name="browser_selector_hint_tap_fullscreen_longpress_small">Tap for fullscreen · Long-press for small window</string>
     <string name="browser_selector_hint_tap_small_longpress_full">Tap for small window · Long-press for fullscreen</string>
+    <string name="browser_selector_mode_jump">Jump</string>
+    <string name="browser_selector_mode_rule">Rules</string>
     <string name="browser_selector_history_fullscreen_open">Opened fullscreen: %1$s</string>
     <string name="browser_selector_history_longpress_fullscreen">Long-press switched to fullscreen: %1$s</string>
     <string name="browser_selector_history_longpress_small_window">Long-press switched to small window: %1$s</string>
@@ -6601,6 +6667,7 @@ or revoke permanent Root for Shell in APatch.</string>
     <string name="screen_draw_toolbar_action_share">Share</string>
     <string name="screen_draw_toolbar_eraser_pixel">Erase pixels</string>
     <string name="screen_draw_toolbar_eraser_stroke">Erase stroke</string>
+    <string name="screen_draw_toolbar_option_text_color">Text color</string>
     <string name="screen_draw_toolbar_option_font_size">Text size</string>
     <string name="screen_draw_toolbar_option_radius">Radius</string>
     <string name="screen_draw_toolbar_option_size">Size</string>

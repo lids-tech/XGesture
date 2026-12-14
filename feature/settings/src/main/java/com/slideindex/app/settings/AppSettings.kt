@@ -476,6 +476,18 @@ data class AppSettings(
     val clipboardOverlayLandscapePosXFraction get() = clipboard.clipboardOverlayLandscapePosXFraction
     val clipboardOverlayLandscapePosYFraction get() = clipboard.clipboardOverlayLandscapePosYFraction
     val clipboardOverlayGlassEnabled get() = clipboard.clipboardOverlayGlassEnabled
+    val clipboardLinkCapsuleEnabled get() = clipboard.clipboardLinkCapsuleEnabled
+    val clipboardLinkCapsuleAutoDismissSeconds get() = clipboard.clipboardLinkCapsuleAutoDismissSeconds
+    val clipboardLinkCapsuleMaxItems get() = clipboard.clipboardLinkCapsuleMaxItems
+    val clipboardLinkCapsuleDismissOnTouchOutside get() =
+        clipboard.clipboardLinkCapsuleDismissOnTouchOutside
+    val clipboardLinkCapsuleEdge get() = clipboard.clipboardLinkCapsuleEdge
+    val clipboardLinkCapsuleYRatio get() = clipboard.clipboardLinkCapsuleYRatio
+    val clipboardLinkCapsuleNotifyEnabled get() = clipboard.clipboardLinkCapsuleNotifyEnabled
+    val clipboardLinkCapsuleSizeDp get() = clipboard.clipboardLinkCapsuleSizeDp
+    val clipboardLinkCapsuleSpacingDp get() = clipboard.clipboardLinkCapsuleSpacingDp
+    val clipboardLinkCapsuleDisplayStyle get() = clipboard.clipboardLinkCapsuleDisplayStyle
+    val clipboardLinkCapsuleHideWhenUnmatched get() = clipboard.clipboardLinkCapsuleHideWhenUnmatched
     val clipboardScreenshotMonitoring get() = clipboard.clipboardScreenshotMonitoring
     val clipboardHistoryMaxEntries get() = clipboard.clipboardHistoryMaxEntries
     val clipboardHistoryFloatEnabled get() = clipboard.clipboardHistoryFloatEnabled
@@ -507,8 +519,6 @@ data class AppSettings(
     val clipboardFloatPasteFailCount get() = clipboard.clipboardFloatPasteFailCount
     val clipboardFloatAutoDimWhenUnfocused get() = clipboard.clipboardFloatAutoDimWhenUnfocused
     val clipboardFloatAutoCloseSeconds get() = clipboard.clipboardFloatAutoCloseSeconds
-    val stashPanelBackgroundBlurEnabled get() = clipboard.stashPanelBackgroundBlurEnabled
-    val stashPanelBackgroundBlurRadiusDp get() = clipboard.stashPanelBackgroundBlurRadiusDp
     val stashPanelHandleOpenTab get() = clipboard.stashPanelHandleOpenTab
     val stashPanelWidthMode get() = clipboard.stashPanelWidthMode
     val stashPanelHeightMode get() = clipboard.stashPanelHeightMode
@@ -572,6 +582,8 @@ data class AppSettings(
     val pickResultBlurMode get() = OverlayBlurMode.fromId(overlayBlur.pickResultBlurModeId)
     val widgetPanelBlurModeId get() = overlayBlur.widgetPanelBlurModeId
     val widgetPanelBlurMode get() = OverlayBlurMode.fromId(overlayBlur.widgetPanelBlurModeId)
+    val stashPanelBlurModeId get() = overlayBlur.stashPanelBlurModeId
+    val stashPanelBlurMode get() = OverlayBlurMode.fromId(overlayBlur.stashPanelBlurModeId)
 
     val dragDropFlowEnabled get() = dragDropFlow.dragDropFlowEnabled
     val dragDropFlowPositionId get() = dragDropFlow.dragDropFlowPositionId
@@ -581,6 +593,8 @@ data class AppSettings(
     val dragDropFlowShowLabels get() = dragDropFlow.dragDropFlowShowLabels
     val dragDropFlowRingAnchorMode get() = dragDropFlow.dragDropFlowRingAnchorMode
     val dragDropFlowRingOffsetYDp get() = dragDropFlow.dragDropFlowRingOffsetYDp
+    val dragDropFlowRingSpacingDp get() = dragDropFlow.dragDropFlowRingSpacingDp
+    val dragDropFlowRingIconSizeDp get() = dragDropFlow.dragDropFlowRingIconSizeDp
     val dragDropFlowHapticEnabled get() = dragDropFlow.dragDropFlowHapticEnabled
     val dragDropFlowActionsInline get() = dragDropFlow.dragDropFlowActionsInline
     val dragDropFlowActionOrder: List<String> get() = dragDropFlow.dragDropFlowActionOrder
@@ -614,9 +628,6 @@ data class AppSettings(
         const val WIDGET_PANEL_DIM_MIN_PERCENT = 0
         const val WIDGET_PANEL_DIM_MAX_PERCENT = 60
         const val WIDGET_PANEL_DIM_DEFAULT_PERCENT = 22
-        const val STASH_PANEL_BLUR_RADIUS_MIN_DP = HoneycombDisplaySettings.MIN_BLUR_DP
-        const val STASH_PANEL_BLUR_RADIUS_MAX_DP = HoneycombDisplaySettings.MAX_BLUR_DP
-        const val STASH_PANEL_BLUR_RADIUS_DEFAULT_DP = HoneycombDisplaySettings.DEFAULT_BLUR_DP
         const val SEARCH_PANEL_DIM_MIN_PERCENT = HoneycombDisplaySettings.MIN_DIM_PERCENT
         const val SEARCH_PANEL_DIM_MAX_PERCENT = HoneycombDisplaySettings.MAX_DIM_PERCENT
         const val SEARCH_PANEL_DIM_DEFAULT_PERCENT = HoneycombDisplaySettings.DEFAULT_DIM_PERCENT

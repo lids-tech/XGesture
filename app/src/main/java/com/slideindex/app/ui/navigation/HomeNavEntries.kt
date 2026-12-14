@@ -344,6 +344,8 @@ fun NavEntryBuilder.homeNavEntries(ctx: MainNavContext) {
             onPickResultBlurModeChange = viewModel::setPickResultBlurMode,
             widgetPanelBlurModeId = settings.widgetPanelBlurModeId,
             onWidgetPanelBlurModeChange = viewModel::setWidgetPanelBlurMode,
+            stashPanelBlurModeId = settings.stashPanelBlurModeId,
+            onStashPanelBlurModeChange = viewModel::setStashPanelBlurMode,
         )
     }
 
@@ -784,6 +786,14 @@ fun NavEntryBuilder.homeNavEntries(ctx: MainNavContext) {
                         profileId = key.profileId,
                     ),
                 )
+            },
+            // 长按「粘贴」：复制来的「操作类型 + 触发模式」写进目标槽位。
+            // 档内与全局各写一份（两种实现必须逐字对齐，见 TriggerEditScope.mutate）。
+            onApplySlotConfig = { trigger, action, mode ->
+                triggerScope.mutate(
+                    optimistic = true,
+                    global = { viewModel.setSlotConfig(side, trigger, action, mode, key.handleId) },
+                ) { it.withSlotConfigSynced(side, trigger, action, mode, key.handleId) }
             },
             onAlignOppositeGesturesChange = { enabled, mirrorSourceSide ->
                 if (enabled && mirrorSourceSide != null) {

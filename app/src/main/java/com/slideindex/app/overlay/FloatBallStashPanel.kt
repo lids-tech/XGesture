@@ -249,8 +249,22 @@ object FloatBallStashPanel {
         LaunchedEffect(settingsFlow) {
             settingsFlow?.collect { settings = it }
         }
-        val panelBlurActive = settings.stashPanelBackgroundBlurEnabled
-        val blurRadiusDp = settings.stashPanelBackgroundBlurRadiusDp
+        val stashBlurMode = settings.stashPanelBlurMode
+        val panelBlurActive = stashBlurMode.isPanelBlurEnabled
+        // 整屏背景虚化归「全局背景与遮罩」管：总开关 + 全局半径。
+        val windowBlurActive = stashBlurMode.isBackdropBlurEnabled && settings.backdropBlurEnabled
+        val backdropDimPercent = settings.backdropDimPercent
+        val blurRadiusDp = settings.backdropBlurRadiusDp
+
+        // 窗口级模糊只跟随模式开关：仅背景/全部才打开整窗模糊（满屏窗口 → 整屏虚化），
+        // 其余模式必须清掉 flag，否则面板收起后整屏还是糊的。
+        LaunchedEffect(windowBlurActive, panelTargetVisible) {
+            sideHost.setWindowBlur(
+                context,
+                enabled = windowBlurActive && panelTargetVisible,
+                radiusDp = blurRadiusDp,
+            )
+        }
 
         // 系统级背景模糊（API 31+，`FLAG_BLUR_BEHIND` + `setBackgroundBlurRadius`）：
         // 合成器**每帧**重算，所以窗口跟手移动时也是实时模糊 —— 这正是面板内那层自绘
@@ -275,6 +289,7 @@ object FloatBallStashPanel {
                     gravityEnd = gravityEnd,
                     panelTargetVisible = panelTargetVisible,
                     panelBlurActive = panelBlurActive,
+                    backdropDimPercent = backdropDimPercent,
                     blurRadiusDp = blurRadiusDp,
                     onDismiss = onDismiss,
                     onToggleSide = onToggleSide,

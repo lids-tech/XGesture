@@ -800,6 +800,40 @@ internal object SettingsSnapshotReader {
                     ?: CLIPBOARD_OVERLAY_POS_UNSET,
             clipboardOverlayGlassEnabled =
                 prefs[SettingsPreferenceKeys.CLIPBOARD_OVERLAY_GLASS_ENABLED] ?: false,
+            clipboardLinkCapsuleEnabled =
+                prefs[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_ENABLED] ?: true,
+            clipboardLinkCapsuleAutoDismissSeconds = ClipboardLinkCapsuleLimits.coerceAutoDismissSeconds(
+                prefs[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_AUTO_DISMISS_SECONDS]
+                    ?: ClipboardLinkCapsuleLimits.AUTO_DISMISS_DEFAULT_SECONDS,
+            ),
+            clipboardLinkCapsuleMaxItems = ClipboardLinkCapsuleLimits.coerceMaxItems(
+                prefs[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_MAX_ITEMS]
+                    ?: ClipboardLinkCapsuleLimits.MAX_ITEMS_DEFAULT,
+            ),
+            clipboardLinkCapsuleDismissOnTouchOutside =
+                prefs[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_DISMISS_ON_TOUCH_OUTSIDE] ?: true,
+            clipboardLinkCapsuleEdge = ClipboardLinkCapsuleLimits.normalizeEdge(
+                prefs[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_EDGE],
+            ),
+            clipboardLinkCapsuleYRatio = ClipboardLinkCapsuleLimits.coerceYRatio(
+                prefs[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_Y_RATIO]
+                    ?: ClipboardLinkCapsuleLimits.Y_RATIO_DEFAULT,
+            ),
+            clipboardLinkCapsuleNotifyEnabled =
+                prefs[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_NOTIFY_ENABLED] ?: true,
+            clipboardLinkCapsuleSizeDp = ClipboardLinkCapsuleLimits.coerceSizeDp(
+                prefs[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_SIZE_DP]
+                    ?: ClipboardLinkCapsuleLimits.SIZE_DEFAULT_DP,
+            ),
+            clipboardLinkCapsuleSpacingDp = ClipboardLinkCapsuleLimits.coerceSpacingDp(
+                prefs[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_SPACING_DP]
+                    ?: ClipboardLinkCapsuleLimits.SPACING_DEFAULT_DP,
+            ),
+            clipboardLinkCapsuleDisplayStyle = ClipboardLinkCapsuleLimits.normalizeDisplayStyle(
+                prefs[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_DISPLAY_STYLE],
+            ),
+            clipboardLinkCapsuleHideWhenUnmatched =
+                prefs[SettingsPreferenceKeys.CLIPBOARD_LINK_CAPSULE_HIDE_WHEN_UNMATCHED] ?: false,
             clipboardScreenshotMonitoring = prefs[SettingsPreferenceKeys.CLIPBOARD_SCREENSHOT_MONITORING] ?: false,
             clipboardHistoryMaxEntries = ClipboardHistoryCapacity.coerce(
                 prefs[SettingsPreferenceKeys.CLIPBOARD_HISTORY_MAX_ENTRIES] ?: 100,
@@ -876,15 +910,6 @@ internal object SettingsSnapshotReader {
                 prefs[SettingsPreferenceKeys.CLIPBOARD_FLOAT_AUTO_DIM_UNFOCUSED] ?: false,
             clipboardFloatAutoCloseSeconds =
                 (prefs[SettingsPreferenceKeys.CLIPBOARD_FLOAT_AUTO_CLOSE_SECONDS] ?: 0).coerceAtLeast(0),
-            stashPanelBackgroundBlurEnabled =
-                prefs[SettingsPreferenceKeys.STASH_PANEL_BACKGROUND_BLUR_ENABLED] ?: false,
-            stashPanelBackgroundBlurRadiusDp = (
-                prefs[SettingsPreferenceKeys.STASH_PANEL_BACKGROUND_BLUR_RADIUS_DP]
-                    ?: AppSettings.STASH_PANEL_BLUR_RADIUS_DEFAULT_DP
-                ).coerceIn(
-                AppSettings.STASH_PANEL_BLUR_RADIUS_MIN_DP,
-                AppSettings.STASH_PANEL_BLUR_RADIUS_MAX_DP,
-            ),
             stashPanelHandleOpenTab = prefs[SettingsPreferenceKeys.STASH_PANEL_HANDLE_OPEN_TAB]
                 ?.let { name -> runCatching { StashPanelHandleOpenTab.valueOf(name) }.getOrNull() }
                 ?: StashPanelHandleOpenTab.CLIPBOARD,
@@ -914,6 +939,7 @@ internal object SettingsSnapshotReader {
                 searchPanelBlurModeId = prefs[SettingsPreferenceKeys.SEARCH_PANEL_BLUR_MODE_ID] ?: OverlayBlurMode.BACKDROP_ONLY.id,
                 expandPanelBlurModeId = prefs[SettingsPreferenceKeys.EXPAND_PANEL_BLUR_MODE_ID] ?: OverlayBlurMode.BACKDROP_ONLY.id,
                 pickResultBlurModeId = prefs[SettingsPreferenceKeys.PICK_RESULT_BLUR_MODE_ID] ?: OverlayBlurMode.DISABLED.id,
+                stashPanelBlurModeId = prefs[SettingsPreferenceKeys.STASH_PANEL_BLUR_MODE_ID] ?: OverlayBlurMode.PANEL_ONLY.id,
                 widgetPanelBlurModeId = prefs[SettingsPreferenceKeys.WIDGET_PANEL_BLUR_MODE_ID] ?: OverlayBlurMode.BACKDROP_ONLY.id,
             ),
             dragDropFlow = DragDropFlowSettings(
@@ -934,6 +960,12 @@ internal object SettingsSnapshotReader {
                 dragDropFlowRingOffsetYDp =
                     (prefs[SettingsPreferenceKeys.DRAG_DROP_FLOW_RING_OFFSET_Y_DP] ?: 0f)
                         .coerceIn(-200f, 200f),
+                dragDropFlowRingSpacingDp =
+                    (prefs[SettingsPreferenceKeys.DRAG_DROP_FLOW_RING_SPACING_DP] ?: 72f)
+                        .coerceIn(DragDropFlowRingLimits.MIN_SPACING_DP, DragDropFlowRingLimits.MAX_SPACING_DP),
+                dragDropFlowRingIconSizeDp =
+                    (prefs[SettingsPreferenceKeys.DRAG_DROP_FLOW_RING_ICON_SIZE_DP] ?: 44f)
+                        .coerceIn(DragDropFlowRingLimits.MIN_ICON_DP, DragDropFlowRingLimits.MAX_ICON_DP),
                 dragDropFlowHapticEnabled = prefs[SettingsPreferenceKeys.DRAG_DROP_FLOW_HAPTIC] ?: true,
                 dragDropFlowActionsInline = prefs[SettingsPreferenceKeys.DRAG_DROP_FLOW_ACTIONS_INLINE] ?: true,
                 dragDropFlowGlobalPressEnabled = prefs[SettingsPreferenceKeys.DRAG_DROP_FLOW_GLOBAL_PRESS_ENABLED] ?: false,

@@ -175,7 +175,12 @@ class SettingsModuleRegistryTest {
         //        剪贴板新增 `clipboard_ime_auto_show`（CLIPBOARD +1），并删除 11 个旧
         //        `clipboard_float_*` 键（CLIPBOARD -11）。
         // 780 = 779 + 1：取词面板「复制后清选择」`float_ball_pick_clear_selection_on_copy`（FLOAT_BALL）。
-        const val EXPECTED_TOTAL_KEYS = 780
+        // 792 = 780 + 11 - 1 + 2：
+        //   +11 剪贴板链接胶囊的 `clipboard_link_capsule_*` 键（全部落 CLIPBOARD）；
+        //   -1  收纳面板模糊：2 个 `stash_panel_background_blur_*` 换成 1 个 `stash_panel_blur_mode_id`；
+        //   +2  环形罗盘「圈距 / 图标大小」（`drag_drop_flow_ring_spacing_dp` / `_ring_icon_size_dp`，DRAG_DROP）。
+        //       这三处都是功能改动带来的真实增删，不是前缀规则漂移。
+        const val EXPECTED_TOTAL_KEYS = 792
 
         val EXPECTED_COUNTS: Map<SettingsModule, Int> = mapOf(
             SettingsModule.EDGE_GESTURE to 86,
@@ -189,9 +194,9 @@ class SettingsModuleRegistryTest {
             SettingsModule.MESSAGE to 81,
             SettingsModule.OTP to 24,
             SettingsModule.SHAKE to 44,
-            SettingsModule.CLIPBOARD to 58,
-            SettingsModule.DRAG_DROP to 17,
-            SettingsModule.STASH to 7,
+            SettingsModule.CLIPBOARD to 69,
+            SettingsModule.DRAG_DROP to 19,
+            SettingsModule.STASH to 6,
             SettingsModule.SEARCH to 46,
             SettingsModule.FREE_WINDOW to 24,
             SettingsModule.FREEZER to 6,

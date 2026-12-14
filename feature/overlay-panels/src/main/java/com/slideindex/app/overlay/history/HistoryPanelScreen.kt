@@ -317,6 +317,8 @@ fun HistoryPanelScreen(
     gravityEnd: Boolean,
     panelTargetVisible: Boolean,
     panelBlurActive: Boolean = false,
+    /** 背景暗化百分比（「全局背景与遮罩」那张卡），0 = 不压暗。 */
+    backdropDimPercent: Int = 15,
     blurRadiusDp: Int = 57,
     onDismiss: () -> Unit,
     onToggleSide: () -> Unit,
@@ -1266,9 +1268,12 @@ fun HistoryPanelScreen(
         // 面板宽度 = 窗口宽 × 当前动态比例（封顶 PANEL_WIDTH_MAX）。
         val panelWidth = minOf(maxWidth * dynamicFraction, PANEL_WIDTH_MAX)
         val panelWidthPx = with(density) { panelWidth.toPx() }
-        // 遮罩：整屏压暗 20%，跟手时按进度淡入（拖动期间不压暗，避免"手指刚动整屏先暗"）。
+        // 遮罩：整屏压暗，强度跟「全局背景与遮罩」的暗化百分比；跟手时按进度淡入
+        // （拖动期间不压暗，避免"手指刚动整屏先暗"）。
         val scrimAlpha by animateFloatAsState(
-            targetValue = if (HistoryPanelReveal.dragging) 0f else theme.scrim.alpha * revealProgress,
+            targetValue = if (HistoryPanelReveal.dragging) 0f else {
+                (backdropDimPercent.coerceIn(0, 100) / 100f) * revealProgress
+            },
             animationSpec = tween(HistoryDurations.d2),
             label = "panelScrim",
         )
@@ -1339,7 +1344,9 @@ fun HistoryPanelScreen(
                 .clip(panelShape)
                 // 设计稿 `[data-glass="off"] .g { background: var(--g-solid) }`：
                 // 毛玻璃关掉时必须换成**不透明**底，否则底下的 App 会清清楚楚透出来。
-                .background(theme.glassFill)
+                // 只有「面板自身磨砂」才用半透明底：模糊关闭/仅背景模式都用不透明底，
+                // 否则背后的 App（或被整屏虚化的背景）会清清楚楚透出来。
+                .background(if (isLocalBlurActive) theme.glassFill else theme.glassSolid)
                 .border(width = 1.dp, color = theme.glassBorder, shape = panelShape)
                 // `.g::before`：左上一团白色高光（径向渐变）+ 顶部一层竖向高光。
                 .drawWithContent {
@@ -1761,6 +1768,7 @@ fun HistoryPanelScreen(
             val showPanelLayers = reminderPicker == null
             HistoryTagManagerModal(
                 open = tagManagerOpen && showPanelLayers,
+                frosted = isLocalBlurActive,
                 tags = availableTags,
                 imeBottom = overlayImeBottom,
                 haptics = haptics,
@@ -1774,6 +1782,7 @@ fun HistoryPanelScreen(
             )
             HistoryComposerModal(
                 open = composerOpen && showPanelLayers,
+                frosted = isLocalBlurActive,
                 // §0.16.16：正文按**块序列**进出 —— 弹窗内部的插入/切块/退格删图都通过
                 // `onBlocksChange` 落回单例的 `updateBlocks`（它同时刷新 text / imagePaths 两条镜像）。
                 blocks = composerBlocks,
@@ -1871,7 +1880,7 @@ fun HistoryPanelScreen(
                         target = barTarget,
                         availableTags = availableTags,
                         imeBottom = overlayImeBottom,
-                        blurActive = panelBlurActive,
+                        frosted = isLocalBlurActive,
                         /**
                          * §0.16.17：正文是**块序列**（唯一真相在 [EditSessionDraft.blocks]，这里直接引用）。
                          *
@@ -2108,6 +2117,7 @@ fun HistoryPanelScreen(
             // 提醒时间选择器（§0.16.9）：编辑条的「提醒」与加号弹窗的 ⏰ 胶囊都打开它。
             HistoryReminderPickerModal(
                 open = reminderPicker != null,
+                frosted = isLocalBlurActive,
                 currentAtMs = reminderPicker?.initialAtMs,
                 imeBottom = overlayImeBottom,
                 onPick = applyReminder,

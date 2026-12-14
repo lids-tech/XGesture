@@ -47,8 +47,9 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 
 MIUIX_CARD_IMPORT = re.compile(r"import\s+top\.yukonga\.miuix\.kmp\.basic\.Card\b")
 M3_CARD_IMPORT = re.compile(r"import\s+androidx\.compose\.material3\.Card\b")
-EXPLICIT_MIUIX_CARD_CALL = re.compile(r"top\.yukonga\.miuix\.kmp\.basic\.Card\s*\(")
-CARD_CALL_PATTERN = re.compile(r"(?<![A-Za-z0-9_])(?:Card|MiuixCard)\s*\(")
+EXPLICIT_MIUIX_CARD_CALL = re.compile(r"top\.yukonga\.miuix\.kmp\.basic\.Card\s*[({]")
+# Compose 的尾巴 lambda 写法 `Card { … }` 同样要算调用：只匹配 `Card(` 会漏掉最常见的那种。
+CARD_CALL_PATTERN = re.compile(r"(?<![A-Za-z0-9_])(?:Card|MiuixCard)\s*[({]")
 
 def check_file(path: Path) -> list:
     rel_path = path.relative_to(ROOT_DIR).as_posix()
@@ -82,6 +83,8 @@ def check_file(path: Path) -> list:
     return errors
 
 def main():
+    # Windows 默认 GBK 控制台打不出 ✅ / ❌（UnicodeEncodeError 会把一次通过的校验变成崩溃）。
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     search_dirs = [ROOT_DIR / "app", ROOT_DIR / "feature", ROOT_DIR / "core"]
     all_errors = []
     scanned_count = 0

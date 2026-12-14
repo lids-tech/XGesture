@@ -924,6 +924,36 @@ class SettingsRepository @Inject constructor(
     suspend fun setClipboardOverlayGlassEnabled(enabled: Boolean) =
         overlay.setClipboardOverlayGlassEnabled(enabled)
 
+    suspend fun setClipboardLinkCapsuleEnabled(enabled: Boolean) =
+        overlay.setClipboardLinkCapsuleEnabled(enabled)
+
+    suspend fun setClipboardLinkCapsuleAutoDismissSeconds(seconds: Int) =
+        overlay.setClipboardLinkCapsuleAutoDismissSeconds(seconds)
+
+    suspend fun setClipboardLinkCapsuleMaxItems(count: Int) =
+        overlay.setClipboardLinkCapsuleMaxItems(count)
+
+    suspend fun setClipboardLinkCapsuleDismissOnTouchOutside(enabled: Boolean) =
+        overlay.setClipboardLinkCapsuleDismissOnTouchOutside(enabled)
+
+    suspend fun setClipboardLinkCapsuleAnchor(edge: String, yRatio: Float) =
+        overlay.setClipboardLinkCapsuleAnchor(edge, yRatio)
+
+    suspend fun setClipboardLinkCapsuleNotifyEnabled(enabled: Boolean) =
+        overlay.setClipboardLinkCapsuleNotifyEnabled(enabled)
+
+    suspend fun setClipboardLinkCapsuleSizeDp(value: Float) =
+        overlay.setClipboardLinkCapsuleSizeDp(value)
+
+    suspend fun setClipboardLinkCapsuleSpacingDp(value: Float) =
+        overlay.setClipboardLinkCapsuleSpacingDp(value)
+
+    suspend fun setClipboardLinkCapsuleDisplayStyle(style: String) =
+        overlay.setClipboardLinkCapsuleDisplayStyle(style)
+
+    suspend fun setClipboardLinkCapsuleHideWhenUnmatched(enabled: Boolean) =
+        overlay.setClipboardLinkCapsuleHideWhenUnmatched(enabled)
+
     suspend fun setClipboardScreenshotMonitoring(enabled: Boolean) =
         overlay.setClipboardScreenshotMonitoring(enabled)
 
@@ -1017,12 +1047,6 @@ class SettingsRepository @Inject constructor(
     suspend fun recordClipboardFloatPasteResult(success: Boolean) =
         overlay.recordClipboardFloatPasteResult(success)
 
-    suspend fun setStashPanelBackgroundBlurEnabled(enabled: Boolean) =
-        overlay.setStashPanelBackgroundBlurEnabled(enabled)
-
-    suspend fun setStashPanelBackgroundBlurRadiusDp(value: Int) =
-        overlay.setStashPanelBackgroundBlurRadiusDp(value)
-
     suspend fun setStashPanelHandleOpenTab(tab: StashPanelHandleOpenTab) =
         overlay.setStashPanelHandleOpenTab(tab)
 
@@ -1079,6 +1103,9 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setExpandPanelBlurModeId(modeId: Int) =
         overlay.setExpandPanelBlurModeId(modeId)
+
+    suspend fun setStashPanelBlurModeId(modeId: Int) =
+        overlay.setStashPanelBlurModeId(modeId)
 
     suspend fun setPickResultBlurModeId(modeId: Int) =
         overlay.setPickResultBlurModeId(modeId)
@@ -1548,6 +1575,10 @@ class SettingsRepository @Inject constructor(
         overlay.setDragDropFlowRingAnchorMode(mode)
     suspend fun setDragDropFlowRingOffsetYDp(value: Float) =
         overlay.setDragDropFlowRingOffsetYDp(value)
+    suspend fun setDragDropFlowRingSpacingDp(value: Float) =
+        overlay.setDragDropFlowRingSpacingDp(value)
+    suspend fun setDragDropFlowRingIconSizeDp(value: Float) =
+        overlay.setDragDropFlowRingIconSizeDp(value)
     suspend fun setDragDropFlowHapticEnabled(enabled: Boolean) = overlay.setDragDropFlowHapticEnabled(enabled)
     suspend fun setDragDropFlowActionsInline(enabled: Boolean) = overlay.setDragDropFlowActionsInline(enabled)
 

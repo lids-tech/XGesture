@@ -544,6 +544,33 @@ data class ClipboardSettings(
     val clipboardOverlayLandscapePosYFraction: Float = CLIPBOARD_OVERLAY_POS_UNSET,
     /** 「已复制」浮窗改用悬浮窗面板毛玻璃材质（跟随全局「面板毛玻璃」总开关）。 */
     val clipboardOverlayGlassEnabled: Boolean = false,
+    /**
+     * 剪贴板链接悬浮胶囊：后台监听到链接时在屏幕边缘弹出「在 X 中打开」。
+     *
+     * 默认开：它是链接类复制的主反馈；与默认关闭的「已复制」预览浮窗互不取代。
+     */
+    val clipboardLinkCapsuleEnabled: Boolean = true,
+    /** 胶囊与配套的实时活动通知无操作时自动收起/撤回的时长（秒，2–30）。 */
+    val clipboardLinkCapsuleAutoDismissSeconds: Int =
+        ClipboardLinkCapsuleLimits.AUTO_DISMISS_DEFAULT_SECONDS,
+    /** 多链接时纵向阵列最多展示几条具体链接（1–10）；超出部分收进末尾的汇总胶囊。 */
+    val clipboardLinkCapsuleMaxItems: Int = ClipboardLinkCapsuleLimits.MAX_ITEMS_DEFAULT,
+    /** 点击胶囊外的屏幕区域是否立即收起（关掉后只能等倒计时或手动划走）。 */
+    val clipboardLinkCapsuleDismissOnTouchOutside: Boolean = true,
+    /** 停靠边：[ClipboardLinkCapsuleLimits.EDGE_LEFT] / [ClipboardLinkCapsuleLimits.EDGE_RIGHT]。 */
+    val clipboardLinkCapsuleEdge: String = ClipboardLinkCapsuleLimits.EDGE_DEFAULT,
+    /** 停靠纵向比例（胶囊中心占屏幕高度，0..1）；拖动松手后写回。 */
+    val clipboardLinkCapsuleYRatio: Float = ClipboardLinkCapsuleLimits.Y_RATIO_DEFAULT,
+    /** 弹胶囊时是否同时发状态栏「实时活动」通知。 */
+    val clipboardLinkCapsuleNotifyEnabled: Boolean = true,
+    /** 胶囊高度（dp，32–56）；图标、字号、内边距按基准 40dp 等比缩放。 */
+    val clipboardLinkCapsuleSizeDp: Float = ClipboardLinkCapsuleLimits.SIZE_DEFAULT_DP,
+    /** 多链接阵列的纵向间距（dp，0–24）。 */
+    val clipboardLinkCapsuleSpacingDp: Float = ClipboardLinkCapsuleLimits.SPACING_DEFAULT_DP,
+    /** 胶囊显示样式，见 [ClipboardLinkCapsuleLimits.DISPLAY_SENTENCE]。 */
+    val clipboardLinkCapsuleDisplayStyle: String = ClipboardLinkCapsuleLimits.DISPLAY_SENTENCE,
+    /** 未命中任何分发规则时是否直接收起胶囊（false = 显示「手动选择」）。 */
+    val clipboardLinkCapsuleHideWhenUnmatched: Boolean = false,
     /** Monitor MediaStore for system/third-party screenshots and add to clipboard history. */
     val clipboardScreenshotMonitoring: Boolean = false,
     /** Max clipboard history entries; [ClipboardHistoryCapacity.UNLIMITED] means no limit. */
@@ -598,9 +625,6 @@ data class ClipboardSettings(
     val clipboardFloatPasteFailCount: Int = 0,
     val clipboardFloatAutoDimWhenUnfocused: Boolean = false,
     val clipboardFloatAutoCloseSeconds: Int = 0,
-    /** Cross-window blur behind stash/history side panel (API 31+). */
-    val stashPanelBackgroundBlurEnabled: Boolean = false,
-    val stashPanelBackgroundBlurRadiusDp: Int = AppSettings.STASH_PANEL_BLUR_RADIUS_DEFAULT_DP,
     /**
      * 从贴边指示条打开收纳面板时先显示哪个页签。
      * 默认 [StashPanelHandleOpenTab.CLIPBOARD] = 加这条设置之前的历史行为（点指示条一直开剪贴板）。
@@ -820,6 +844,13 @@ data class OverlayBlurSettings(
     val pickResultBlurModeId: Int = OverlayBlurMode.DISABLED.id,
     /** 小组件面板模糊模式：0=关闭, 1=仅背景, 2=仅面板。默认仅背景(1)。 */
     val widgetPanelBlurModeId: Int = OverlayBlurMode.BACKDROP_ONLY.id,
+    /**
+     * 侧边面板（暂存/剪贴板）模糊模式：0=关闭, 1=仅背景, 2=仅面板, 3=全部。
+     *
+     * 默认仅面板(2)：自绘磨砂只糊面板那块，不动整屏。老用户升级后因为从未写过这个 key，
+     * 读到的就是默认值 → 自动开（面板不再透明）。
+     */
+    val stashPanelBlurModeId: Int = OverlayBlurMode.PANEL_ONLY.id,
 )
 
 /**
@@ -840,6 +871,15 @@ data class DragDropFlowSettings(
     val dragDropFlowRingAnchorMode: RingAnchorMode = RingAnchorMode.CENTER,
     /** 圆心的竖直偏移（dp）。 */
     val dragDropFlowRingOffsetYDp: Float = 0f,
+    /**
+     * 圈距：相邻两个图标沿圆周的间距（dp）。
+     *
+     * 它同时决定"一圈最多塞几个"——容量 = 该圈周长 / 圈距，所以调大圈距会让图标更稀疏、
+     * 更快溢出到下一圈（配合「圈数」使用）。
+     */
+    val dragDropFlowRingSpacingDp: Float = 72f,
+    /** 图标大小（dp，图标方块边长）。底板、命中环带都按它等比缩放。 */
+    val dragDropFlowRingIconSizeDp: Float = 44f,
     /** 拖拽至引擎或取消时是否震动。 */
     val dragDropFlowHapticEnabled: Boolean = true,
     /**

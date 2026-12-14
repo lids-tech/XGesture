@@ -44,6 +44,23 @@ jobs:
       - name: Check runtime hook budget
         run: python scripts/check-runtime-hooks.py
 
+      # 这条以前是假门锁：无参数运行时脚本走 `git status --porcelain`，CI 干净检出恒为
+      # 0 个文件，于是每天都打印"通过"却一个文件没扫（2026-12 审计发现时说它是全绿 job 里
+      # 唯一"永远通过"的一条，全树实扫当时有 22 处存量命中）。
+      # 现在改成全树 + 基线：存量钉在 scripts/ui-patterns-baseline.txt，新增命中直接红。
+      - name: Check UI patterns
+        run: python scripts/check-ui-patterns.py --all --baseline scripts/ui-patterns-baseline.txt --strict
+
+      # 两份第三方许可正文必须逐行一致（0.2 秒）。
+      - name: Check third-party notices consistency
+        run: python scripts/check-notices-sync.py
+
+      # material3 Text 读的是 material3 的 LocalContentColor，miuix 容器下发的是另一套：
+      # 不传 color 会静默变黑字，编译不报。2026-12 修正规则（material3 自己的容器算继承、
+      # 嵌套取最内层）并补完 15 处显式 color 之后，这里用 --max-warn 0 锁死。
+      - name: Check material3 text color inside miuix containers
+        run: python scripts/check-material-text-color.py --max-warn 0
+
   build-release:
     if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]') }}
     name: Build (${{ matrix.variant }})
@@ -184,6 +201,11 @@ jobs:
       # app/build.gradle.kts disables MissingTranslation / ExtraTranslation.
       - name: Check locale completeness & values structure
         run: python scripts/check-translations.py
+
+      # 守卫脚本自己也要有测试：占位符规则里「位置参数 / 裸 %d / %% / translatable=false」
+      # 这几条只要写错一处，要么漏掉真实崩溃，要么把合法译文报成错误。
+      - name: Run guard script tests
+        run: python -m unittest discover -s scripts/tests -v
 
       # lint's HardcodedText only inspects XML layouts, and check-translations.py only sees
       # resources that exist: a Compose literal that never became a resource was invisible to

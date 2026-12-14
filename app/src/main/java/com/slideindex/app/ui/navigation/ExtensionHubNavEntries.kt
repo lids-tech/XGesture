@@ -26,11 +26,7 @@ import com.slideindex.app.gesture.GestureActionType
 import com.slideindex.app.settings.AppSettings
 import com.slideindex.app.ui.ActionCenterCatalog
 import com.slideindex.app.widget.component.BuiltinComponentCatalog
-import com.slideindex.app.activity.ActivityShortcutFileSupport
-import com.slideindex.app.activity.ActivityShortcutImageSupport
 import com.slideindex.app.ui.ActionCenterScreen
-import com.slideindex.app.ui.LibraryScreen
-import com.slideindex.app.ui.viewmodel.ActivityShortcutPickerViewModel
 import com.slideindex.app.ui.ActionDetailScreen
 import com.slideindex.app.ui.AppCarouselSwitcherSettingsScreen
 import com.slideindex.app.ui.CloudBackupScreen
@@ -51,6 +47,7 @@ import com.slideindex.app.ui.MissingGesturePermissionsScreen
 import com.slideindex.app.ui.MultiTouchGestureSettingsScreen
 import com.slideindex.app.ui.GestureActionPickerScreen
 import com.slideindex.app.ui.GestureExecuteShellCommandScreen
+import com.slideindex.app.ui.GestureSimulateKeyEventScreen
 import com.slideindex.app.ui.MultiTouchPathRecordScreen
 import com.slideindex.app.ui.picker.ActivityShortcutPickActivityScreen
 import com.slideindex.app.ui.picker.ActivityShortcutPickAppScreen
@@ -65,7 +62,6 @@ import com.slideindex.app.multitouch.encodePathStrokes
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import com.slideindex.app.ui.PrivacyPolicyScreen
 import com.slideindex.app.ui.SettingsBackupScreen
-import com.slideindex.app.ui.ShortcutTestScreen
 import com.slideindex.app.ui.ThirdPartyNoticesScreen
 import com.slideindex.app.ui.viewmodel.CloudBackupViewModel
 import com.slideindex.app.ui.viewmodel.CloudStorageSettingsViewModel
@@ -77,7 +73,6 @@ import com.slideindex.app.ui.viewmodel.HomeDetailSettingsViewModel
 import com.slideindex.app.ui.viewmodel.MultiTouchGestureViewModel
 import com.slideindex.app.ui.viewmodel.SettingsBackupViewModel
 import com.slideindex.app.settings.SearchEngineType
-import com.slideindex.app.settings.toMinimalAppSettings
 import com.slideindex.app.ui.viewmodel.SearchEngineSettingsViewModel
 
 fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
@@ -109,9 +104,7 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
             onOpenDragDropFlow = { ctx.navigate(AppNavKey.DragDropFlowSettings) },
             onOpenShareSheet = { ctx.navigate(AppNavKey.ShareSheetSettings) },
             onOpenFreezer = { ctx.navigate(AppNavKey.ExtensionFreezer) },
-            onOpenWidgetPanel = { ctx.navigate(AppNavKey.WidgetPanel) },
             onOpenMacro = { ctx.navigate(AppNavKey.MacroList) },
-            onOpenCompositePresets = { ctx.navigate(AppNavKey.ExtensionCompositePresets) },
             onOpenSettingsBackup = { ctx.navigate(AppNavKey.ExtensionBackup) },
             onOpenNativeEnginePacks = { ctx.navigate(AppNavKey.NativeEnginePacks) },
             onOpenDiagnosticLogs = { ctx.navigate(AppNavKey.ExtensionDiagnosticLogs) },
@@ -124,7 +117,7 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
 
     hiltEntry<AppNavKey.ExtensionCompositePresets> {
         com.slideindex.app.ui.composite.CompositeActionPresetsScreen(
-            onBack = { ctx.navigateBackTo(AppNavKey.ExtensionHub) },
+            onBack = { ctx.navigateBack() },
             onEditPreset = { preset ->
                 ctx.navigate(AppNavKey.CompositePresetEditor(preset?.id))
             },
@@ -149,7 +142,7 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
             initial = preset,
             pickedAction = pickedAction,
             onPickedActionConsumed = { pickedAction = null },
-            onAddAction = { ctx.navigate(AppNavKey.CompositePresetActionPick) },
+            onAddAction = { ctx.navigate(AppNavKey.CompositePresetActionPick(preset?.id)) },
             onBack = { ctx.navigateBack() },
             onSave = { name, actions ->
                 val id = preset?.id ?: com.slideindex.app.ui.composite.CompositeActionPresetStore.newId()
@@ -166,7 +159,7 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
         )
     }
 
-    hiltEntry<AppNavKey.CompositePresetActionPick> {
+    hiltEntry<AppNavKey.CompositePresetActionPick> { key ->
         GestureActionPickerScreen(
             trigger = com.slideindex.app.gesture.GestureTriggerType.SHORT_SINGLE_TAP,
             current = GestureAction.None,
@@ -178,7 +171,21 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
             onOpenMyShortcuts = { },
             onOpenPresetShortcuts = { },
             onOpenPickApp = { },
-            onOpenExecuteShellCommand = { },
+            // 「执行 Shell 命令」「模拟按键 (KeyEvent)」不是"点了就绑定"：它们有各自的编辑页。
+            // 以前这里给的是空 lambda，点条目什么都不发生 —— 表现就是"组合里加不了这两个动作"。
+            onOpenExecuteShellCommand = { initial ->
+                ctx.navigate(AppNavKey.CompositePresetShellCommand(key.presetId, initial))
+            },
+            onOpenSimulateKeyEvent = { current ->
+                ctx.navigate(
+                    AppNavKey.CompositePresetSimulateKeyEvent(
+                        presetId = key.presetId,
+                        initialKeyCode = current.keyCode,
+                        initialKeyName = current.keyName,
+                        initialIsLongPress = current.isLongPress,
+                    ),
+                )
+            },
             includePointerGestureActions = false,
             includeCornerInnerZoneActions = false,
             pinNoneAtTop = false,
@@ -186,44 +193,34 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
         )
     }
 
-    hiltEntry<AppNavKey.ActionCenter> {
+    hiltEntry<AppNavKey.CompositePresetShellCommand> { key ->
         val viewModel: ExtensionSettingsViewModel = hiltViewModel()
-        val pickerViewModel: ActivityShortcutPickerViewModel = hiltViewModel(ctx.activity)
-        val gestureSettings by viewModel.gestureSettings.collectAsStateWithLifecycle()
-        val settings = gestureSettings.toMinimalAppSettings()
-        LibraryScreen(
-            mainTabFab = ctx.mainTabFab,
-            bottomContentPadding = ctx.rootBottomContentPadding,
-            bottomNavReselectCount = ctx.bottomNavReselectCount,
-            onOpenActionDetail = { action ->
-                ctx.navigate(
-                    AppNavKey.ActionDetail(
-                        actionType = action.type.name,
-                        componentType = (action as? GestureAction.FloatComponent)?.componentType,
-                    ),
-                )
+        val settings by viewModel.settings.collectAsStateWithLifecycle()
+        val returnKey = AppNavKey.CompositePresetActionPick(key.presetId)
+        GestureExecuteShellCommandScreen(
+            initialCommand = key.initialCommand,
+            shellCommands = settings.shellCommands,
+            onBack = { ctx.navigateBackTo(returnKey) },
+            onConfirm = { command ->
+                // 填完命令直接回编辑器：编辑器在 ON_RESUME 里消费待添加动作，不用再点一次。
+                ctx.setPendingCompositeAction(GestureAction.ExecuteShellCommand(command))
+                ctx.navigateBackTo(AppNavKey.CompositePresetEditor(key.presetId))
             },
-            onOpenBuiltinComponent = { componentType ->
-                ctx.navigate(AppNavKey.BuiltinComponentDetail(componentType))
-            },
-            savedShortcuts = settings.activityShortcuts,
-            onSaveShortcuts = viewModel::setActivityShortcuts,
-            activityShortcutSettings = settings,
-            onAddDirectShortcut = { ctx.navigate(AppNavKey.ActivityShortcutPickApp) },
-            onAddDirectAppShortcut = { ctx.navigate(AppNavKey.ActivityShortcutPickAppShortcut) },
-            onAddDirectShellCommand = { ctx.navigate(AppNavKey.ActivityShortcutPickShell) },
-            onAddDirectImage = { ctx.navigate(AppNavKey.ActivityShortcutAddImage) },
-            onAddDirectFile = { ctx.navigate(AppNavKey.ActivityShortcutAddFile) },
-            onOpenDirectPresets = { ctx.navigate(AppNavKey.ActivityShortcutPresets) },
-            onEditDirectShortcut = { shortcut ->
-                pickerViewModel.consume()
-                if (ActivityShortcutImageSupport.isImageShortcut(shortcut)) {
-                    ctx.navigate(AppNavKey.ActivityShortcutEditImage(shortcut.id))
-                } else if (ActivityShortcutFileSupport.isFileShortcut(shortcut)) {
-                    ctx.navigate(AppNavKey.ActivityShortcutEditFile(shortcut.id))
-                } else {
-                    ctx.navigate(AppNavKey.ActivityShortcutEdit(shortcut.id))
-                }
+        )
+    }
+
+    hiltEntry<AppNavKey.CompositePresetSimulateKeyEvent> { key ->
+        val returnKey = AppNavKey.CompositePresetActionPick(key.presetId)
+        GestureSimulateKeyEventScreen(
+            initialAction = GestureAction.SimulateKeyEvent(
+                keyCode = key.initialKeyCode,
+                keyName = key.initialKeyName,
+                isLongPress = key.initialIsLongPress,
+            ),
+            onBack = { ctx.navigateBackTo(returnKey) },
+            onConfirm = { keyEventAction ->
+                ctx.setPendingCompositeAction(keyEventAction)
+                ctx.navigateBackTo(AppNavKey.CompositePresetEditor(key.presetId))
             },
         )
     }
@@ -237,6 +234,7 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
             onBack = { ctx.navigateBack() },
             onPreviewFloat = { action -> runActionTest(context, action, settings) },
             onOpenAppLauncherFavorites = { ctx.navigate(AppNavKey.AppLauncherFavoriteApps) },
+            onOpenHotNewsSources = { ctx.navigate(AppNavKey.HotNewsSettings) },
         )
     }
 
@@ -354,6 +352,8 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
             onShowLabelsChange = viewModel::setDragDropFlowShowLabels,
             onRingAnchorModeChange = viewModel::setDragDropFlowRingAnchorMode,
             onRingOffsetYChange = viewModel::setDragDropFlowRingOffsetYDp,
+            onRingSpacingChange = viewModel::setDragDropFlowRingSpacingDp,
+            onRingIconSizeChange = viewModel::setDragDropFlowRingIconSizeDp,
             onHapticChange = viewModel::setDragDropFlowHapticEnabled,
             onActionsInlineChange = viewModel::setDragDropFlowActionsInline,
             onActionOrderChange = viewModel::setDragDropFlowActionOrder,

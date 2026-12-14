@@ -337,8 +337,23 @@ sealed interface AppNavKey : NavKey {
 
     // Extension tab
     @Serializable data object ExtensionHub : AppNavKey
-    /** 内置动作浏览页：按动作类型全量列出。 */
+
+    // Library tab
+    /**
+     * 库 tab 根页：四个入口的导航页（内置动作 / 微件组件 / 快捷方式 / 应用内直达）。
+     *
+     * 2026-12-13 从「分段切换」改回「hub + 正常页面」：四个分段各有自己的返回箭头与
+     * 路由，返回栈里才有它们；否则搜索只能落到 [ActionCenter]（库根）而落在错误的段上。
+     */
+    @Serializable data object LibraryHub : AppNavKey
+    /** 内置动作浏览页：按动作类型全量列出（原库根页）。 */
     @Serializable data object ActionCenter : AppNavKey
+    /** 库「微件组件」画廊页：实时预览 + 进入单组件详情。 */
+    @Serializable data object LibraryBuiltinComponents : AppNavKey
+    /** 库「快捷方式」页：扫描系统快捷方式，支持执行 / 固化 / 添加到应用内直达。 */
+    @Serializable data object LibraryShortcuts : AppNavKey
+    /** 库「应用内直达」列表页：自定义直达条目 + 添加 FAB。 */
+    @Serializable data object LibraryDirectLinks : AppNavKey
     /**
      * 动作详情页。
      *
@@ -475,8 +490,27 @@ sealed interface AppNavKey : NavKey {
 /** 组合动作新建/编辑页；[presetId] 为空表示新建。 */
 @Serializable data class CompositePresetEditor(val presetId: String?) : AppNavKey
 
-/** 组合动作编辑页的“选择操作类型”页；选择结果回写到当前导航上下文。 */
-@Serializable data object CompositePresetActionPick : AppNavKey
+/**
+ * 组合动作编辑页的“选择操作类型”页；选择结果回写到当前导航上下文。
+ *
+ * [presetId] 只用于「执行 Shell 命令」「模拟按键」这类**需要子页面配置**的动作：
+ * 子页确认后要直接回到编辑器（而不是退回选择页再点一次），所以得知道是哪个组合。
+ */
+@Serializable data class CompositePresetActionPick(val presetId: String? = null) : AppNavKey
+
+/** 组合动作里的「执行 Shell 命令」：填完命令直接回到编辑器并作为待添加动作。 */
+@Serializable data class CompositePresetShellCommand(
+    val presetId: String? = null,
+    val initialCommand: String = "",
+) : AppNavKey
+
+/** 组合动作里的「模拟按键 (KeyEvent)」：选完按键直接回到编辑器并作为待添加动作。 */
+@Serializable data class CompositePresetSimulateKeyEvent(
+    val presetId: String? = null,
+    val initialKeyCode: Int = 82,
+    val initialKeyName: String = "",
+    val initialIsLongPress: Boolean = false,
+) : AppNavKey
     @Serializable data object DragDropFlowSettings : AppNavKey
     @Serializable data object FileShareEngineSettings : AppNavKey
     @Serializable data object FileSharePickApp : AppNavKey
@@ -606,7 +640,15 @@ sealed interface AppNavKey : NavKey {
     @Serializable data object LinkExtractionRules : AppNavKey
     @Serializable data object LinkRules : AppNavKey
     @Serializable data object LinkDispatchHistory : AppNavKey
-    @Serializable data class EditLinkRule(val ruleId: String? = null) : AppNavKey
+    @Serializable data class EditLinkRule(
+        val ruleId: String? = null,
+        /** 从选择器「规则」模式进来时的预填：原始链接。 */
+        val prefillUrl: String? = null,
+        /** 从选择器「规则」模式进来时的预填：目标应用包名。 */
+        val prefillPackage: String? = null,
+        /** 从选择器「规则」模式进来时的预填：目标应用名（拿来当规则名）。 */
+        val prefillLabel: String? = null,
+    ) : AppNavKey
     @Serializable data object ActivityShortcutPickAppShortcutPresets : AppNavKey
     @Serializable data object ActivityShortcutPickShell : AppNavKey
     @Serializable data object ActivityShortcutAddImage : AppNavKey
@@ -839,7 +881,7 @@ enum class FloatingPointerRadialActionTarget {
 fun AppNavKey.isRootDestination(): Boolean = when (this) {
     AppNavKey.HomeMain,
     AppNavKey.ShakeGestures,
-    AppNavKey.ActionCenter,
+    AppNavKey.LibraryHub,
     AppNavKey.ExtensionHub,
     -> true
     else -> false
@@ -847,7 +889,12 @@ fun AppNavKey.isRootDestination(): Boolean = when (this) {
 
 fun AppNavKey.toBottomNavDestination(): MainBottomNavDestination = when (this) {
     AppNavKey.ShakeGestures -> MainBottomNavDestination.Shake
-    AppNavKey.ActionCenter -> MainBottomNavDestination.Library
+    AppNavKey.LibraryHub,
+    AppNavKey.ActionCenter,
+    AppNavKey.LibraryBuiltinComponents,
+    AppNavKey.LibraryShortcuts,
+    AppNavKey.LibraryDirectLinks,
+    -> MainBottomNavDestination.Library
     AppNavKey.ExtensionHub,
     AppNavKey.NotificationHub,
     -> MainBottomNavDestination.Extension
@@ -857,7 +904,7 @@ fun AppNavKey.toBottomNavDestination(): MainBottomNavDestination = when (this) {
 fun MainBottomNavDestination.toRootNavKey(): AppNavKey = when (this) {
     MainBottomNavDestination.Home -> AppNavKey.HomeMain
     MainBottomNavDestination.Shake -> AppNavKey.ShakeGestures
-    MainBottomNavDestination.Library -> AppNavKey.ActionCenter
+    MainBottomNavDestination.Library -> AppNavKey.LibraryHub
     MainBottomNavDestination.Extension -> AppNavKey.ExtensionHub
 }
 

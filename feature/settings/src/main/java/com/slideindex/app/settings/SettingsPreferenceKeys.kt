@@ -831,6 +831,38 @@ internal object SettingsPreferenceKeys {
         floatPreferencesKey("clipboard_overlay_landscape_pos_y_frac")
     /** 「已复制」浮窗接入悬浮窗面板毛玻璃材质（仍受「面板毛玻璃」总开关约束）。 */
     val CLIPBOARD_OVERLAY_GLASS_ENABLED = booleanPreferencesKey("clipboard_overlay_glass_enabled")
+
+    /**
+     * 剪贴板链接悬浮胶囊（从 LinkGo-X 移植）：后台监听到链接时在屏幕边缘弹出的可直达胶囊。
+     *
+     * 与「已复制」预览浮窗是两条独立的反馈，互不取代：预览浮窗默认关，胶囊默认开。
+     */
+    val CLIPBOARD_LINK_CAPSULE_ENABLED = booleanPreferencesKey("clipboard_link_capsule_enabled")
+    val CLIPBOARD_LINK_CAPSULE_AUTO_DISMISS_SECONDS =
+        intPreferencesKey("clipboard_link_capsule_auto_dismiss_seconds")
+    /** 多链接时纵向阵列最多展示几条具体链接（1–10，见 [ClipboardLinkCapsuleLimits]）。 */
+    val CLIPBOARD_LINK_CAPSULE_MAX_ITEMS = intPreferencesKey("clipboard_link_capsule_max_items")
+    val CLIPBOARD_LINK_CAPSULE_DISMISS_ON_TOUCH_OUTSIDE =
+        booleanPreferencesKey("clipboard_link_capsule_dismiss_on_touch_outside")
+    val CLIPBOARD_LINK_CAPSULE_EDGE = stringPreferencesKey("clipboard_link_capsule_edge")
+    val CLIPBOARD_LINK_CAPSULE_Y_RATIO = floatPreferencesKey("clipboard_link_capsule_y_ratio")
+    /** 弹胶囊时是否同时发一条状态栏「实时活动」通知（可直达/复制链接）。 */
+    val CLIPBOARD_LINK_CAPSULE_NOTIFY_ENABLED =
+        booleanPreferencesKey("clipboard_link_capsule_notify_enabled")
+
+    /** 胶囊高度（dp，32–56），图标/字号/内边距按它等比缩放。 */
+    val CLIPBOARD_LINK_CAPSULE_SIZE_DP = floatPreferencesKey("clipboard_link_capsule_size_dp")
+
+    /** 多链接阵列纵向间距（dp，0–24）。 */
+    val CLIPBOARD_LINK_CAPSULE_SPACING_DP = floatPreferencesKey("clipboard_link_capsule_spacing_dp")
+
+    /** 胶囊显示样式：sentence / icon_and_name / name / icon。 */
+    val CLIPBOARD_LINK_CAPSULE_DISPLAY_STYLE =
+        stringPreferencesKey("clipboard_link_capsule_display_style")
+
+    /** 未命中任何分发规则时是否直接收起胶囊。 */
+    val CLIPBOARD_LINK_CAPSULE_HIDE_WHEN_UNMATCHED =
+        booleanPreferencesKey("clipboard_link_capsule_hide_when_unmatched")
     val CLIPBOARD_SCREENSHOT_MONITORING = booleanPreferencesKey("clipboard_screenshot_monitoring")
     val CLIPBOARD_LSPOSED_EXTRA_WHITELIST = stringSetPreferencesKey("clipboard_lsposed_extra_whitelist")
     val CLIPBOARD_MONITORING_CHANNEL = stringPreferencesKey("clipboard_monitoring_channel")
@@ -911,8 +943,9 @@ internal object SettingsPreferenceKeys {
     val CLIPBOARD_FLOAT_PASTE_FAIL_COUNT = intPreferencesKey("clipboard_float_paste_fail_count")
     val CLIPBOARD_FLOAT_AUTO_DIM_UNFOCUSED = booleanPreferencesKey("clipboard_float_auto_dim_unfocused")
     val CLIPBOARD_FLOAT_AUTO_CLOSE_SECONDS = intPreferencesKey("clipboard_float_auto_close_seconds")
-    val STASH_PANEL_BACKGROUND_BLUR_ENABLED = booleanPreferencesKey("stash_panel_background_blur_enabled")
-    val STASH_PANEL_BACKGROUND_BLUR_RADIUS_DP = intPreferencesKey("stash_panel_background_blur_radius_dp")
+
+    /** 侧边面板（暂存/剪贴板）模糊模式（[OverlayBlurMode] 的 id）。默认仅面板。 */
+    val STASH_PANEL_BLUR_MODE_ID = intPreferencesKey("stash_panel_blur_mode_id")
 
     /** 从贴边指示条打开收纳面板时先显示哪个页签（[StashPanelHandleOpenTab] 的 name）。 */
     val STASH_PANEL_HANDLE_OPEN_TAB = stringPreferencesKey("stash_panel_handle_open_tab")
@@ -1088,6 +1121,12 @@ internal object SettingsPreferenceKeys {
     /** 环形罗盘圆心竖直偏移（dp）。 */
     val DRAG_DROP_FLOW_RING_OFFSET_Y_DP =
         floatPreferencesKey("drag_drop_flow_ring_offset_y_dp")
+    /** 环形罗盘的圈距：相邻两个图标沿圆周的间距（dp）。 */
+    val DRAG_DROP_FLOW_RING_SPACING_DP =
+        floatPreferencesKey("drag_drop_flow_ring_spacing_dp")
+    /** 环形罗盘的图标大小（dp，指图标方块边长）。 */
+    val DRAG_DROP_FLOW_RING_ICON_SIZE_DP =
+        floatPreferencesKey("drag_drop_flow_ring_icon_size_dp")
     val DRAG_DROP_FLOW_HAPTIC = booleanPreferencesKey("drag_drop_flow_haptic")
 
     /** 流转栏内置动作的展示顺序（逗号分隔的 action id，如 `segment_text,copy_text`）。 */

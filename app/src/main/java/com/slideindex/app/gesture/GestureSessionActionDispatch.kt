@@ -596,6 +596,7 @@ internal fun GestureSession.handleClassifiedGesture(
         GestureAction.ScrollToBottom,
         GestureAction.QuickToolsOverlay,
         GestureAction.QuickMenu,
+        GestureAction.ScreenColorPicker,
         GestureAction.HolographicLauncher,
         is GestureAction.WidgetPopupOverlay,
         GestureAction.StashPanel,

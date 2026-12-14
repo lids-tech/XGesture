@@ -17,7 +17,7 @@ fun NavEntryBuilder.widgetPanelNavEntries(ctx: MainNavContext) {
         val context = LocalContext.current
         WidgetPanelListScreen(
             pages = uiState.pages,
-            onBack = { ctx.navigateBackTo(AppNavKey.ExtensionHub) },
+            onBack = { ctx.navigateBack() },
             onCreate = {
                 val added = WidgetPanelMutator.addPage(uiState.pages)
                 viewModel.setPages(added)
