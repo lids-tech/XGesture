@@ -224,6 +224,12 @@ class SlideIndexAccessibilityService : AccessibilityService() {
             return service.dispatchExternalGestureAction(action, anchorRawY, panelSide)
         }
 
+        fun toggleDock(): Boolean {
+            val service = instance ?: return false
+            service.toggleDock()
+            return true
+        }
+
         /**
          * 服务是否**真的**可用。
          *
@@ -1449,6 +1455,10 @@ class SlideIndexAccessibilityService : AccessibilityService() {
     ): Boolean =
         edgeOverlayHost?.dispatchExternalGestureAction(action, anchorRawY, panelSide) == true
 
+    fun toggleDock() {
+        edgeOverlayHost?.toggleDock()
+    }
+
     override fun onUnbind(intent: Intent?): Boolean {
         Log.w(TAG, "onUnbind: accessibility service unbound by system")
         // 心跳先停：之后如果还有窗口没拆掉，OverlayHostLease 会在租约过期时兜底摘除。
@@ -1557,6 +1567,11 @@ class SlideIndexAccessibilityService : AccessibilityService() {
                 deps.settingsRepository.readSnapshot().previousAppExcludedPackages
             },
         ).also { previousAppSwitcher = it }
+
+    internal fun onAsyncForegroundPackageResolved(packageName: String) {
+        edgeOverlayHost?.updateForegroundPackage(packageName)
+        com.slideindex.app.overlay.OverlayStatePort.publish(this, "foregroundPackageAsync")
+    }
 
     internal fun foregroundPackageName(): String? =
         if (::foregroundTracker.isInitialized) foregroundTracker.currPackageName else null

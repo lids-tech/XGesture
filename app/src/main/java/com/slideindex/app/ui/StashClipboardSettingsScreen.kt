@@ -24,6 +24,7 @@ import com.slideindex.app.R
 import com.slideindex.app.clipboard.ClipboardPermissionHelper
 import com.slideindex.app.service.SlideIndexAccessibilityService
 import com.slideindex.app.settings.AppSettings
+import com.slideindex.app.settings.ClipboardFloatEntryClickAction
 import com.slideindex.app.settings.ClipboardFloatListStyle
 import com.slideindex.app.settings.ClipboardHistoryCapacity
 import com.slideindex.app.settings.ClipboardMonitoringMode
@@ -35,6 +36,7 @@ import com.slideindex.app.settings.StashPanelWidthMode
 import com.slideindex.app.settings.toMinimalAppSettings
 import com.slideindex.app.util.PermissionHelper
 import com.slideindex.app.ui.miuix.MiuixConfirmDialog
+import com.slideindex.app.ui.miuix.MiuixTopBarContentDefaults
 import com.slideindex.app.ui.miuix.groupedCardItems
 import com.slideindex.app.ui.settings.clipboard.ClipboardMonitoringUiState
 import com.slideindex.app.ui.settings.clipboard.clipboardMonitorSummaryText
@@ -53,54 +55,38 @@ import com.slideindex.app.ui.settings.components.settingsLazySmallTitle
 import com.slideindex.app.ui.settings.components.settingsLazyTipCard
 import kotlin.math.roundToInt
 
-/** 「暂存夹与剪贴板」一级入口：暂存夹清理 + 剪贴板历史 / 收纳面板 / 小窗子页目录。 */
+/** 「侧边栏」一级入口：外观与布局 + 剪贴板 / 浮动剪贴板子页目录。 */
 @Composable
 fun StashClipboardSettingsScreen(
     settings: AppSettings,
     clipboardEntryCount: Int,
-    stashEntryCount: Int,
     onBack: () -> Unit,
     onOpenClipboardHistory: () -> Unit,
     onOpenStashPanel: () -> Unit,
     onOpenClipboardFloat: () -> Unit,
-    onClearStash: () -> Unit,
 ) {
-    var showClearStashDialog by remember { mutableStateOf(false) }
     val monitoringUi = rememberClipboardMonitoringUiState(settings)
-    val stashSectionTitle = stringResource(R.string.stash_clipboard_section_stash)
-    val navSectionTitle = stringResource(R.string.stash_clipboard_index_nav_section)
 
     SettingsScreenScaffold(
         title = stringResource(R.string.stash_clipboard_settings_title),
         onBack = onBack,
+        contentTopPadding = MiuixTopBarContentDefaults.ContentTopPadding,
     ) {
-        settingsLazySmallTitle(
-            key = "stash-section",
-            title = stashSectionTitle,
-        )
         groupedCardItems(
-            keyPrefix = "stash-clear",
+            keyPrefix = "sidebar-appearance",
             items = listOf(
-                settingsCardScopeItem("stash-clear-all") {
-                    SettingLinkRow(
-                        title = stringResource(R.string.stash_clear_all),
-                        subtitle = pluralStringResource(
-                            R.plurals.stash_entry_count,
-                            stashEntryCount,
-                            stashEntryCount,
-                        ),
-                        enabled = stashEntryCount > 0,
-                        onClick = { showClearStashDialog = true },
+                settingsCardScopeItem("sidebar-appearance") {
+                    SettingNavigationRow(
+                        icon = { label -> SymbolsIcon("Layers", contentDescription = label) },
+                        title = stringResource(R.string.floating_panel_title),
+                        subtitle = stringResource(R.string.stash_panel_settings_desc),
+                        onClick = onOpenStashPanel,
                     )
                 },
             ),
         )
-        settingsLazySmallTitle(
-            key = "stash-clipboard-nav-section",
-            title = navSectionTitle,
-        )
         groupedCardItems(
-            keyPrefix = "stash-clipboard-nav",
+            keyPrefix = "sidebar-clipboard",
             items = listOf(
                 settingsCardScopeItem("clipboard-history") {
                     SettingNavigationRow(
@@ -108,14 +94,6 @@ fun StashClipboardSettingsScreen(
                         title = stringResource(R.string.stash_clipboard_section_clipboard),
                         subtitle = clipboardIndexHistorySubtitle(settings, monitoringUi, clipboardEntryCount),
                         onClick = onOpenClipboardHistory,
-                    )
-                },
-                settingsCardScopeItem("stash-panel") {
-                    SettingNavigationRow(
-                        icon = { label -> SymbolsIcon("Layers", contentDescription = label) },
-                        title = stringResource(R.string.floating_panel_title),
-                        subtitle = stringResource(R.string.stash_clipboard_index_stash_panel_desc),
-                        onClick = onOpenStashPanel,
                     )
                 },
                 settingsCardScopeItem("clipboard-float") {
@@ -129,14 +107,6 @@ fun StashClipboardSettingsScreen(
             ),
         )
     }
-
-    MiuixConfirmDialog(
-        show = showClearStashDialog,
-        onDismissRequest = { showClearStashDialog = false },
-        title = stringResource(R.string.stash_clear_all_confirm_title),
-        message = stringResource(R.string.stash_clear_all_confirm_message),
-        onConfirm = onClearStash,
-    )
 }
 
 @Composable
@@ -617,6 +587,9 @@ fun ClipboardFloatSettingsScreen(
     onClipboardFloatImeAutoShowChange: (Boolean) -> Unit,
     onClipboardFloatShowChipChange: (Boolean) -> Unit,
     onClipboardFloatListStyleChange: (ClipboardFloatListStyle) -> Unit,
+    onClipboardFloatNewestAtBottomChange: (Boolean) -> Unit,
+    onClipboardFloatTabsAtBottomChange: (Boolean) -> Unit,
+    onClipboardFloatEntryClickActionChange: (ClipboardFloatEntryClickAction) -> Unit,
     onClipboardFloatAutoCloseSecondsChange: (Int) -> Unit,
     onClipboardFloatAutoDimWhenUnfocusedChange: (Boolean) -> Unit,
     onOpenClipboardFloatBlacklist: () -> Unit,
@@ -704,19 +677,75 @@ fun ClipboardFloatSettingsScreen(
         groupedCardItems(
             keyPrefix = "clipboard-float-appearance",
             items = listOf(
-                // 3) 列表样式：ClipboardCard 的单行 / 多行卡片。
+                // 3) 列表样式：上游的「单行 / 多行卡片」+ 本仓库个性化的「多行列表」。
+                //    顺序与 ClipboardFloatListStyle 解耦，索引到枚举只在这里映射一次。
                 settingsCardScopeItem("float-style") {
                     SettingDropdownRow(
                         title = stringResource(R.string.clipboard_float_style_title),
                         items = listOf(
                             stringResource(R.string.clipboard_float_style_single_line),
                             stringResource(R.string.clipboard_float_style_card),
+                            stringResource(R.string.clipboard_float_style_detail_card),
                         ),
-                        selectedIndex = if (settings.clipboardFloatListStyle == ClipboardFloatListStyle.SINGLE_LINE) 0 else 1,
+                        selectedIndex = when (settings.clipboardFloatListStyle) {
+                            ClipboardFloatListStyle.SINGLE_LINE -> 0
+                            ClipboardFloatListStyle.CARD -> 1
+                            ClipboardFloatListStyle.DETAIL_CARD -> 2
+                        },
                         onSelectedIndexChange = {
                             onClipboardFloatListStyleChange(
-                                if (it == 0) ClipboardFloatListStyle.SINGLE_LINE
-                                else ClipboardFloatListStyle.CARD,
+                                when (it) {
+                                    0 -> ClipboardFloatListStyle.SINGLE_LINE
+                                    1 -> ClipboardFloatListStyle.CARD
+                                    else -> ClipboardFloatListStyle.DETAIL_CARD
+                                },
+                            )
+                        },
+                    )
+                },
+                // 3a) 最新记录放在底部：列表倒序渲染，滚离底部时出现「回到最新」气泡。
+                settingsCardScopeItem("float-newest-at-bottom") {
+                    SettingSwitchRow(
+                        title = stringResource(R.string.clipboard_float_newest_at_bottom_title),
+                        subtitle = stringResource(R.string.clipboard_float_newest_at_bottom_desc),
+                        checked = settings.clipboardFloatNewestAtBottom,
+                        enabled = true,
+                        onCheckedChange = onClipboardFloatNewestAtBottomChange,
+                    )
+                },
+                // 3b) 类型栏放在底部：分类 tab 行移到卡片最底部（给列表让出顶部空间）。
+                settingsCardScopeItem("float-tabs-at-bottom") {
+                    SettingSwitchRow(
+                        title = stringResource(R.string.clipboard_float_tabs_at_bottom_title),
+                        subtitle = stringResource(R.string.clipboard_float_tabs_at_bottom_desc),
+                        checked = settings.clipboardFloatTabsAtBottom,
+                        enabled = true,
+                        onCheckedChange = onClipboardFloatTabsAtBottomChange,
+                    )
+                },
+                // 3c) 单击动作：上游现状（弹条目菜单）/ 粘贴 / 复制并粘贴。
+                //     选后两档时条目菜单没有入口（三点的工具条是另一套动作）。
+                settingsCardScopeItem("float-click-action") {
+                    SettingDropdownRow(
+                        title = stringResource(R.string.clipboard_float_click_action_title),
+                        items = listOf(
+                            stringResource(R.string.clipboard_float_click_action_menu),
+                            stringResource(R.string.clipboard_float_click_action_paste),
+                            stringResource(R.string.clipboard_float_click_action_copy_and_paste),
+                        ),
+                        selectedIndex = when (settings.clipboardEntryClickAction) {
+                            ClipboardFloatEntryClickAction.PASTE -> 1
+                            ClipboardFloatEntryClickAction.COPY_AND_PASTE -> 2
+                            // MENU（默认）与只为兼容旧存储保留的 COPY 都显示「打开菜单」。
+                            else -> 0
+                        },
+                        onSelectedIndexChange = { index ->
+                            onClipboardFloatEntryClickActionChange(
+                                when (index) {
+                                    1 -> ClipboardFloatEntryClickAction.PASTE
+                                    2 -> ClipboardFloatEntryClickAction.COPY_AND_PASTE
+                                    else -> ClipboardFloatEntryClickAction.MENU
+                                },
                             )
                         },
                     )
@@ -764,24 +793,22 @@ fun ClipboardFloatSettingsScreen(
 @Composable
 fun SettingsCardScope.StashClipboardEntryCard(
     settings: ExtensionHubSettings,
-    stashEntryCount: Int,
+    clipboardEntryCount: Int,
     outlinedLeadingIcons: Boolean = false,
     onClick: () -> Unit,
 ) {
     val monitoringUi = rememberClipboardMonitoringUiState(settings.toMinimalAppSettings())
-    val stashPart = pluralStringResource(
-        R.plurals.stash_clipboard_entry_summary_stash,
-        stashEntryCount,
-        stashEntryCount,
-    )
-    // 和暂存夹页共用同一个 helper：只看真实运行状态，LSPosed 不再被当成"要 Shizuku"。
-    val clipboardPart = clipboardMonitorSummaryText(settings.clipboardBackgroundMonitoring, monitoringUi)
+    // 和剪贴板页共用同一个 helper：只看真实运行状态，LSPosed 不再被当成"要 Shizuku"。
     SettingNavigationRow(
         icon = { label ->
             Icon(HubLeadingIcons.stashClipboard(outlinedLeadingIcons), contentDescription = label)
         },
         title = stringResource(R.string.stash_clipboard_entry_title),
-        subtitle = stringResource(R.string.stash_clipboard_entry_summary, stashPart, clipboardPart),
+        subtitle = clipboardIndexHistorySubtitle(
+            settings.toMinimalAppSettings(),
+            monitoringUi,
+            clipboardEntryCount,
+        ),
         onClick = onClick,
     )
 }

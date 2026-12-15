@@ -26,16 +26,13 @@ fun NavEntryBuilder.stashClipboardNavEntries(ctx: MainNavContext) {
         val settings = overlaySettings.toMinimalAppSettings()
         val permissions = ctx.collectPermissions()
         val clipboardEntryCount by viewModel.clipboardHistoryRepository.entryCount.collectAsStateWithLifecycle()
-        val stashEntries by viewModel.stashRepository.entries.collectAsStateWithLifecycle()
         StashClipboardSettingsScreen(
             settings = settings,
             clipboardEntryCount = clipboardEntryCount,
-            stashEntryCount = stashEntries.size,
             onBack = { ctx.navigateBackTo(AppNavKey.ExtensionHub) },
             onOpenClipboardHistory = { ctx.navigate(AppNavKey.ClipboardHistorySettings) },
             onOpenStashPanel = { ctx.navigate(AppNavKey.StashPanelSettings) },
             onOpenClipboardFloat = { ctx.navigate(AppNavKey.ClipboardFloatSettings) },
-            onClearStash = viewModel::clearStash,
         )
         LaunchedEffect(permissions.overlayGranted) {
             if (permissions.overlayGranted) {
@@ -125,6 +122,9 @@ fun NavEntryBuilder.stashClipboardNavEntries(ctx: MainNavContext) {
             onClipboardFloatImeAutoShowChange = viewModel::setClipboardImeAutoShow,
             onClipboardFloatShowChipChange = viewModel::setClipboardFloatShowChip,
             onClipboardFloatListStyleChange = viewModel::setClipboardFloatListStyle,
+            onClipboardFloatNewestAtBottomChange = viewModel::setClipboardFloatNewestAtBottom,
+            onClipboardFloatTabsAtBottomChange = viewModel::setClipboardFloatTabsAtBottom,
+            onClipboardFloatEntryClickActionChange = viewModel::setClipboardFloatEntryClickAction,
             onClipboardFloatAutoCloseSecondsChange = viewModel::setClipboardFloatAutoCloseSeconds,
             onClipboardFloatAutoDimWhenUnfocusedChange = viewModel::setClipboardFloatAutoDimWhenUnfocused,
             onOpenClipboardFloatBlacklist = { ctx.navigate(AppNavKey.ClipboardFloatBlacklist) },

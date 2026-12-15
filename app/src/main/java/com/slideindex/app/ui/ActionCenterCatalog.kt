@@ -156,6 +156,7 @@ private val ControlsGroups: List<Pair<Int, List<GestureActionType>>> = listOf(
         // 顺序由用户指定：输入法 → 悬浮球 → 晃动 → 全局触控。
         GestureActionType.SWITCH_INPUT_METHOD, GestureActionType.CYCLE_INPUT_METHOD,
         GestureActionType.TOGGLE_FLOAT_BALL, GestureActionType.MOVE_FLOAT_BALL,
+        GestureActionType.TOGGLE_DOCK, GestureActionType.DOCK_APP_DRAWER,
         GestureActionType.TOGGLE_SHAKE_GESTURE, GestureActionType.TOGGLE_MULTI_TOUCH,
     ),
 )
@@ -208,6 +209,8 @@ object ActionCenterCatalog {
         add(GestureActionType.DELAY)
         // 旧「剪贴板小窗」已被微件剪贴板替代，从动作列表隐藏（保留 enum 与执行兼容老配置）。
         add(GestureActionType.OPEN_CLIPBOARD_FLOAT)
+        // 侧边面板统一为「侧边面板」动作；旧的直开剪贴板页签保留执行但不再作为可选项。
+        add(GestureActionType.OPEN_CLIPBOARD_PANEL)
         addAll(GestureAction.legacyRemindTypes)
     }
 

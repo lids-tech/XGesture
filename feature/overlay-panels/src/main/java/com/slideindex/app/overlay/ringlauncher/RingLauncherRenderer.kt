@@ -34,6 +34,7 @@ object RingLauncherRenderer {
     private const val ICON_PLATE = 0xFF303034.toInt()
     private const val ICON_SHADOW = 0x55000000
     private const val HIGHLIGHT_RING = 0xFFFFFFFF.toInt()
+    private const val MATCH_RING = 0xFFFF3B5C.toInt()
     private const val EMPTY_FILL = 0xEEFFFFFF.toInt()
     private const val EMPTY_FILL_HIGHLIGHT = 0xFFFFFFFF.toInt()
     private const val EMPTY_STROKE = 0xCCFFFFFF.toInt()
@@ -94,6 +95,8 @@ private const val CENTER_ICON_SCALE = 2.4f
         editDragX: Float = 0f,
         editDragY: Float = 0f,
         slotIconOverrides: Map<Int, FvRingLauncherSlotIconOverride> = emptyMap(),
+        /** 手写检索命中的槽位：画红色轮廓；自动填充和原配置不画。 */
+        matchedSlots: Set<Int> = emptySet(),
         /**
          * 提示卡片里图标外圈的进度（长按倒计时）：0..1；**-1 = 不画**。
          */
@@ -140,6 +143,7 @@ private const val CENTER_ICON_SCALE = 2.4f
                 if (pass == 1 && !highlighted) continue
 
                 val target = targets.getOrNull(slot)
+                val matched = slot in matchedSlots
                 val isEmpty = target == null
                 if (!editMode && isEmpty) continue
                 if (editDragFromSlot >= 0 && slot == editDragFromSlot) continue
@@ -195,6 +199,7 @@ private const val CENTER_ICON_SCALE = 2.4f
                         iconPaint = iconPaint,
                         isClone = target.isClone,
                         iconShape = layout.iconShape,
+                        matched = matched,
                     )
                     val drawSize = min(bitmap.width.toFloat(), radius * 2f)
                     if (target.isShortcut) {
@@ -242,6 +247,7 @@ private const val CENTER_ICON_SCALE = 2.4f
                 iconPaint = iconPaint,
                 isClone = centerTarget.isClone,
                 iconShape = layout.iconShape,
+                matched = true,
             )
             // 按住中心时，复用槽位的"选中预览"：顶部大图标 + 名称（长按到时拼后缀）+ 进度环。
             if (centerHighlighted) {
@@ -384,6 +390,8 @@ private const val CENTER_ICON_SCALE = 2.4f
     private val hintRingRect = RectF()
     private val iconPlatePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val iconClipPath = Path()
+    /** 等比填满后的图标落位矩形（复用，避免每帧分配）。 */
+    private val iconFillRect = RectF()
 
     private fun drawAppIcon(
         canvas: Canvas,
@@ -400,6 +408,7 @@ private const val CENTER_ICON_SCALE = 2.4f
         iconPaint: Paint,
         isClone: Boolean,
         iconShape: FvIconShape = FvIconShape.ROUNDED_RECT,
+        matched: Boolean = false,
     ) {
         val diameter = radius * 2f
         val left = centerX - radius
@@ -408,18 +417,9 @@ private const val CENTER_ICON_SCALE = 2.4f
         val bottom = top + diameter
         iconDstRect.set(left, top, right, bottom)
 
-        iconClipPath.reset()
-        if (iconShape != FvIconShape.ORIGINAL) {
-            QuickLauncherIconMask.outlinePathFor(iconShape, iconDstRect, iconClipPath)
-        }
-        val iconClipSaveCount = canvas.save()
-        if (iconShape != FvIconShape.ORIGINAL) {
-            canvas.clipPath(iconClipPath)
-        }
         iconPaint.isFilterBitmap = true
         iconPaint.alpha = 255
-        canvas.drawBitmap(bitmap, null, iconDstRect, iconPaint)
-        canvas.restoreToCount(iconClipSaveCount)
+        drawMaskedIcon(canvas, bitmap, iconDstRect, iconShape, iconPaint)
 
         // 分身黄点：裁剪之外画，圆形图标用 45° 圆内安全位
         if (isClone) {
@@ -433,6 +433,24 @@ private const val CENTER_ICON_SCALE = 2.4f
             )
         }
 
+        if (matched) {
+            strokePaint.style = Paint.Style.STROKE
+            strokePaint.pathEffect = null
+            strokePaint.color = MATCH_RING
+            strokePaint.strokeWidth = 2.5f * density
+            val strokeOffset = 1.5f * density
+            iconHighlightRect.set(
+                left - strokeOffset,
+                top - strokeOffset,
+                right + strokeOffset,
+                bottom + strokeOffset,
+            )
+            iconClipPath.reset()
+            QuickLauncherIconMask.outlinePathFor(iconShape, iconHighlightRect, iconClipPath)
+            canvas.drawPath(iconClipPath, strokePaint)
+        }
+
+        // 选中/悬停的白圈后画，盖过命中红框，明确当前焦点。
         if (highlighted) {
             strokePaint.style = Paint.Style.STROKE
             strokePaint.pathEffect = null
@@ -449,6 +467,42 @@ private const val CENTER_ICON_SCALE = 2.4f
             QuickLauncherIconMask.outlinePathFor(iconShape, iconHighlightRect, iconClipPath)
             canvas.drawPath(iconClipPath, strokePaint)
         }
+    }
+
+    /**
+     * 按面板掩膜裁切（必要时**等比填满**）后画图标。
+     *
+     * 只裁不放大的话，系统自适应图标四周的透明留白会让掩膜边缘碰不到画面，
+     * 「图标形状」看起来等于没设置（见 [com.slideindex.app.overlay.IconMaskFill]）。
+     * [FvIconShape.ORIGINAL] 保持"完全不裁"的历史语义。
+     */
+    private fun drawMaskedIcon(
+        canvas: Canvas,
+        bitmap: android.graphics.Bitmap,
+        dst: RectF,
+        shape: FvIconShape,
+        paint: Paint,
+    ) {
+        if (shape == FvIconShape.ORIGINAL) {
+            canvas.drawBitmap(bitmap, null, dst, paint)
+            return
+        }
+        iconClipPath.reset()
+        QuickLauncherIconMask.outlinePathFor(shape, dst, iconClipPath)
+        val save = canvas.save()
+        canvas.clipPath(iconClipPath)
+        val scale = com.slideindex.app.overlay.IconMaskFill.scaleFor(bitmap)
+        if (scale <= 1f) {
+            canvas.drawBitmap(bitmap, null, dst, paint)
+        } else {
+            val halfW = dst.width() * scale / 2f
+            val halfH = dst.height() * scale / 2f
+            val cx = dst.centerX()
+            val cy = dst.centerY()
+            iconFillRect.set(cx - halfW, cy - halfH, cx + halfW, cy + halfH)
+            canvas.drawBitmap(bitmap, null, iconFillRect, paint)
+        }
+        canvas.restoreToCount(save)
     }
 
     private fun drawEmptySlot(
@@ -581,19 +635,10 @@ private const val CENTER_ICON_SCALE = 2.4f
             iconCenterY + iconRadius,
         )
 
-        iconClipPath.reset()
-        if (iconShape != FvIconShape.ORIGINAL) {
-            QuickLauncherIconMask.outlinePathFor(iconShape, iconRect, iconClipPath)
-        }
-        val previewClipSaveCount = canvas.save()
-        if (iconShape != FvIconShape.ORIGINAL) {
-            canvas.clipPath(iconClipPath)
-        }
         val previewIconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
             this.alpha = alpha
         }
-        canvas.drawBitmap(bitmap, null, iconRect, previewIconPaint)
-        canvas.restoreToCount(previewClipSaveCount)
+        drawMaskedIcon(canvas, bitmap, iconRect, iconShape, previewIconPaint)
 
         if (isClone) {
             com.slideindex.app.util.CloneBadge.draw(
@@ -621,6 +666,7 @@ private const val CENTER_ICON_SCALE = 2.4f
                 bounds = hintRingRect,
                 progress = hintRingProgress,
                 density = density,
+                shape = iconShape,
             )
         }
         // 长按到时间且目标是"小窗" → 图标右下角一个画中画角标

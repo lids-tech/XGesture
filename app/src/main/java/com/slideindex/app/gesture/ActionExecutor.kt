@@ -54,6 +54,7 @@ import com.slideindex.app.overlay.volumepanel.VolumePanelOverlayWindow
 import com.slideindex.app.remind.RemindDurationPickerOverlay
 import com.slideindex.app.timeddnd.TimedDndDurationPickerOverlay
 import com.slideindex.app.service.SlideIndexAccessibilityService
+import com.slideindex.app.service.resolveStashPanelInitialTab
 import com.slideindex.app.translate.overlay.ScreenTranslationController
 import com.slideindex.app.settings.AppSettings
 import com.slideindex.app.shell.ShellCommand
@@ -463,10 +464,20 @@ class ActionExecutor(
                         initialPageId = action.panelId,
                     )
                 }
-            GestureAction.StashPanel -> FloatBallStashPanel.toggle(
-                context = context,
-                panelSide = resolvedSide
-            )
+            GestureAction.StashPanel -> {
+                val initialTab = com.slideindex.app.di.OverlayDependencyAccess
+                    .overlayDependencies(context)
+                    ?.settingsRepository
+                    ?.readSnapshot()
+                    ?.stashPanelHandleOpenTab
+                    ?.let(::resolveStashPanelInitialTab)
+                    ?: StashPanelInitialTab.Stash
+                FloatBallStashPanel.toggle(
+                    context = context,
+                    initialTab = initialTab,
+                    panelSide = resolvedSide
+                )
+            }
             GestureAction.ClipboardPanel -> FloatBallStashPanel.toggle(
                 context = context,
                 initialTab = StashPanelInitialTab.Clipboard,
@@ -655,6 +666,27 @@ class ActionExecutor(
                     ToggleMode.TOGGLE -> FloatBallVisibilityToggle.toggle(context)
                     ToggleMode.ON -> FloatBallVisibilityToggle.set(context, visible = true)
                     ToggleMode.OFF -> FloatBallVisibilityToggle.set(context, visible = false)
+                }
+                true
+            }
+            GestureAction.ToggleDock -> {
+                if (!SlideIndexAccessibilityService.toggleDock()) {
+                    android.widget.Toast.makeText(
+                        context.applicationContext,
+                        context.getString(com.slideindex.app.R.string.dock_not_enabled),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                true
+            }
+            GestureAction.DockAppDrawer -> {
+                com.slideindex.app.overlay.dock.DockAppDrawerOverlay.toggle(context) { pkg, freeWindow ->
+                    launchAppInUser(
+                        packageName = pkg,
+                        userId = 0,
+                        settings = settings,
+                        fullscreen = !freeWindow,
+                    )
                 }
                 true
             }
