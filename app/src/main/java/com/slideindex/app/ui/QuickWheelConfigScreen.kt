@@ -85,6 +85,7 @@ import com.slideindex.app.overlay.quickwheel.QuickWheelHintPrefs
 import com.slideindex.app.overlay.quickwheel.QuickWheelOverlayWindow
 import com.slideindex.app.overlay.quickwheel.QUICK_WHEEL_BACKDROP_PADDING_DP
 import com.slideindex.app.overlay.quickwheel.backdropRegion
+import com.slideindex.app.overlay.quickwheel.clampToScreen
 import com.slideindex.app.settings.QuickWheel
 import com.slideindex.app.overlay.quickwheel.QuickWheelEditorOverlay
 import com.slideindex.app.settings.QuickWheelBackdropScope
@@ -1135,10 +1136,16 @@ fun QuickWheelConfigScreen(
                         previewLayout,
                         previewWheel.primaryShape,
                         previewDensity,
+                        hostOrigin,
+                        screenWidthPx,
+                        screenHeightPx,
                     ) {
                         previewLayout.backdropRegion(
                             shape = previewWheel.primaryShape,
                             paddingPx = QUICK_WHEEL_BACKDROP_PADDING_DP * previewDensity,
+                        ).clampToScreen(
+                            screenWidthPx = (screenWidthPx - hostOrigin.x).coerceAtLeast(1f),
+                            screenHeightPx = (screenHeightPx - hostOrigin.y).coerceAtLeast(1f),
                         )
                     }
                     QuickWheelBackdropDim(

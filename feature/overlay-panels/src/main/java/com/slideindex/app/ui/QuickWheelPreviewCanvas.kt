@@ -134,7 +134,7 @@ fun buildQuickWheelLayout(
             bottomInsetPx = bottomInsetPx,
         )
     }
-    return QuickWheelLayoutEngine.buildLayout(
+    val built = QuickWheelLayoutEngine.buildLayout(
         primaryCount = visible.size,
         secondaryCount = secondaryCount,
         expandedPrimaryIndex = expandedPrimaryIndex,
@@ -156,6 +156,19 @@ fun buildQuickWheelLayout(
         rectCorner = previewRectCorner,
         appendPrimaryAddSlot = appendPrimaryAddSlot,
         appendSecondaryAddSlot = appendSecondaryAddSlot,
+    )
+    // 尺寸 / 列数 / 环半径都不动，只把整组平移回本地可视区：
+    // 编辑层与真机呼出共用这一份兜底，避免「编辑时右边缘裁掉一半、真机也照抄」。
+    // 矩形仍保留 fitRectPrimaryAnchorY 的顶部/底部让位；圆形收到屏幕边界。
+    val localScreenWidthPx = (screenWidthPx - screenOriginX).coerceAtLeast(1f)
+    val localScreenHeightPx = (screenHeightPx - screenOriginY).coerceAtLeast(1f)
+    val isRect = wheel.primaryShape == QuickWheelShape.RECT
+    return QuickWheelLayoutEngine.clampLayoutToScreen(
+        layout = built,
+        screenWidthPx = localScreenWidthPx,
+        screenHeightPx = localScreenHeightPx,
+        topMarginPx = if (isRect) topInsetPx else 0f,
+        bottomMarginPx = if (isRect) bottomInsetPx else 0f,
     )
 }
 

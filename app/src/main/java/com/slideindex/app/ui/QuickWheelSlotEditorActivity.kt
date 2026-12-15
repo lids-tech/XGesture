@@ -13,7 +13,9 @@ import com.slideindex.app.settings.QuickWheelCodec
 import com.slideindex.app.settings.QuickWheelSlot
 import com.slideindex.app.settings.updateSlot
 import com.slideindex.app.ui.compose.LocalAppDependencies
-import com.slideindex.app.ui.theme.SlideIndexTheme
+import com.slideindex.app.ui.miuix.MiuixPageBackdropHost
+import com.slideindex.app.ui.miuix.MiuixTopLayerRoot
+import com.slideindex.app.ui.miuix.theme.ModuleTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -41,22 +43,31 @@ class QuickWheelSlotEditorActivity : ComponentActivity() {
             return
         }
         setContent {
-            // ⚠️ 必须提供 AppDependencies：GestureActionPickerScreen（动作选择页）通过
-            // LocalAppDependencies 拿 AppRepository 来列应用，缺了它一点「功能类型」就崩。
-            CompositionLocalProvider(LocalAppDependencies provides deps) {
-                SlideIndexTheme {
-                    QuickWheelSlotEditorScreen(
-                        wheel = wheel,
-                        path = path,
-                        appSettings = settings,
-                        onExit = { finish() },
-                        onSave = { slot ->
-                            lifecycleScope.launch {
-                                saveSlot(wheelId, path, slot)
-                                finish()
-                            }
-                        },
-                    )
+            // 独立 Activity 没有 MainActivity 的根 TopLayerHost；玻璃下拉菜单（图标菜单）
+            // 通过 TopLayer 提升，没有宿主就什么都不画。MiuixTopLayerRoot 会在缺宿主时补一个。
+            MiuixTopLayerRoot {
+                // ⚠️ 必须提供 AppDependencies：GestureActionPickerScreen（动作选择页）通过
+                // LocalAppDependencies 拿 AppRepository 来列应用，缺了它一点「功能类型」就崩。
+                CompositionLocalProvider(LocalAppDependencies provides deps) {
+                    // 与主界面路径保持同一套主题：主界面在 ModuleTheme 内导航到
+                    // QuickWheelSlotEditorScreen，独立 Activity 若只用 SlideIndexTheme，
+                    // 图标底色（MaterialTheme.colorScheme.surfaceVariant）等会不一致。
+                    ModuleTheme(settings = settings) {
+                        MiuixPageBackdropHost {
+                            QuickWheelSlotEditorScreen(
+                                wheel = wheel,
+                                path = path,
+                                appSettings = settings,
+                                onExit = { finish() },
+                                onSave = { slot ->
+                                    lifecycleScope.launch {
+                                        saveSlot(wheelId, path, slot)
+                                        finish()
+                                    }
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }

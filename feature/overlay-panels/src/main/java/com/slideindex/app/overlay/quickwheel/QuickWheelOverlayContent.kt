@@ -216,12 +216,17 @@ fun QuickWheelOverlayContent(
         )
     }
 
-    // 底部不出屏兜底：自适应求解只保证一级容器不越界，这里再把中心大圆 / 一级 / 二级
-    // 整组向上平移，保证轮盘最底端不超过屏幕底边。
-    val adjustedLayout = if (screenHeightPx.isFinite() && screenHeightPx > 0f) {
-        QuickWheelLayoutEngine.clampLayoutToBottom(
+    // 四边不出屏兜底：自适应求解只保证一级容器不越界，这里再把中心大圆 / 一级 / 二级
+    // 整组平移回屏幕内（只平移，不缩放）。底部保留原来的 4dp 安全余量。
+    val adjustedLayout = if (
+        screenWidthPx.isFinite() && screenWidthPx > 0f &&
+        screenHeightPx.isFinite() && screenHeightPx > 0f
+    ) {
+        QuickWheelLayoutEngine.clampLayoutToScreen(
             layout = layout,
+            screenWidthPx = screenWidthPx,
             screenHeightPx = screenHeightPx,
+            marginPx = 0f,
             bottomMarginPx = QuickWheelLayoutEngine.BOTTOM_SAFE_MARGIN_DP * densityFloat,
         )
     } else {
@@ -583,11 +588,11 @@ fun QuickWheelOverlayContent(
         // 背景（模糊 + 色调）：画在轮盘下层，容器自身不透明，所以"容器位置看不到底部内容"始终成立。
         // 「仅轮盘区域」用的外接区域由布局算出（展开二级会自动变大），整屏模式忽略。
         if (backdropDimAlpha > 0f || backdropBlurRadiusPx > 0) {
-            val region = remember(layout, wheel.primaryShape, densityFloat) {
-                layout.backdropRegion(
+            val region = remember(adjustedLayout, wheel.primaryShape, densityFloat) {
+                adjustedLayout.backdropRegion(
                     shape = wheel.primaryShape,
                     paddingPx = QUICK_WHEEL_BACKDROP_PADDING_DP * densityFloat,
-                )
+                ).clampToScreen(screenWidthPx, screenHeightPx)
             }
             QuickWheelBackdropDim(
                 alpha = backdropDimAlpha,

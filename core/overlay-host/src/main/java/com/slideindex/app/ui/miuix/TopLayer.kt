@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -53,6 +54,7 @@ val LocalTopLayer = staticCompositionLocalOf<TopLayerState?> { null }
  * 当前窗口没有宿主时**什么都不画**（布局零占用），而不是原地铺满。
  */
 @Composable
+@NonSkippableComposable
 fun TopLayer(content: @Composable BoxScope.() -> Unit) {
     val layer = LocalTopLayer.current ?: return
     val entry = remember(layer) { TopLayerEntry(layer.allocateId(), content) }

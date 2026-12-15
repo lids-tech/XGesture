@@ -2285,4 +2285,186 @@ class QuickWheelLayoutEngineTest {
     fun estimatedPrimaryRadiusPx_isPositive() {
         assertTrue(QuickWheelLayoutEngine.estimatedPrimaryRadiusPx(defaultStyle, 1f) > 0f)
     }
+
+    // ── 四边不出屏兜底 ──────────────────────────────────────
+
+    @Test
+    fun clampLayoutToScreen_shiftsRightWhenLeftEdgeOverflows() {
+        val layout = layout(
+            centerX = 10f,
+            centerY = 500f,
+            centerSizePx = 100f,
+            primarySlots = listOf(slot(centerX = 50f, centerY = 500f)),
+        )
+
+        val clamped = QuickWheelLayoutEngine.clampLayoutToScreen(
+            layout = layout,
+            screenWidthPx = 1080f,
+            screenHeightPx = 1920f,
+            marginPx = 20f,
+        )
+
+        // 最左 = min(10-50, 50-50) = -40，向右推 60。
+        assertEquals(70f, clamped.centerX, 0.01f)
+        assertEquals(110f, clamped.primarySlots.single().centerX, 0.01f)
+        assertEquals(500f, clamped.centerY, 0.01f)
+        assertEquals(100f, clamped.primarySlots.single().sizePx, 0.01f)
+    }
+
+    @Test
+    fun clampLayoutToScreen_shiftsLeftWhenRightEdgeOverflows() {
+        val layout = layout(
+            centerX = 1050f,
+            centerY = 500f,
+            centerSizePx = 100f,
+            primarySlots = listOf(slot(centerX = 1000f, centerY = 500f)),
+        )
+
+        val clamped = QuickWheelLayoutEngine.clampLayoutToScreen(
+            layout = layout,
+            screenWidthPx = 1080f,
+            screenHeightPx = 1920f,
+            marginPx = 20f,
+        )
+
+        // 最右 = max(1050+50, 1000+50) = 1100，允许到 1060，向左推 40。
+        assertEquals(1010f, clamped.centerX, 0.01f)
+        assertEquals(960f, clamped.primarySlots.single().centerX, 0.01f)
+    }
+
+    @Test
+    fun clampLayoutToScreen_respectsTopAndBottomMargins() {
+        val topLayout = layout(
+            centerX = 540f,
+            centerY = 100f,
+            centerSizePx = 100f,
+            primarySlots = listOf(slot(centerX = 540f, centerY = 100f)),
+        )
+        val topClamped = QuickWheelLayoutEngine.clampLayoutToScreen(
+            layout = topLayout,
+            screenWidthPx = 1080f,
+            screenHeightPx = 1920f,
+            topMarginPx = 200f,
+            bottomMarginPx = 100f,
+        )
+        // 最上 = 50，顶部让位 200 → 下移 150。
+        assertEquals(250f, topClamped.centerY, 0.01f)
+
+        val bottomLayout = layout(
+            centerX = 540f,
+            centerY = 1900f,
+            centerSizePx = 100f,
+            primarySlots = listOf(slot(centerX = 540f, centerY = 1900f)),
+        )
+        val bottomClamped = QuickWheelLayoutEngine.clampLayoutToScreen(
+            layout = bottomLayout,
+            screenWidthPx = 1080f,
+            screenHeightPx = 1920f,
+            topMarginPx = 200f,
+            bottomMarginPx = 100f,
+        )
+        // 最下 = 1950，底部让位 100 → 上移 130。
+        assertEquals(1770f, bottomClamped.centerY, 0.01f)
+    }
+
+    @Test
+    fun clampLayoutToScreen_movesPrimaryAndSecondaryTogether() {
+        val layout = layout(
+            centerX = 10f,
+            centerY = 900f,
+            centerSizePx = 0f,
+            primarySlots = listOf(slot(centerX = 50f, centerY = 900f)),
+            secondarySlots = listOf(slot(index = 1, centerX = 20f, centerY = 1100f)),
+        )
+
+        val clamped = QuickWheelLayoutEngine.clampLayoutToScreen(
+            layout = layout,
+            screenWidthPx = 1080f,
+            screenHeightPx = 1920f,
+            marginPx = 20f,
+        )
+
+        assertEquals(60f, clamped.centerX, 0.01f)
+        assertEquals(100f, clamped.primarySlots.single().centerX, 0.01f)
+        assertEquals(70f, clamped.secondarySlots.single().centerX, 0.01f)
+    }
+
+    @Test
+    fun clampLayoutToScreen_oversizedWheelSticksToStartEdge() {
+        val layout = layout(
+            centerX = 2500f,
+            centerY = 500f,
+            centerSizePx = 0f,
+            primarySlots = listOf(
+                slot(centerX = -50f, centerY = 500f),
+                slot(index = 1, centerX = 5050f, centerY = 500f),
+            ),
+        )
+
+        val clamped = QuickWheelLayoutEngine.clampLayoutToScreen(
+            layout = layout,
+            screenWidthPx = 1000f,
+            screenHeightPx = 1920f,
+        )
+
+        // 装不下时贴左边，不缩放、不居中：最左 = -100 → 平移 100。
+        assertEquals(50f, clamped.primarySlots.first().centerX, 0.01f)
+        assertEquals(100f, clamped.primarySlots.first().sizePx, 0.01f)
+    }
+
+    @Test
+    fun clampLayoutToScreen_rectDoesNotIncludeCenterCircle() {
+        val layout = layout(
+            centerX = 5000f,
+            centerY = 500f,
+            centerSizePx = 0f,
+            primarySlots = listOf(slot(centerX = 500f, centerY = 500f)),
+        )
+
+        val clamped = QuickWheelLayoutEngine.clampLayoutToScreen(
+            layout = layout,
+            screenWidthPx = 1080f,
+            screenHeightPx = 1920f,
+        )
+
+        // RECT 的 centerSizePx=0，不存在的中心圆不能参与包围盒计算。
+        assertEquals(5000f, clamped.centerX, 0.01f)
+        assertEquals(500f, clamped.primarySlots.single().centerX, 0.01f)
+    }
+
+    private fun layout(
+        centerX: Float,
+        centerY: Float,
+        centerSizePx: Float,
+        primarySlots: List<QuickWheelPlacedSlot> = emptyList(),
+        secondarySlots: List<QuickWheelPlacedSlot> = emptyList(),
+    ): QuickWheelLayout = QuickWheelLayout(
+        centerX = centerX,
+        centerY = centerY,
+        centerSizePx = centerSizePx,
+        centerCornerPx = 0f,
+        primarySlots = primarySlots,
+        secondarySlots = secondarySlots,
+        expandedPrimaryIndex = -1,
+        outerRadiusPx = 0f,
+    )
+
+    private fun slot(
+        index: Int = 0,
+        centerX: Float,
+        centerY: Float,
+        sizePx: Float = 100f,
+    ): QuickWheelPlacedSlot = QuickWheelPlacedSlot(
+        index = index,
+        centerX = centerX,
+        centerY = centerY,
+        sizePx = sizePx,
+        cornerPx = 0f,
+        ringIndex = 0,
+        indexInRing = index,
+        startAngleDeg = 0f,
+        endAngleDeg = 90f,
+        minRadiusPx = 0f,
+        maxRadiusPx = 0f,
+    )
 }

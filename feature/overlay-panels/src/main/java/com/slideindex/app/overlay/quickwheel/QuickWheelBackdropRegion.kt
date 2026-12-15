@@ -3,6 +3,7 @@ package com.slideindex.app.overlay.quickwheel
 import com.slideindex.app.overlay.layout.QuickWheelLayout
 import com.slideindex.app.overlay.layout.QuickWheelShape
 import kotlin.math.hypot
+import kotlin.math.min
 
 /**
  * 背景（色调）作用区域的几何描述。
@@ -74,5 +75,48 @@ fun QuickWheelLayout.backdropRegion(
         } ?: 0f
         val radius = farEdge.coerceAtLeast(centerSizePx / 2f) + pad
         QuickWheelBackdropRegion.Circle(centerX = centerX, centerY = centerY, radiusPx = radius)
+    }
+}
+
+/**
+ * 把「仅轮盘区域」的背景收进屏幕 [0, widthPx] × [0, heightPx] 内。
+ *
+ * 外扩的 padding / 羽化很容易让背景比轮盘本身还大一圈，在贴边时探出屏幕；
+ * 这里只调整区域自身，不动轮盘布局，也不改羽化宽度：
+ * - 圆形：几何上保留原样，越界部分由绘制层按窗口裁剪（缩半径会遮不住贴边轮盘）；
+ * - 圆角矩形：四条边各自夹进屏幕，圆角不超过新尺寸的一半；
+ * - 整屏（FULL_SCREEN）不经过本函数，行为保持不变。
+ */
+fun QuickWheelBackdropRegion.clampToScreen(
+    screenWidthPx: Float,
+    screenHeightPx: Float,
+): QuickWheelBackdropRegion {
+    if (!screenWidthPx.isFinite() || screenWidthPx <= 0f) return this
+    if (!screenHeightPx.isFinite() || screenHeightPx <= 0f) return this
+    return when (this) {
+        // 圆形不能靠缩半径收边：轮盘贴边时圆心到近边的距离可能远小于轮盘半径，
+        // 缩完背景会只剩圆心一小块、遮不住轮盘。圆形的收边交给绘制层的窗口裁剪
+        // （QuickWheelBackdropDim 的 clipToBounds + 窗口本身），这里保持原区域。
+        is QuickWheelBackdropRegion.Circle -> this
+
+        is QuickWheelBackdropRegion.RoundedBox -> {
+            val left = this.left.coerceIn(0f, screenWidthPx)
+            val top = this.top.coerceIn(0f, screenHeightPx)
+            val right = this.right.coerceIn(0f, screenWidthPx)
+            val bottom = this.bottom.coerceIn(0f, screenHeightPx)
+            if (right <= left || bottom <= top) {
+                QuickWheelBackdropRegion.None
+            } else {
+                copy(
+                    left = left,
+                    top = top,
+                    right = right,
+                    bottom = bottom,
+                    cornerPx = cornerPx.coerceAtMost(min(right - left, bottom - top) / 2f),
+                )
+            }
+        }
+
+        QuickWheelBackdropRegion.None -> this
     }
 }

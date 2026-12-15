@@ -232,12 +232,16 @@ class OverlayServiceController(
         }
     }
 
-    /** 设置里的小组件编辑器点"预览"：把小组件面板浮出来，让用户看到真身。 */
-    fun showWidgetPanelPreview() =
+    /**
+     * 设置里的小组件编辑器点"预览"：把小组件面板浮出来，让用户看到真身。
+     * [initialPageId] 是要定位到的那一页；null / 空串 / 已删除的页 = 第一页。
+     */
+    fun showWidgetPanelPreview(initialPageId: String? = null) =
         withOverlayPreview("showWidgetPanelPreview") {
             WidgetPopupOverlayWindow.show(
                 context = context,
                 settings = settingsRepository.readSnapshot(),
+                initialPageId = initialPageId,
             )
         }
 

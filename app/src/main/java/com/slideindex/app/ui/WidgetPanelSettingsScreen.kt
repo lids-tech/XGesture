@@ -86,7 +86,8 @@ fun WidgetPanelSettingsScreen(
   viewModel: WidgetPanelEditorViewModel,
   onBack: () -> Unit,
   onWidthFractionChange: (Float) -> Unit = {},
-  onPreviewWidget: () -> Unit = {},
+  /** 传入当前预览的页 id（0 表示未选中，按第一页处理）。 */
+  onPreviewWidget: (Long) -> Unit = {},
   /** 从列表页点进来的面板 id：0 = 沿用上次选中（直接走页签入口的旧路径）。 */
   initialPageId: Long = 0L,
 ) {
@@ -114,7 +115,7 @@ fun WidgetPanelSettingsScreen(
     onOpenAnimationTranslateChange = viewModel::setOpenAnimationTranslateDp,
     onGridInteractionActiveChange = viewModel::setGridInteractionActive,
     onPreviewWidget = onPreviewWidget,
-    showPageManagement = initialPageId == 0L,
+    showPageManagement = true,
   )
 }
 
@@ -176,7 +177,7 @@ fun WidgetPanelSettingsContent(
   onSavePages: (List<WidgetPanelPage>) -> Unit,
   onSelectPage: (Int) -> Unit,
   onBlurEnabledChange: (Boolean) -> Unit,
-  onPreviewWidget: () -> Unit = {},
+  onPreviewWidget: (Long) -> Unit = {},
   onBlurRadiusChange: (Int) -> Unit = {},
   onFollowGlobalMaterialChange: (Boolean) -> Unit = {},
   onDimPercentChange: (Int) -> Unit = {},
@@ -214,7 +215,12 @@ fun WidgetPanelSettingsContent(
           MiuixNavigationRow(
             title = previewTitle,
             summary = previewDesc,
-            onClick = onPreviewWidget,
+            onClick = {
+              val pageId = uiState.pages.getOrNull(
+                uiState.selectedPageIndex.coerceIn(0, (uiState.pages.size - 1).coerceAtLeast(0)),
+              )?.id ?: 0L
+              onPreviewWidget(pageId)
+            },
           )
         },
       ),

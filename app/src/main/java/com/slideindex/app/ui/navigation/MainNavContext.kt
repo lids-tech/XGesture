@@ -256,9 +256,9 @@ class MainNavContext(
         activity.overlayServiceController.setFloatingPointerAreaPreview(true, Float.NaN)
     }
 
-    /** 小组件编辑器点"预览"：弹出小组件面板显示真身。 */
-    fun showWidgetPanelPreview() {
-        activity.overlayServiceController.showWidgetPanelPreview()
+    /** 小组件编辑器点"预览"：弹出小组件面板显示真身，并定位到当前页。 */
+    fun showWidgetPanelPreview(initialPageId: String? = null) {
+        activity.overlayServiceController.showWidgetPanelPreview(initialPageId)
     }
 
     fun stopTriggerPreview() {

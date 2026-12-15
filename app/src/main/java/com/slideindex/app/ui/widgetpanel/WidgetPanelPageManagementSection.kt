@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -23,6 +25,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -52,7 +56,6 @@ import com.slideindex.app.ui.miuix.at
 import com.slideindex.app.widget.WidgetPanelDefaults
 import com.slideindex.app.widget.WidgetPanelMutator
 import com.slideindex.app.widget.WidgetPanelPage
-import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -90,20 +93,50 @@ fun WidgetPanelPageManagementSection(
     var draggingIndex by remember { mutableStateOf(-1) }
     var dragOffsetPx by remember { mutableStateOf(0f) }
     var projectedIndex by remember { mutableStateOf(-1) }
-    var tabRowWidthPx by remember { mutableStateOf(1f) }
+    // 每个页签按名称自适应宽度（全名显示、不省略号），整行可横向滑动查看全部页签。
+    // 拖动重排按实际测量出的「页签宽度 + 间距」判断落点，不再假设等宽。
+    val tabChipWidthsPx = remember { mutableStateMapOf<Long, Float>() }
     val density = LocalDensity.current
     val tabSpacingPx = with(density) { 4.dp.toPx() }
-    val tabChipWidthPx = if (localPages.isEmpty()) {
-        1f
-    } else {
-        ((tabRowWidthPx - tabSpacingPx * (localPages.size - 1)) / localPages.size)
-            .coerceAtLeast(1f)
-    }
-    val tabStepPx = tabChipWidthPx + tabSpacingPx
+    val tabScrollState = rememberScrollState()
     // pointerInput 的 block 只在 key 变化时重启，捕获的是旧值，所以这些都走最新值。
-    val latestTabStepPx by rememberUpdatedState(tabStepPx)
+    val latestTabChipWidthsPx by rememberUpdatedState(tabChipWidthsPx.toMap())
+    val latestTabSpacingPx by rememberUpdatedState(tabSpacingPx)
     val latestOnPagesChange by rememberUpdatedState(onPagesChange)
     val latestOnSelectedIndexChange by rememberUpdatedState(onSelectedIndexChange)
+
+    // 按当前页签顺序计算「去掉被拖页签后，其余页签紧凑排列」时每个插入槽位的中心点，
+    // 取离被拖页签中心最近的槽位作为落点索引。宽度不一时也不会错位。
+    fun projectedIndexFor(
+        draggedStartPx: Float,
+        widths: Map<Long, Float>,
+        spacing: Float,
+        ids: List<Long>,
+        fromIndex: Int,
+        draggedWidth: Float,
+    ): Int {
+        if (ids.isEmpty() || fromIndex !in ids.indices) return -1
+        // 还没量到所有页签宽度时无法可靠计算槽位中心，先不更新落点（保持原位置）。
+        if (ids.any { (widths[it] ?: 0f) <= 0f }) return fromIndex
+        val draggedCenter = draggedStartPx + draggedWidth / 2f
+        val others = ids.filterIndexed { i, _ -> i != fromIndex }
+        var acc = 0f
+        var bestIndex = fromIndex
+        var bestDist = Float.MAX_VALUE
+        // k 表示被拖页签落到最终列表的第 k 位：其余页签保持原顺序，被拖页签插在它们第 k 个之前。
+        for (k in 0..others.size) {
+            val slotCenter = acc + draggedWidth / 2f
+            val dist = kotlin.math.abs(draggedCenter - slotCenter)
+            if (dist < bestDist) {
+                bestDist = dist
+                bestIndex = k
+            }
+            if (k < others.size) {
+                acc += (widths[others[k]] ?: 0f) + spacing
+            }
+        }
+        return bestIndex.coerceIn(0, ids.lastIndex)
+    }
 
     fun commitDragReorder() {
         val from = draggingIndex
@@ -203,100 +236,126 @@ fun WidgetPanelPageManagementSection(
             onTabSelected = onSelectedIndexChange,
         ) {
             if (localPages.size > 1) {
-                Row(
+                // 页签按名称自适应宽度（全名显示、不省略），整行可左右滑动查看全部页签。
+                val draggedIndex = draggingIndex
+                val draggedWidth = draggedIndex.takeIf { it in localPages.indices }
+                    ?.let { tabChipWidthsPx[localPages[it].id] } ?: 0f
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onSizeChanged { tabRowWidthPx = it.width.toFloat().coerceAtLeast(1f) }
-                        .padding(top = 12.dp, bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        .horizontalScroll(tabScrollState, enabled = draggingIndex < 0),
                 ) {
-                    localPages.forEachIndexed { index, page ->
-                        val isDragging = draggingIndex == index
-                        val label = page.name.ifBlank {
-                            stringResource(
-                                R.string.quick_launcher_panel_default_name,
-                                index + 1,
+                    Row(
+                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        localPages.forEachIndexed { index, page ->
+                            key(page.id) {
+                            val isDragging = draggingIndex == index
+                            val label = page.name.ifBlank {
+                                stringResource(
+                                    R.string.quick_launcher_panel_default_name,
+                                    index + 1,
+                                )
+                            }
+                            // 其它页签按「预计落点」平移让位：让出被拖页签实际宽度 + 间距。
+                            val slotShift = when {
+                                isDragging -> 0f
+                                draggingIndex < 0 || projectedIndex < 0 -> 0f
+                                index > draggingIndex && index <= projectedIndex ->
+                                    -(draggedWidth + tabSpacingPx)
+                                index >= projectedIndex && index < draggingIndex ->
+                                    draggedWidth + tabSpacingPx
+                                else -> 0f
+                            }
+                            val animatedShift by animateFloatAsState(
+                                targetValue = slotShift,
+                                animationSpec = tween(
+                                    durationMillis = 150,
+                                    easing = FastOutSlowInEasing,
+                                ),
                             )
-                        }
-                        // 其它页签按「预计落点」平移一格让位，拖动中的页签直接跟手。
-                        val slotShift = when {
-                            isDragging -> 0f
-                            draggingIndex < 0 || projectedIndex < 0 -> 0f
-                            index > draggingIndex && index <= projectedIndex -> -tabStepPx
-                            index >= projectedIndex && index < draggingIndex -> tabStepPx
-                            else -> 0f
-                        }
-                        val animatedShift by animateFloatAsState(
-                            targetValue = slotShift,
-                            animationSpec = tween(
-                                durationMillis = 150,
-                                easing = FastOutSlowInEasing,
-                            ),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .zIndex(if (isDragging) 1f else 0f)
-                                .graphicsLayer {
-                                    translationX = if (isDragging) dragOffsetPx else animatedShift
-                                    scaleX = if (isDragging) 1.06f else 1f
-                                    scaleY = if (isDragging) 1.06f else 1f
-                                }
-                                .pointerInput(page.id) {
-                                    detectDragGesturesAfterLongPress(
-                                        onDragStart = {
-                                            val indexNow =
-                                                localPages.indexOfFirst { it.id == page.id }
-                                            if (indexNow >= 0) {
-                                                draggingIndex = indexNow
-                                                dragOffsetPx = 0f
-                                                projectedIndex = indexNow
-                                            }
-                                        },
-                                        onDrag = { change, amount ->
-                                            change.consume()
-                                            val from = draggingIndex
-                                            if (from >= 0) {
-                                                dragOffsetPx += amount.x
-                                                val step = latestTabStepPx
-                                                if (step > 0f) {
-                                                    projectedIndex = (
-                                                        from + (dragOffsetPx / step).roundToInt()
-                                                    ).coerceIn(0, localPages.lastIndex)
+                            Box(
+                                modifier = Modifier
+                                    .onSizeChanged {
+                                        val w = it.width.toFloat()
+                                        if (w > 0f) tabChipWidthsPx[page.id] = w
+                                    }
+                                    .zIndex(if (isDragging) 1f else 0f)
+                                    .graphicsLayer {
+                                        translationX = if (isDragging) dragOffsetPx else animatedShift
+                                        scaleX = if (isDragging) 1.06f else 1f
+                                        scaleY = if (isDragging) 1.06f else 1f
+                                    }
+                                    .pointerInput(page.id) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = {
+                                                val indexNow =
+                                                    localPages.indexOfFirst { it.id == page.id }
+                                                if (indexNow >= 0) {
+                                                    draggingIndex = indexNow
+                                                    dragOffsetPx = 0f
+                                                    projectedIndex = indexNow
                                                 }
-                                            }
-                                        },
-                                        onDragEnd = { commitDragReorder() },
-                                        onDragCancel = {
-                                            draggingIndex = -1
-                                            dragOffsetPx = 0f
-                                            projectedIndex = -1
+                                            },
+                                            onDrag = { change, amount ->
+                                                change.consume()
+                                                val from = draggingIndex
+                                                if (from >= 0 && from in localPages.indices) {
+                                                    dragOffsetPx += amount.x
+                                                    val widths = latestTabChipWidthsPx
+                                                    val w = widths[localPages[from].id] ?: 0f
+                                                    if (w > 0f) {
+                                                        var baseStart = 0f
+                                                        for (i in 0 until from) {
+                                                            baseStart += (widths[localPages[i].id] ?: 0f) +
+                                                                latestTabSpacingPx
+                                                        }
+                                                        projectedIndex = projectedIndexFor(
+                                                            draggedStartPx = baseStart + dragOffsetPx,
+                                                            widths = widths,
+                                                            spacing = latestTabSpacingPx,
+                                                            ids = localPages.map { it.id },
+                                                            fromIndex = from,
+                                                            draggedWidth = w,
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            onDragEnd = { commitDragReorder() },
+                                            onDragCancel = {
+                                                draggingIndex = -1
+                                                dragOffsetPx = 0f
+                                                projectedIndex = -1
+                                            },
+                                        )
+                                    }
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        if (index == safeIndex) {
+                                            MiuixTheme.colorScheme.surfaceContainer
+                                        } else {
+                                            Color.Transparent
                                         },
                                     )
-                                }
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (index == safeIndex) {
-                                        MiuixTheme.colorScheme.surfaceContainer
+                                    .clickable { onSelectedIndexChange(index) }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MiuixTheme.textStyles.title4,
+                                    color = if (index == safeIndex) {
+                                        MiuixTheme.colorScheme.primary
                                     } else {
-                                        Color.Transparent
+                                        MiuixTheme.colorScheme.onSurfaceVariantSummary
                                     },
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
-                                .clickable { onSelectedIndexChange(index) }
-                                .padding(horizontal = 8.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = label,
-                                style = MiuixTheme.textStyles.title4,
-                                color = if (index == safeIndex) {
-                                    MiuixTheme.colorScheme.primary
-                                } else {
-                                    MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            }
+                            }
                         }
                     }
                 }

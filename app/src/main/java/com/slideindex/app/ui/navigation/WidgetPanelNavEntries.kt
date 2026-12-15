@@ -34,6 +34,16 @@ fun NavEntryBuilder.widgetPanelNavEntries(ctx: MainNavContext) {
                         ?.let { viewModel.setPages(it) }
                 }
             },
+            onRename = { pageId, newName ->
+                val index = uiState.pages.indexOfFirst { it.id == pageId }
+                if (index >= 0) {
+                    viewModel.setPages(
+                        uiState.pages.map { page ->
+                            if (page.id == pageId) page.copy(name = newName) else page
+                        },
+                    )
+                }
+            },
             onDelete = { pageId ->
                 val index = uiState.pages.indexOfFirst { it.id == pageId }
                 if (index >= 0) {
@@ -48,7 +58,9 @@ fun NavEntryBuilder.widgetPanelNavEntries(ctx: MainNavContext) {
         WidgetPanelSettingsScreen(
             viewModel = viewModel,
             onBack = { ctx.navigateBackTo(AppNavKey.WidgetPanel) },
-            onPreviewWidget = { ctx.showWidgetPanelPreview() },
+            onPreviewWidget = { pageId ->
+                ctx.showWidgetPanelPreview(pageId.takeIf { it != 0L }?.toString())
+            },
             initialPageId = key.pageId,
         )
     }

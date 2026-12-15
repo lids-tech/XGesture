@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -93,19 +94,29 @@ fun MiuixGlassDropdownMenu(
 ) {
     val backdrop: LayerBackdrop? = LocalMiuixPageBackdrop.current ?: LocalMiuixScreenBackdrop.current
     val resolvedSizing = sizing ?: rememberAutoGlassPopupSizing(items.size)
+    // 菜单内容会被 TopLayer 缓存进 entry.content。若在 lambda 里直接读取本函数的参数值，
+    // 后续 expanded/anchorBounds/items 等变化会被 lambda 记忆化吞掉（入口外部持有展开状态时
+    // 菜单永远停在初始值）。统一通过 State 在 lambda 内读取，状态变化才能让宿主重组合。
+    // 对应路径：浮层编辑 → QuickWheelSlotEditorActivity → 点击图标菜单不弹出。
+    val currentExpanded = rememberUpdatedState(expanded)
+    val currentOnDismissRequest = rememberUpdatedState(onDismissRequest)
+    val currentAnchorBounds = rememberUpdatedState(anchorBounds)
+    val currentItems = rememberUpdatedState(items)
+    val currentBackdrop = rememberUpdatedState(backdrop)
+    val currentSizing = rememberUpdatedState(resolvedSizing)
     TopLayer {
         GlassDropdownPopup(
-            show = expanded,
-            onDismissRequest = onDismissRequest,
-            anchorBounds = anchorBounds,
-            backdrop = backdrop,
-            sizing = resolvedSizing,
+            show = currentExpanded.value,
+            onDismissRequest = { currentOnDismissRequest.value() },
+            anchorBounds = currentAnchorBounds.value,
+            backdrop = currentBackdrop.value,
+            sizing = currentSizing.value,
         ) {
-            items.forEach { item ->
+            currentItems.value.forEach { item ->
                 GlassPopupItem(
                     text = item.text,
                     onClick = {
-                        onDismissRequest()
+                        currentOnDismissRequest.value()
                         item.onClick?.invoke()
                     },
                     enabled = item.enabled,

@@ -42,7 +42,9 @@ import com.slideindex.app.ui.SymbolsIcon
 import com.slideindex.app.ui.miuix.CardSegment
 import com.slideindex.app.ui.miuix.LocalMiuixScreenBackdrop
 import com.slideindex.app.ui.miuix.MiuixConfirmDialog
+import com.slideindex.app.ui.miuix.MiuixFormDialog
 import com.slideindex.app.ui.miuix.MiuixGlassDropdownMenu
+import com.slideindex.app.ui.miuix.MiuixLabeledTextField
 import com.slideindex.app.ui.miuix.MiuixNavigationBackHandler
 import com.slideindex.app.ui.miuix.MiuixSettingsFabInset
 import com.slideindex.app.ui.miuix.MiuixSymbolIcon
@@ -76,6 +78,7 @@ fun WidgetPanelListScreen(
     onOpen: (Long) -> Unit,
     onReorder: (List<WidgetPanelPage>) -> Unit,
     onDuplicate: (Long) -> Unit,
+    onRename: (Long, String) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -85,6 +88,8 @@ fun WidgetPanelListScreen(
     var lastMenuTarget by remember { mutableStateOf<WidgetPanelPage?>(null) }
     var menuAnchor by remember { mutableStateOf<Rect?>(null) }
     var deleteTarget by remember { mutableStateOf<WidgetPanelPage?>(null) }
+    var renameTarget by remember { mutableStateOf<WidgetPanelPage?>(null) }
+    var renameText by remember { mutableStateOf("") }
     var dragOrder by remember { mutableStateOf<List<WidgetPanelPage>?>(null) }
     var pendingOrder by remember { mutableStateOf<List<WidgetPanelPage>?>(null) }
     val displayPages = dragOrder ?: pendingOrder ?: pages
@@ -261,6 +266,13 @@ fun WidgetPanelListScreen(
                     onClick = { onOpen(target.id) },
                 ),
                 DropdownItem(
+                    text = stringResource(R.string.quick_launcher_panel_rename),
+                    onClick = {
+                        renameTarget = target
+                        renameText = target.name
+                    },
+                ),
+                DropdownItem(
                     text = stringResource(R.string.quick_launcher_panel_duplicate),
                     enabled = displayPages.size < QuickLauncherPanelDefaults.MAX_PANELS,
                     onClick = { onDuplicate(target.id) },
@@ -272,6 +284,31 @@ fun WidgetPanelListScreen(
                 ),
             ),
         )
+    }
+
+    // 重命名：与设置页里的面板重命名同一套弹窗/校验（去空白后保持可保存）。
+    var lastRenameTarget by remember { mutableStateOf<WidgetPanelPage?>(null) }
+    if (renameTarget != null) lastRenameTarget = renameTarget
+    val renameShownTarget = renameTarget ?: lastRenameTarget
+    if (renameShownTarget != null) {
+        MiuixFormDialog(
+            show = renameTarget != null,
+            onDismissRequest = { renameTarget = null },
+            title = stringResource(R.string.quick_launcher_panel_rename),
+            confirmText = stringResource(R.string.shell_panel_save),
+            confirmEnabled = renameText.isNotBlank(),
+            onConfirm = {
+                val target = renameShownTarget
+                onRename(target.id, renameText.trim())
+                renameTarget = null
+            },
+        ) {
+            MiuixLabeledTextField(
+                value = renameText,
+                onValueChange = { renameText = it },
+                label = stringResource(R.string.quick_launcher_panel_rename),
+            )
+        }
     }
 
     // 删除确认：保留最后一次目标，关闭时先播完退场动画，标题/文案不会先变空。

@@ -1555,6 +1555,92 @@ object QuickWheelLayoutEngine {
     }
 
     /**
+     * 布局完成后的四边兜底：只要中心大圆 / 一级 / 二级任一容器越过屏幕可用区域，
+     * 就把整组容器整体平移相同距离，保证轮盘整组不越界。
+     *
+     * 只平移坐标，不修改 [QuickWheelPlacedSlot.sizePx] / 环半径 / 列数；
+     * 当整组容器比可用区域还大（极端配置）时贴左 / 上边，不缩放。
+     *
+     * @param marginPx 左右边距
+     * @param topMarginPx 顶部让位（编辑层用来避开顶部提示条）
+     * @param bottomMarginPx 底部让位（编辑层用来避开底部操作栏）
+     */
+    fun clampLayoutToScreen(
+        layout: QuickWheelLayout,
+        screenWidthPx: Float,
+        screenHeightPx: Float,
+        marginPx: Float = 0f,
+        topMarginPx: Float = marginPx,
+        bottomMarginPx: Float = marginPx,
+    ): QuickWheelLayout {
+        if (!screenWidthPx.isFinite() || screenWidthPx <= 0f) return layout
+        if (!screenHeightPx.isFinite() || screenHeightPx <= 0f) return layout
+
+        val margin = marginPx.coerceAtLeast(0f)
+        val minLeft = margin
+        val maxRight = (screenWidthPx - margin).coerceAtLeast(minLeft)
+        val minTop = topMarginPx.coerceAtLeast(0f)
+        val maxBottom = (screenHeightPx - bottomMarginPx).coerceAtLeast(minTop)
+
+        var minX = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+
+        fun include(centerX: Float, centerY: Float, sizePx: Float) {
+            val half = sizePx / 2f
+            minX = minOf(minX, centerX - half)
+            maxX = maxOf(maxX, centerX + half)
+            minY = minOf(minY, centerY - half)
+            maxY = maxOf(maxY, centerY + half)
+        }
+
+        // RECT 时 centerSizePx 为 0，不会把不存在的中心圆算进去。
+        if (layout.centerSizePx > 0f) {
+            include(layout.centerX, layout.centerY, layout.centerSizePx)
+        }
+        layout.primarySlots.forEach { slot ->
+            include(slot.centerX, slot.centerY, slot.sizePx)
+        }
+        layout.secondarySlots.forEach { slot ->
+            include(slot.centerX, slot.centerY, slot.sizePx)
+        }
+        if (!minX.isFinite() || !minY.isFinite()) return layout
+
+        val dx = shiftToFit(minX, maxX, minLeft, maxRight)
+        val dy = shiftToFit(minY, maxY, minTop, maxBottom)
+        if (abs(dx) <= 0.5f && abs(dy) <= 0.5f) return layout
+
+        return layout.copy(
+            centerX = layout.centerX + dx,
+            centerY = layout.centerY + dy,
+            primarySlots = layout.primarySlots.map {
+                it.copy(centerX = it.centerX + dx, centerY = it.centerY + dy)
+            },
+            secondarySlots = layout.secondarySlots.map {
+                it.copy(centerX = it.centerX + dx, centerY = it.centerY + dy)
+            },
+        )
+    }
+
+    /** 返回让 [min, max] 落进 [limitMin, limitMax] 的平移量；装不下时贴 limitMin。 */
+    private fun shiftToFit(
+        min: Float,
+        max: Float,
+        limitMin: Float,
+        limitMax: Float,
+    ): Float {
+        if (max - min <= limitMax - limitMin) {
+            return when {
+                min < limitMin -> limitMin - min
+                max > limitMax -> limitMax - max
+                else -> 0f
+            }
+        }
+        return limitMin - min
+    }
+
+    /**
      * 浮层 / 编辑层 / 预览共用的锚点解析。
      *
      * 三处必须完全一致，否则「轮盘预览」与「轮盘功能设置」里的轮盘位置会对不上。

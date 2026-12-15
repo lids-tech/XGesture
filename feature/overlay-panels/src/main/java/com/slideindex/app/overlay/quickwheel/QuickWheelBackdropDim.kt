@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
@@ -62,7 +63,9 @@ fun QuickWheelBackdropDim(
     if (safeAlpha <= 0f && radius <= 0) return
     val feather = featherPx.coerceAtLeast(0f)
 
-    Box(modifier = modifier.fillMaxSize()) {
+    // 圆形的背景区域不做几何收缩（缩半径会遮不住贴边的轮盘），改由这里统一裁到父窗口：
+    // 背景可以画到屏幕外，但不会真的显示到屏幕外。
+    Box(modifier = modifier.fillMaxSize().clipToBounds()) {
         // 先模糊、再叠色：色调压在被糊掉的背景之上。
         if (radius > 0) {
             BackdropBlurLayer(

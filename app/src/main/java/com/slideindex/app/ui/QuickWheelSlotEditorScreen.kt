@@ -1074,15 +1074,23 @@ private fun QuickWheelIconNameRow(
                 )
             }
         }
-        MiuixLabeledTextField(
-            // 名称为空时，默认显示所选动作的名字（应用名 / 功能名等）；手动输入即成为自定义名称。
-            value = slot.name.ifBlank { gestureActionLabelText(context, slot.tapAction) },
-            onValueChange = onNameChange,
-            modifier = Modifier.weight(1f),
-            singleLine = true,
-            useLabelAsPlaceholder = false,
-            label = stringResource(R.string.quick_wheel_slot_label),
-        )
+        // ⚠️ weight 必须给外层 Box：MiuixLabeledTextField 内部把调用方的 modifier 传给了
+        // Column 里的 TextField，weight 在 Column 里会被当成纵向权重，输入框高度被量成 0，
+        // 表现就是「图标右边一片空白、点得到但看不见字」。这里用 Box 承担 Row 的横向权重，
+        // 输入框只负责填满 Box。
+        Box(modifier = Modifier.weight(1f)) {
+            MiuixLabeledTextField(
+                // 名称为空时，默认显示所选动作的名字（应用名 / 功能名等）；手动输入即成为自定义名称。
+                value = slot.name.ifBlank { gestureActionLabelText(context, slot.tapAction) },
+                onValueChange = onNameChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+                singleLine = true,
+                useLabelAsPlaceholder = false,
+                label = stringResource(R.string.quick_wheel_slot_label),
+            )
+        }
     }
 }
 
