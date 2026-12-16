@@ -835,8 +835,16 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
                     override suspend fun loadPage(
                         limit: Int,
                         starredOnly: Boolean,
+                        sourcePackage: String?,
                     ): List<com.slideindex.app.clipboard.ClipboardEntry> =
-                        repo.loadHistoryPage(limit = limit, starredOnly = starredOnly).entries
+                        repo.loadHistoryPage(
+                            limit = limit,
+                            starredOnly = starredOnly,
+                            sourcePackage = sourcePackage,
+                        ).entries
+
+                    override suspend fun distinctSourcePackages(): List<String> =
+                        repo.distinctSourcePackages()
 
                     override suspend fun search(
                         query: String,
@@ -1339,8 +1347,8 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
         com.slideindex.app.overlay.panels.PanelStashWriteHooks.endHandleReveal = { commit ->
             com.slideindex.app.overlay.FloatBallStashPanel.endDragReveal(commit)
         }
-        com.slideindex.app.overlay.panels.PanelStashWriteHooks.copyText = { ctx, text ->
-            com.slideindex.app.overlay.FloatBallTextPick.copyText(ctx, text)
+        com.slideindex.app.overlay.panels.PanelStashWriteHooks.copyText = { ctx, text, kind ->
+            com.slideindex.app.overlay.FloatBallTextPick.copyText(ctx, text, kind)
         }
         com.slideindex.app.overlay.panels.PanelStashWriteHooks.copyImage = { ctx, bitmap ->
             com.slideindex.app.overlay.FloatBallTextPick.copyImage(ctx, bitmap)

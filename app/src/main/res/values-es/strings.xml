@@ -1079,6 +1079,8 @@
     <string name="image_search_engine_mode_direct_post">POST</string>
     <string name="image_search_engine_mode_hosted_url_desc">Sube la imagen a un host, luego busca por URL</string>
     <string name="image_search_engine_mode_direct_post_desc">Sube la imagen directamente al buscador</string>
+    <string name="image_search_engine_mode_sogou_upload">Carga en Sogou</string>
+    <string name="image_search_engine_mode_sogou_upload_desc">Sube la imagen a Sogou y abre sus resultados de búsqueda de imágenes</string>
     <string name="image_search_engine_share_section">Compartir a la aplicación (%1$d)</string>
     <string name="image_search_engine_share_hint">En la barra de imagen del panel de selección. Pulsa para compartir la aplicación de destino; pulsa la flecha para cambiar objetivos.Mantener presionadoy girar horizontalmente para interruptor rápido (mantener presionadoen reordenes de configuración).</string>
     <string name="image_search_engine_add_share_target">Añadirdestino para compartir</string>
@@ -3002,6 +3004,10 @@
     <string name="clipboard_float_style_card">Tarjetas multilínea</string>
     <string name="clipboard_float_style_detail_card">Lista de varias líneas (una columna)</string>
     <string name="clipboard_detail_card_skeleton">El estilo de lista de varias líneas está en desarrollo</string>
+    <string name="clipboard_detail_source_filter">Filtrar por origen</string>
+    <string name="clipboard_detail_source_all">Todos</string>
+    <string name="clipboard_detail_source_picked">Texto extraído</string>
+    <string name="clipboard_detail_source_screenshot">Captura de pantalla</string>
     <string name="clipboard_float_newest_at_bottom_title">Más reciente abajo</string>
     <string name="clipboard_float_newest_at_bottom_desc">Invierte la lista para que el elemento más reciente quede abajo; al desplazarte aparece un botón para volver.</string>
     <string name="clipboard_float_tabs_at_bottom_title">Barra de categorías abajo</string>
@@ -3997,11 +4003,11 @@ Preguntas: abrir un asunto GitHub sobre el repositorio del proyecto.</string>
     <string name="about_replay_onboarding_subtitle">Revisit edge trigger,puntero flotanteybola flotante</string>
     <string name="app_icon_theme_title">App icono estilo</string>
     <string name="app_icon_lime">Lima</string>
-    <string name="app_icon_lime_desc">Plano y audaz · nuevo predeterminado</string>
+    <string name="app_icon_lime_desc">Plano y audaz</string>
     <string name="app_icon_hole">Agujero redondo</string>
     <string name="app_icon_hole_desc">X sólida · un orificio en el cruce</string>
     <string name="app_icon_arm">Brazos cortos</string>
-    <string name="app_icon_arm_desc">Un trazo largo · dos brazos cortos</string>
+    <string name="app_icon_arm_desc">Un trazo largo · dos brazos cortos · nuevo predeterminado</string>
     <string name="app_icon_violet">Violeta tech</string>
     <string name="app_icon_violet_desc">Vibrant &amp;quot; default</string>
     <string name="app_icon_blue">Azul océano</string>
@@ -6993,4 +6999,31 @@ o revocar Root permanente para Shell en APatch.</string>
     <string name="dock_toolbar_media">Multimedia</string>
     <string name="dock_media_empty">Sin multimedia activa</string>
     <string name="dock_media_playing_fallback">Reproduciendo multimedia</string>
+    <string name="action_icon_text_size">Tamaño del texto</string>
+    <string name="quick_wheel_container_alpha">Opacidad del contenedor</string>
+    <string name="quick_wheel_container_alpha_desc">0% = totalmente transparente, 100% = sólido</string>
+    <string name="quick_wheel_container_color">Color del contenedor</string>
+    <string name="quick_wheel_container_color_desc">Color de fondo del contenedor; los iconos y las etiquetas se vuelven blancos sobre colores oscuros</string>
+    <string name="quick_wheel_container_shadow">Sombra del contenedor</string>
+    <string name="quick_wheel_container_shadow_desc">0 = sin sombra; cuanto mayor, más flotante</string>
+    <string name="quick_wheel_slot_color_custom">Color personalizado</string>
+    <string name="quick_wheel_slot_color_follow">Seguir</string>
+    <string name="quick_wheel_slot_container_color">Color del contenedor</string>
+    <string name="quick_wheel_slot_icon_color">Color del texto/icono</string>
+    <string name="widget_panel_duplicate_page">Duplicar panel</string>
+    <string name="widget_panel_open_animation">Animación de apertura</string>
+    <string name="widget_panel_open_animation_desc">Desactivado = el panel aparece al instante como en la versión original</string>
+    <string name="widget_panel_open_animation_ms">Duración</string>
+    <string name="widget_panel_open_animation_ms_desc">Duración de la animación en ms</string>
+    <string name="widget_panel_open_animation_translate">Distancia de deslizamiento</string>
+    <string name="widget_panel_open_animation_translate_desc">Distancia vertical en dp, 0 = solo fundido</string>
+    <string name="widget_sub_menu_columns">Columnas</string>
+    <string name="widget_sub_menu_columns_desc">Se aplica a todos los contenedores del panel de widgets</string>
+    <string name="widget_sub_menu_offset_x">Desplazamiento horizontal</string>
+    <string name="widget_sub_menu_offset_x_desc">Desplaza todo el menú en dp</string>
+    <string name="widget_sub_menu_offset_y">Desplazamiento vertical</string>
+    <string name="widget_sub_menu_offset_y_desc">Desplaza todo el menú en dp</string>
+    <string name="widget_sub_menu_rows">Filas</string>
+    <string name="widget_sub_menu_rows_desc">Filas que la cuadrícula reserva antes de centrarse</string>
+    <string name="widget_sub_menu_section_title">Diseño del submenú</string>
 </resources>

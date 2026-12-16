@@ -1697,6 +1697,10 @@
     <string name="clipboard_float_style_card">بطاقات متعددة الأسطر</string>
     <string name="clipboard_float_style_detail_card">قائمة متعددة الأسطر (عمود واحد)</string>
     <string name="clipboard_detail_card_skeleton">نمط القائمة متعددة الأسطر قيد التطوير</string>
+    <string name="clipboard_detail_source_filter">تصفية حسب المصدر</string>
+    <string name="clipboard_detail_source_all">الكل</string>
+    <string name="clipboard_detail_source_picked">استخراج النص</string>
+    <string name="clipboard_detail_source_screenshot">لقطة شاشة</string>
     <string name="clipboard_float_newest_at_bottom_title">الأحدث في الأسفل</string>
     <string name="clipboard_float_newest_at_bottom_desc">اعرض القائمة بترتيب معاكس بحيث يظهر أحدث عنصر في أسفل البطاقة، ويظهر زر «الانتقال إلى الأحدث» عند التمرير بعيدًا.</string>
     <string name="clipboard_float_tabs_at_bottom_title">شريط الفئات في الأسفل</string>
@@ -2696,6 +2700,8 @@
     <string name="image_search_engine_mode_direct_post">POST</string>
     <string name="image_search_engine_mode_hosted_url_desc">تحميل الصورة أولاً إلى خادم الصور، ثم يسترجعها محرك البحث عبر الرابط</string>
     <string name="image_search_engine_mode_direct_post_desc">تحميل الصورة مباشرة إلى محرك البحث للاسترجاع</string>
+    <string name="image_search_engine_mode_sogou_upload">رفع إلى Sogou</string>
+    <string name="image_search_engine_mode_sogou_upload_desc">يرفع الصورة إلى Sogou ثم يفتح نتائج البحث عن الصور</string>
     <string name="image_search_engine_share_section">المشاركة إلى التطبيقات (%1$d)</string>
     <string name="image_search_engine_share_hint">تظهر في الشريط السفلي لمنطقة الصور في لوحة التقاط النص بعد التكوين. انقر للمشاركة إلى التطبيق الهدف؛ انقر على الأسهم المتعددة لتبديل الأهداف. اضغط مطولاً واسحب أفقياً للتبديل السريع (الضغط المطول في صفحة الإعدادات هو للترتيب)</string>
     <string name="image_search_engine_add_share_target">إضافة هدف مشاركة</string>
@@ -3880,11 +3886,11 @@
     <string name="about_replay_onboarding_subtitle">راجع زر الحافة والمؤشر العائم والتقاط النص بالكرة العائمة</string>
     <string name="app_icon_theme_title">نمط أيقونة التطبيق</string>
     <string name="app_icon_lime">ليموني</string>
-    <string name="app_icon_lime_desc">مسطّح وجريء · الافتراضي الجديد</string>
+    <string name="app_icon_lime_desc">مسطّح وجريء</string>
     <string name="app_icon_hole">ثقب دائري</string>
     <string name="app_icon_hole_desc">X مصمت · ثقب عند التقاطع</string>
     <string name="app_icon_arm">أذرع قصيرة</string>
-    <string name="app_icon_arm_desc">خط طويل · ذراعان قصيران</string>
+    <string name="app_icon_arm_desc">خط طويل · ذراعان قصيران · الافتراضي الجديد</string>
     <string name="app_icon_violet">بنفسجي تكنولوجي</string>
     <string name="app_icon_violet_desc">تدفق رشيق · افتراضي كلاسيكي</string>
     <string name="app_icon_blue">أزرق محيطي عميق</string>
