@@ -337,6 +337,8 @@ sealed interface AppNavKey : NavKey {
 
     // Extension tab
     @Serializable data object ExtensionHub : AppNavKey
+    /** 扩展 → 消息 → Toast 记录：查看无障碍事件抓到的标准文本 Toast。 */
+    @Serializable data object ToastHistory : AppNavKey
 
     // Library tab
     /**
@@ -675,7 +677,6 @@ sealed interface AppNavKey : NavKey {
     @Serializable data class WidgetPanelEdit(val pageId: Long = 0L) : AppNavKey
     @Serializable data object FloatingPointer : AppNavKey
     @Serializable data object StashClipboard : AppNavKey
-    @Serializable data object ClipboardHistorySettings : AppNavKey
     @Serializable data object ClipboardMonitoringSettings : AppNavKey
     @Serializable data object StashPanelSettings : AppNavKey
     @Serializable data object ClipboardFloatSettings : AppNavKey
@@ -689,6 +690,7 @@ sealed interface AppNavKey : NavKey {
     @Serializable data object SearchPanelFileSearch : AppNavKey
     @Serializable data object SearchPanelAppSearch : AppNavKey
     @Serializable data object SearchPanelShortcutSearch : AppNavKey
+    @Serializable data object SearchPanelLibrarySettings : AppNavKey
     @Serializable data object SearchPanelClipboardSearch : AppNavKey
     @Serializable data object SearchPanelContactSearch : AppNavKey
     @Serializable data object SearchPanelSystemSettingsSearch : AppNavKey
@@ -920,6 +922,7 @@ fun AppNavKey.toBottomNavDestination(): MainBottomNavDestination = when (this) {
     -> MainBottomNavDestination.Library
     AppNavKey.ExtensionHub,
     AppNavKey.NotificationHub,
+    AppNavKey.ToastHistory,
     -> MainBottomNavDestination.Extension
     else -> MainBottomNavDestination.Home
 }

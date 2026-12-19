@@ -406,6 +406,10 @@ internal object SettingsSnapshotReader {
             globalIconShape = prefs[SettingsPreferenceKeys.GLOBAL_ICON_SHAPE]
                 ?.let { name -> runCatching { FvIconShape.valueOf(name) }.getOrNull() }
                 ?: FvIconShape.SQUIRCLE,
+            globalIconFillScale = IconFillScaleLimits.normalize(
+                prefs[SettingsPreferenceKeys.GLOBAL_ICON_FILL_SCALE]
+                    ?: IconFillScaleLimits.DEFAULT_SCALE,
+            ),
             uiDensityScale = UiDensityScaleLimits.normalize(
                 prefs[SettingsPreferenceKeys.UI_DENSITY_SCALE] ?: UiDensityScaleLimits.DEFAULT_SCALE,
             ),
@@ -888,7 +892,6 @@ internal object SettingsSnapshotReader {
                 prefs[SettingsPreferenceKeys.CLIPBOARD_HISTORY_FLOAT_HANDLE_ALPHA]
                     ?: HistoryFloatHandleAppearance.DEFAULT_ALPHA,
             ),
-            clipboardFloatEnabled = prefs[SettingsPreferenceKeys.CLIPBOARD_FLOAT_ENABLED] ?: false,
             clipboardFloatShowChip = prefs[SettingsPreferenceKeys.CLIPBOARD_FLOAT_SHOW_CHIP] ?: true,
             clipboardImeAutoShow =
                 prefs[SettingsPreferenceKeys.CLIPBOARD_IME_AUTO_SHOW] ?: false,
@@ -1035,6 +1038,8 @@ internal object SettingsSnapshotReader {
             searchPanelInputBehavior = prefs[SettingsPreferenceKeys.SEARCH_PANEL_INPUT_BEHAVIOR]
                 ?.let { name -> runCatching { SearchPanelInputBehavior.valueOf(name) }.getOrNull() }
                 ?: SearchPanelInputBehavior.KEEP,
+            searchPanelSelectAllToolbar = prefs[SettingsPreferenceKeys.SEARCH_PANEL_SELECT_ALL_TOOLBAR] ?: true,
+            searchPanelShowEngines = prefs[SettingsPreferenceKeys.SEARCH_PANEL_SHOW_ENGINES] ?: true,
             searchPanelEnterAction = prefs[SettingsPreferenceKeys.SEARCH_PANEL_ENTER_ACTION]
                 ?.let { name -> runCatching { SearchPanelEnterAction.valueOf(name) }.getOrNull() }
                 ?: SearchPanelEnterAction.SEARCH_ENGINE,
@@ -1043,6 +1048,10 @@ internal object SettingsSnapshotReader {
             searchPanelAppSearchEnabled = prefs[SettingsPreferenceKeys.SEARCH_PANEL_APP_SEARCH_ENABLED] ?: true,
             searchPanelSettingsSearchEnabled = prefs[SettingsPreferenceKeys.SEARCH_PANEL_SETTINGS_SEARCH_ENABLED] ?: true,
             searchPanelShortcutSearchEnabled = prefs[SettingsPreferenceKeys.SEARCH_PANEL_SHORTCUT_SEARCH_ENABLED] ?: true,
+            searchPanelLibrarySearchEnabled = prefs[SettingsPreferenceKeys.SEARCH_PANEL_LIBRARY_SEARCH_ENABLED] ?: true,
+            searchPanelLibraryDisplayStyle = SearchPanelAppDisplayStyle.fromId(
+                prefs[SettingsPreferenceKeys.SEARCH_PANEL_LIBRARY_DISPLAY_STYLE],
+            ),
             searchPanelClipboardSearchEnabled = prefs[SettingsPreferenceKeys.SEARCH_PANEL_CLIPBOARD_SEARCH_ENABLED] ?: true,
             searchPanelFileTypesEnabled =
                 prefs[SettingsPreferenceKeys.SEARCH_PANEL_FILE_TYPES_ENABLED] ?: emptySet(),

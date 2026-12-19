@@ -304,6 +304,12 @@ internal fun GestureSession.handleClassifiedGesture(
     GesturePerformedEvents.notify(action)
 
     when (action) {
+        GestureAction.TextUndo, GestureAction.TextRedo, GestureAction.TextCopy, GestureAction.TextCut,
+        GestureAction.TextSelectAll, GestureAction.TextDelete,
+        GestureAction.TextClearAll, GestureAction.TextClearBeforeCursor,
+        GestureAction.SelectBeforeCursor, GestureAction.SelectAfterCursor,
+        GestureAction.SelectWordAtCursor, GestureAction.EditToolbar, is GestureAction.MoveCursor ->
+            sessionActionExecutor.execute(action, sessionSettings, anchorRawX = rawX, anchorRawY = rawY)
         is GestureAction.OpenIndex -> enterIndexMode(localX, localY)
 
         is GestureAction.FloatComponent ->
@@ -653,6 +659,8 @@ internal fun GestureSession.handleClassifiedGesture(
         GestureAction.WechatPayCode,
         GestureAction.AlipayPayCode,
         GestureAction.AlipayScan,
+        GestureAction.QrScan,
+        GestureAction.QuickShare,
         GestureAction.PinToScreen,
         GestureAction.ForegroundActivityInspector,
         GestureAction.SmartScreenshot,

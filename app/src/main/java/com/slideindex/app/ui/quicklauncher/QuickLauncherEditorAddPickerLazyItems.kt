@@ -126,6 +126,7 @@ fun LazyListScope.quickLauncherAddPickerActionItems(
     /** 宿主提供共享「打开链接」弹窗时优先走它（null = 旧行为）。 */
     onRequestOpenLink: (((GestureAction) -> Unit) -> Unit)? = null,
     onOpenSimulateKeyEvent: () -> Unit = {},
+    onRequestMoveCursor: (((GestureAction) -> Unit) -> Unit)? = null,
     /**
      * 「手势宏」必须带 macroId 才有意义：这里把"挑一条宏"的动作交回给调用方（由它挂选择框），
      * 拿到结果后再落库。缺省空实现时保持旧行为（不推荐，等于存了个空动作）。
@@ -133,6 +134,10 @@ fun LazyListScope.quickLauncherAddPickerActionItems(
     onRequestRunMacro: ((GestureAction) -> Unit) -> Unit = {},
     /** 「组合动作」：挑一条已保存的组合，再落 CompositeRef。 */
     onRequestComposite: ((GestureAction) -> Unit) -> Unit = {},
+    /** 「注入文本」：挑整块面板或某一条，再落 InjectText(entryId)（null = 旧行为，落整块面板默认模板）。 */
+    onRequestInjectText: (((GestureAction) -> Unit) -> Unit)? = null,
+    /** 「小米私有迷你小窗」：挑挂起位置，再落 XiaomiMiniWindow(position)（null = 旧行为，默认右上）。 */
+    onRequestXiaomiMiniWindow: (((GestureAction) -> Unit) -> Unit)? = null,
     /** 「小组件面板」：挑打开哪一页（null = 旧行为，直接加默认页）。 */
     onRequestWidgetPanel: (((GestureAction) -> Unit) -> Unit)? = null,
     singleSelect: Boolean = false,
@@ -212,6 +217,7 @@ fun LazyListScope.quickLauncherAddPickerActionItems(
                     ) {
                 rowActions.forEach { action ->
                     val context = LocalContext.current
+                    val requestCursor = com.slideindex.app.textediting.rememberCursorMovementPicker()
                     val isNone = action.type == GestureActionType.NONE
                     val bound = boundByType[action.type]
                     val modeOptions = actionModeOptions(action, bound)
@@ -239,12 +245,15 @@ fun LazyListScope.quickLauncherAddPickerActionItems(
                         // - 单选槽位页按类型显示「已绑定」（点一下仍是重选，onToggleItem 传 false）；
                         // - 多选添加页不显示勾选，避免「再加一个跳不同页的项」被误判成取消。
                         if (singleSelect) bound != null else false
+                    } else if (action is GestureAction.MoveCursor) {
+                        singleSelect && bound != null
                     } else if (modeOptions != null) {
                         bound != null
                     } else {
                         QuickLauncherItemCodec.actionKey(action) in configuredActionKeys
                     }
                     val cellLabel = when {
+                        action is GestureAction.MoveCursor -> if (singleSelect && bound is GestureAction.MoveCursor) gestureActionLabelText(context, bound) else stringResource(R.string.action_move_cursor)
                         isNone -> stringResource(R.string.gesture_action_none)
                         action.type == GestureActionType.RUN_MACRO ->
                             stringResource(R.string.macro_action_run_macro)
@@ -364,6 +373,13 @@ fun LazyListScope.quickLauncherAddPickerActionItems(
                                             requestPermissionForAdjustAction(context, action)
                                             onOpenExecuteShellCommand()
                                         }
+                                        GestureActionType.MOVE_CURSOR -> {
+                                            requestPermissionForAdjustAction(context, action)
+                                            val request = onRequestMoveCursor ?: requestCursor
+                                            request { picked ->
+                                                onToggleItem(QuickLauncherItem.action(picked, gestureActionLabelText(context, picked)), false)
+                                            }
+                                        }
                                         GestureActionType.SIMULATE_KEY_EVENT -> {
                                             requestPermissionForAdjustAction(context, action)
                                             onOpenSimulateKeyEvent()
@@ -420,6 +436,40 @@ fun LazyListScope.quickLauncherAddPickerActionItems(
                                                 ),
                                                 false,
                                             )
+                                        }
+                                        GestureActionType.INJECT_TEXT -> {
+                                            val request = onRequestInjectText
+                                            if (request != null) {
+                                                request { picked ->
+                                                    if (!added) requestPermissionForAdjustAction(context, picked)
+                                                    onToggleItem(
+                                                        QuickLauncherItem.action(
+                                                            picked,
+                                                            gestureActionLabelText(context, picked),
+                                                        ),
+                                                        false,
+                                                    )
+                                                }
+                                            } else {
+                                                addDefaultAction()
+                                            }
+                                        }
+                                        GestureActionType.XIAOMI_MINI_WINDOW -> {
+                                            val request = onRequestXiaomiMiniWindow
+                                            if (request != null) {
+                                                request { picked ->
+                                                    if (!added) requestPermissionForAdjustAction(context, picked)
+                                                    onToggleItem(
+                                                        QuickLauncherItem.action(
+                                                            picked,
+                                                            gestureActionLabelText(context, picked),
+                                                        ),
+                                                        false,
+                                                    )
+                                                }
+                                            } else {
+                                                addDefaultAction()
+                                            }
                                         }
                                         else -> addDefaultAction()
                                     }

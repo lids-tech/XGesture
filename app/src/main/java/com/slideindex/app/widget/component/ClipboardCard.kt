@@ -140,6 +140,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.slideindex.app.R
 import com.slideindex.app.clipboard.ClipboardDragClipHelper
+import com.slideindex.app.clipboard.ClipboardDragShareFallback
 import com.slideindex.app.clipboard.ClipboardEntry
 import com.slideindex.app.clipboard.ClipboardEntryType
 import com.slideindex.app.clipboard.ClipboardForeground
@@ -1485,17 +1486,13 @@ private fun ClipboardCardContent(
                                 ClipboardItemMenuOverlayWindow.dismiss()
                                 actionBar.dismiss()
                                 WidgetPopupOverlayWindow.dismiss()
-                                if (ComponentFloatOverlayWindow.isShowing) {
-                                    ComponentFloatOverlayWindow.dismiss()
-                                }
                                 startClipboardEntryDrag(
                                     view = cardDragView,
                                     entry = target,
                                     label = target.dragLabel(context),
                                     snapshot = snapshot,
-                                ).also { started ->
-                                    if (!started) toast(R.string.history_drag_unsupported)
-                                }
+                                    onUnsupported = { toast(R.string.history_drag_unsupported) },
+                                )
                             }
                             // ── 单行样式：一条记录一行，支持长按 Drag&Drop + 右侧竖向三点跟手菜单 ──
                             androidx.compose.foundation.lazy.LazyColumn(
@@ -1570,10 +1567,10 @@ private fun ClipboardCardContent(
                                     }
                                 },
                                 onOpen = openEntry,
-                                onPreview = { target ->
+                                onPreview = { target, imageIndex ->
                                     actionBar.dismiss()
                                     ClipboardItemMenuOverlayWindow.dismiss()
-                                    ClipboardPreviewOverlayWindow.show(context, target)
+                                    ClipboardPreviewOverlayWindow.show(context, target, imageIndex)
                                 },
                                 onShowToolbar = { target, anchorX ->
                                     ClipboardItemMenuOverlayWindow.dismiss()
@@ -1588,17 +1585,13 @@ private fun ClipboardCardContent(
                                     ClipboardItemMenuOverlayWindow.dismiss()
                                     actionBar.dismiss()
                                     WidgetPopupOverlayWindow.dismiss()
-                                    if (ComponentFloatOverlayWindow.isShowing) {
-                                        ComponentFloatOverlayWindow.dismiss()
-                                    }
                                     startClipboardEntryDrag(
                                         view = cardDragView,
                                         entry = target,
                                         label = target.dragLabel(context),
                                         snapshot = snapshot,
-                                    ).also { started ->
-                                        if (!started) toast(R.string.history_drag_unsupported)
-                                    }
+                                        onUnsupported = { toast(R.string.history_drag_unsupported) },
+                                    )
                                 },
                                 hasMore = pageHasMore,
                                 loadingMore = pageLoadingMore,
@@ -1650,25 +1643,20 @@ private fun ClipboardCardContent(
                                         },
                                         onToolbarAction = handleEntryAction,
                                         onDragStart = { target, snapshot ->
-                                            // 长按起拖前先把所有 scrim 收掉（工具条 scrim + 窗口级菜单），
-                                            // 再**真正关掉面板 / 浮窗**：只降透明度的话，全屏面板窗口还盖在屏幕上，
-                                            // 拖拽永远落不到后面的应用。拖拽结束后不再恢复。
+                                            // 长按起拖前先把所有 scrim 收掉（工具条 scrim + 窗口级菜单）。
+                                            // 组件浮窗不能在这里 dismiss：那会先 detach 源视图，startDragAndDrop
+                                            // 只能返回 false；由 startClipboardEntryDrag 在起拖成功后原地隐藏、
+                                            // 拖拽结束后恢复。小组件面板沿用其延迟拆窗的 dismiss。
                                             ClipboardItemMenuOverlayWindow.dismiss()
                                             actionBar.dismiss()
                                             WidgetPopupOverlayWindow.dismiss()
-                                            // 卡片也可能长在独立组件浮窗里（网页长按浮窗 / 剪贴板浮窗）：
-                                            // 浮窗不收起同样会挡住投放目标，起拖前一起关掉。
-                                            if (ComponentFloatOverlayWindow.isShowing) {
-                                                ComponentFloatOverlayWindow.dismiss()
-                                            }
                                             startClipboardEntryDrag(
                                                 view = cardDragView,
                                                 entry = target,
                                                 label = target.dragLabel(context),
                                                 snapshot = snapshot,
-                                            ).also { started ->
-                                                if (!started) toast(R.string.history_drag_unsupported)
-                                            }
+                                                onUnsupported = { toast(R.string.history_drag_unsupported) },
+                                            )
                                         },
                                     )
                                 }
@@ -3488,20 +3476,30 @@ private fun ClipboardEntry.dragLabel(context: Context): String {
  * 缩略图、字号），拿不到时才退回 [ClipboardDragShadowBuilder] 的文字胶囊。
  *
  * 拖拽结束按「宿主是否接受」回收镜像：接受留一段读取余量，拒绝立即删。
- * 起拖失败返回 false，调用方给提示，不静默。
+ * 拖放被拒或起拖失败时尝试 [ClipboardDragShareFallback]（前台宿主优先，失败再系统分享面板）；
+ * 分享也失败才调用 [onUnsupported] 提示，不静默。
  */
 private fun startClipboardEntryDrag(
     view: View,
     entry: ClipboardEntry,
     label: String,
     snapshot: ClipboardDragSnapshot? = null,
-): Boolean {
+    onUnsupported: () -> Unit,
+) {
     val context = view.context
-    val clipData = buildClipboardDragClip(context, entry) ?: return false
+    val clipData = buildClipboardDragClip(context, entry)
+    if (clipData == null) {
+        onUnsupported()
+        return
+    }
     val hostPackage = runCatching { ClipboardForeground.resolvePackage?.invoke(context) }.getOrNull()
     val preparation = runCatching {
         ClipboardDragClipHelper.remapForHostIfNeeded(context, clipData, hostPackage)
-    }.getOrNull() ?: return false
+    }.getOrNull()
+    if (preparation == null) {
+        shareClipboardEntryDragFallback(context, clipData, onUnsupported)
+        return
+    }
     val effectiveClip = preparation.clipData
     val hasUri = (0 until effectiveClip.itemCount)
         .any { effectiveClip.getItemAt(it).uri != null }
@@ -3514,12 +3512,16 @@ private fun startClipboardEntryDrag(
     view.setOnDragListener { _, event ->
         if (event.action == DragEvent.ACTION_DRAG_ENDED) {
             view.setOnDragListener(null)
+            ComponentFloatOverlayWindow.restoreAfterExternalDrag(view)
             runCatching {
                 if (event.result) {
                     preparation.mirrorSession.releaseAfter(ClipboardDragMirrorGraceMs)
                 } else {
                     preparation.mirrorSession.releaseNow()
                 }
+            }
+            if (!event.result) {
+                shareClipboardEntryDragFallback(context, clipData, onUnsupported)
             }
         }
         true
@@ -3530,14 +3532,28 @@ private fun startClipboardEntryDrag(
             ?: ClipboardDragShadowBuilder(view, label)
         view.startDragAndDrop(effectiveClip, shadow, effectiveClip, flags)
     }.getOrDefault(false)
-    if (!started) {
+    if (started) {
+        // 必须在起拖成功后再隐藏：提前 dismiss/removeViewImmediate 会 detach 源视图，
+        // 安卓的 View.startDragAndDrop 对 detached view 直接返回 false。
+        ComponentFloatOverlayWindow.hideForExternalDrag(view)
+    } else {
         view.setOnDragListener(null)
         runCatching { preparation.mirrorSession.releaseNow() }
+        shareClipboardEntryDragFallback(context, clipData, onUnsupported)
     }
-    // 面板已由调用方在起拖前 `WidgetPopupOverlayWindow.dismiss()` 真正关掉：
-    // 这里不再调「只把 alpha 降到 0」的 hideForExternalDrag —— 那个全屏面板窗口
-    // 仍然会被系统当成投放目标，拖拽永远落不到后面的应用。
-    return started
+}
+
+/** 拖放被拒或起拖失败时的旧剪贴板浮窗兜底：优先让前台 App 接分享，不行再弹系统分享选择器。 */
+private fun shareClipboardEntryDragFallback(
+    context: Context,
+    clipData: ClipData,
+    onUnsupported: () -> Unit,
+) {
+    if (!ClipboardDragShareFallback.hasShareableContent(clipData) ||
+        !ClipboardDragShareFallback.shareToForegroundHost(context, clipData)
+    ) {
+        onUnsupported()
+    }
 }
 
 /**

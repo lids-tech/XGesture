@@ -984,7 +984,14 @@ internal object SettingsPreferenceKeys {
      */
     val LEGACY_CLIPBOARD_HISTORY_FLOAT_HANDLE_WIDTH_DP =
         intPreferencesKey("clipboard_history_float_handle_width_dp")
-    val CLIPBOARD_FLOAT_ENABLED = booleanPreferencesKey("clipboard_float_enabled")
+
+    /**
+     * @deprecated 旧「启用浮动剪贴板」总开关。
+     *
+     * 只由 [SettingsSchemaMigrations] 读一次并删除，备份导入也只在旧备份里兼容它：
+     * 关闭总开关的旧用户迁移为关闭「键盘弹出时显示小窗」，避免升级后输入法自动弹窗。
+     */
+    val LEGACY_CLIPBOARD_FLOAT_ENABLED = booleanPreferencesKey("clipboard_float_enabled")
     val CLIPBOARD_FLOAT_SHOW_CHIP = booleanPreferencesKey("clipboard_float_show_chip")
 
     /**
@@ -1096,11 +1103,21 @@ internal object SettingsPreferenceKeys {
     val SEARCH_PANEL_DEFAULT_ENGINE_ID = stringPreferencesKey("search_panel_default_engine_id")
     val SEARCH_PANEL_INPUT_BEHAVIOR = stringPreferencesKey("search_panel_input_behavior")
     val SEARCH_PANEL_ENTER_ACTION = stringPreferencesKey("search_panel_enter_action")
+
+    /** 全选输入框文本时是否弹出编辑胶囊。 */
+    val SEARCH_PANEL_SELECT_ALL_TOOLBAR = booleanPreferencesKey("search_panel_select_all_toolbar")
+
+    /** 搜索面板是否显示底部搜索引擎区。 */
+    val SEARCH_PANEL_SHOW_ENGINES = booleanPreferencesKey("search_panel_show_engines")
     val SEARCH_PANEL_CONTACT_SEARCH_ENABLED = booleanPreferencesKey("search_panel_contact_search_enabled")
     val SEARCH_PANEL_FILE_SEARCH_ENABLED = booleanPreferencesKey("search_panel_file_search_enabled")
     val SEARCH_PANEL_APP_SEARCH_ENABLED = booleanPreferencesKey("search_panel_app_search_enabled")
     val SEARCH_PANEL_SETTINGS_SEARCH_ENABLED = booleanPreferencesKey("search_panel_settings_search_enabled")
     val SEARCH_PANEL_SHORTCUT_SEARCH_ENABLED = booleanPreferencesKey("search_panel_shortcut_search_enabled")
+    /** 搜索面板「库（动作与组件）」是否参与搜索。 */
+    val SEARCH_PANEL_LIBRARY_SEARCH_ENABLED = booleanPreferencesKey("search_panel_library_search_enabled")
+    /** 搜索面板「库（动作与组件）」展示样式。 */
+    val SEARCH_PANEL_LIBRARY_DISPLAY_STYLE = stringPreferencesKey("search_panel_library_display_style")
     val SEARCH_PANEL_CLIPBOARD_SEARCH_ENABLED = booleanPreferencesKey("search_panel_clipboard_search_enabled")
     val SEARCH_PANEL_FILE_TYPES_ENABLED = stringSetPreferencesKey("search_panel_file_types_enabled")
     val SEARCH_PANEL_FILE_SHOW_FOLDERS = booleanPreferencesKey("search_panel_file_show_folders")
@@ -1241,6 +1258,8 @@ internal object SettingsPreferenceKeys {
 
     /** 全局图标形状（FvIconShape.name），默认 SQUIRCLE。 */
     val GLOBAL_ICON_SHAPE = stringPreferencesKey("global_icon_shape")
+    /** 全局图标放大量（可见内容相对遮罩的比例），默认 1.10。 */
+    val GLOBAL_ICON_FILL_SCALE = floatPreferencesKey("global_icon_fill_scale")
     val SEARCH_PANEL_ICON_SHAPE = stringPreferencesKey("search_panel_icon_shape")
     val QUICK_LAUNCHER_ICON_SHAPE_NAME = stringPreferencesKey("quick_launcher_icon_shape_name")
     val WIDGET_PANEL_ICON_SHAPE = stringPreferencesKey("widget_panel_icon_shape")

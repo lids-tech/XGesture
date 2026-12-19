@@ -7,13 +7,8 @@ import android.os.Looper
 import android.view.KeyEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import com.slideindex.app.clipboard.ClipboardAccess
-import com.slideindex.app.clipboardfloat.ClipboardPasteCoordinator
-import com.slideindex.app.clipboardfloat.PasteResult
 import com.slideindex.app.R
 import com.slideindex.app.data.AppRepository
 import com.slideindex.app.gesture.executor.ActionExecutorLaunch
@@ -87,7 +82,6 @@ class ActionExecutor(
     private val side: PanelSide? = null,
     onShellCommandsPersist: ((List<ShellCommand>) -> Unit)? = null
 ) {
-    private val pasteScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val mediaSystem = ActionExecutorMediaSystem(context, overlayBrightness)
     private val overlayPanels = ActionExecutorOverlayPanels(context, onShellCommandsPersist)
@@ -218,6 +212,24 @@ class ActionExecutor(
             rawX = overlayAnchorX ?: anchorRawX ?: gestureTouchDownRawX,
         )
         return when (action) {
+            GestureAction.TextUndo,
+            GestureAction.TextRedo,
+            GestureAction.ClipboardPaste,
+            GestureAction.TextCopy,
+            GestureAction.TextCut,
+            GestureAction.TextSelectAll,
+            GestureAction.TextDelete,
+            GestureAction.TextClearAll,
+            GestureAction.TextClearBeforeCursor,
+            GestureAction.SelectBeforeCursor,
+            GestureAction.SelectAfterCursor,
+            GestureAction.SelectWordAtCursor,
+            GestureAction.EditToolbar,
+            is GestureAction.MoveCursor,
+            -> SlideIndexAccessibilityService.accessibilityInstance()?.textEditing?.perform(action) ?: run {
+                android.widget.Toast.makeText(context, R.string.text_editing_no_focus, android.widget.Toast.LENGTH_SHORT).show()
+                false
+            }
             is GestureAction.CompositeRef -> executeCompositeRef(
                 action = action,
                 settings = settings,
@@ -437,8 +449,15 @@ class ActionExecutor(
                 }
             }
             is GestureAction.FloatComponent -> when (action.componentType) {
-                com.slideindex.app.widget.component.BuiltinComponentCatalog.TYPE_CLIPBOARD ->
-                    com.slideindex.app.widget.component.ComponentFloatOverlayWindow.show(context, com.slideindex.app.widget.component.BuiltinComponentCatalog.TYPE_CLIPBOARD) { com.slideindex.app.widget.component.ClipboardCard(resetCategoryOnEnter = true) }
+                com.slideindex.app.widget.component.BuiltinComponentCatalog.TYPE_CLIPBOARD -> {
+                    val shown = com.slideindex.app.widget.component.ComponentFloatOverlayWindow.show(
+                        context,
+                        com.slideindex.app.widget.component.BuiltinComponentCatalog.TYPE_CLIPBOARD,
+                    ) {
+                        com.slideindex.app.widget.component.ClipboardCard(resetCategoryOnEnter = true)
+                    }
+                    shown
+                }
                 com.slideindex.app.widget.component.BuiltinComponentCatalog.TYPE_HOT_NEWS ->
                     com.slideindex.app.widget.component.HotNewsFloatOverlayWindow.show(context)
                 com.slideindex.app.widget.component.BuiltinComponentCatalog.TYPE_NOTIFICATION_CENTER ->
@@ -496,26 +515,6 @@ class ActionExecutor(
             GestureAction.ClipboardPick -> {
                 ClipboardFocusReader.read(context) { payload ->
                     PickResultFromHistoryCoordinator.openFromClipboardPayload(context, payload)
-                }
-                true
-            }
-            GestureAction.ClipboardPaste -> {
-                val service = SlideIndexAccessibilityService.accessibilityInstance() ?: return false
-                val repo = ClipboardAccess.repository ?: return false
-                pasteScope.launch {
-                    val entry = withContext(Dispatchers.IO) { repo.peekLatestEntry() } ?: return@launch
-                    ClipboardPasteCoordinator.pasteEntry(
-                        service = service,
-                        context = context,
-                        entry = entry,
-                        fvStyle = settings.clipboardPasteFvStyleEnabled,
-                    ) { result ->
-                        when (result) {
-                            null, PasteResult.Success -> Unit
-                            is PasteResult.Failure ->
-                                ClipboardPasteCoordinator.toastPasteFailure(context, result.reason)
-                        }
-                    }
                 }
                 true
             }
@@ -680,10 +679,21 @@ class ActionExecutor(
                 true
             }
             GestureAction.DockAppDrawer -> {
-                com.slideindex.app.overlay.dock.DockAppDrawerOverlay.toggle(context) { pkg, freeWindow ->
+                com.slideindex.app.overlay.dock.DockAppDrawerOverlay.toggle(
+                    context = context,
+                    hapticEnabled = settings.hapticEnabled,
+                    // 与挑应用页同一个数据源：主实例 + CloneAppsIndex 补出的分身。
+                    loadApps = { ctx ->
+                        com.slideindex.app.ui.picker.PickerApps.load(
+                            ctx,
+                            appRepository,
+                            settings.freezerAppPackages,
+                        )
+                    },
+                ) { pkg, cloneUserId, freeWindow ->
                     launchAppInUser(
                         packageName = pkg,
-                        userId = 0,
+                        userId = cloneUserId,
                         settings = settings,
                         fullscreen = !freeWindow,
                     )
@@ -818,6 +828,10 @@ class ActionExecutor(
                     context,
                     com.slideindex.app.payqr.PayQrActionLauncher.PayQrAction.ALIPAY_SCAN,
                 )
+            GestureAction.QrScan ->
+                com.slideindex.app.quickaction.QrScanActionLauncher.open(context)
+            GestureAction.QuickShare ->
+                com.slideindex.app.quickaction.QuickShareActionLauncher.open(context)
             GestureAction.PinToScreen -> {
                 com.slideindex.app.overlay.PinToScreenDialog.show(context)
                 true

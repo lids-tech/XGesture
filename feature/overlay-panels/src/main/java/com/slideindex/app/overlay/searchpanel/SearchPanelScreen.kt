@@ -55,6 +55,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Person
@@ -216,6 +217,18 @@ private fun textFieldValueForInputBehavior(
     SearchPanelInputBehavior.SELECT_ALL -> TextFieldValue(lastQuery, TextRange(0, lastQuery.length))
 }
 
+/**
+ * 搜索框选区编辑工具条是否显示。
+ *
+ * 关闭「打开时自动全选弹出编辑胶囊」只抑制“打开面板时按输入行为自动全选”那一次；
+ * 用户自己长按、拖动或手动全选后该标记已清掉，仍应显示工具条。
+ */
+internal fun shouldShowSearchSelectionToolbar(
+    selectionCollapsed: Boolean,
+    autoSelectedAllOnOpen: Boolean,
+    keepAutoSelectAllToolbar: Boolean,
+): Boolean = !selectionCollapsed && (!autoSelectedAllOnOpen || keepAutoSelectAllToolbar)
+
 @Composable
 fun SearchPanelScreen(
     visibilityState: MutableTransitionState<Boolean>,
@@ -263,6 +276,9 @@ fun SearchPanelScreen(
     var textFieldValue by remember {
         mutableStateOf(TextFieldValue(SearchPanelSessionState.lastTextQuery))
     }
+    // 仅当本次呼出按「全选输入框文本」自动设下全选时为 true；
+    // 用户在输入框里自己操作（长按、拖选、输入等）后立刻清掉，手动选择不受开关影响。
+    var autoSelectedAllOnOpen by remember { mutableStateOf(false) }
     val textQuery = textFieldValue.text
     var showSearchHistory by remember { mutableStateOf(false) }
     val emptySearchHistoryFlow = remember {
@@ -306,12 +322,15 @@ fun SearchPanelScreen(
     var contactCandidates by remember { mutableStateOf<List<ContactSearchEntry>>(emptyList()) }
     var fileCandidates by remember { mutableStateOf<List<DeviceFileEntry>>(emptyList()) }
     var appCandidates by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
+    // 「库（动作与组件）」：候选由 app 侧算好注入（动作中文名与执行入口都在 :app）。
+    var libraryCandidates by remember { mutableStateOf<List<SearchPanelLibraryEntry>>(emptyList()) }
     var shortcutCandidates by remember { mutableStateOf<List<ShortcutSearchEntry>>(emptyList()) }
     var clipboardCandidates by remember { mutableStateOf<List<ClipboardEntry>>(emptyList()) }
     var webSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     var contactsExpanded by remember { mutableStateOf(false) }
     var filesExpanded by remember { mutableStateOf(false) }
     var appsExpanded by remember { mutableStateOf(false) }
+    var libraryExpanded by remember { mutableStateOf(false) }
     var shortcutsExpanded by remember { mutableStateOf(false) }
     var settingsExpanded by remember { mutableStateOf(false) }
     var clipboardExpanded by remember { mutableStateOf(false) }
@@ -351,18 +370,45 @@ fun SearchPanelScreen(
     fun allowsResultSection(section: SearchPanelResultSection): Boolean =
         lockedSection == SearchPanelResultSection.ALL || lockedSection == section
 
+    /** 该分区搜索开关是否打开（用于左侧分区菜单；关闭的分区不再列出来）。 */
+    fun isSectionEnabled(section: SearchPanelResultSection): Boolean = when (section) {
+        SearchPanelResultSection.APPS -> settings.searchPanelAppSearchEnabled
+        SearchPanelResultSection.SHORTCUTS -> settings.searchPanelShortcutSearchEnabled
+        SearchPanelResultSection.CONTACTS -> settings.searchPanelContactSearchEnabled
+        SearchPanelResultSection.FILES -> settings.searchPanelFileSearchEnabled
+        SearchPanelResultSection.SETTINGS -> settings.searchPanelSettingsSearchEnabled
+        SearchPanelResultSection.CLIPBOARD -> settings.searchPanelClipboardSearchEnabled
+        SearchPanelResultSection.LIBRARY -> settings.searchPanelLibrarySearchEnabled
+        SearchPanelResultSection.ALL -> true
+    }
+
     /** 开关只控制「全部」下的自动候选；图标/别名锁定到某类时仍主动搜索。 */
     fun shouldFetchCandidateSection(section: SearchPanelResultSection): Boolean {
+        if (section == SearchPanelResultSection.ALL) return false
         if (lockedSection == section) return true
         if (lockedSection != SearchPanelResultSection.ALL) return false
-        return when (section) {
-            SearchPanelResultSection.APPS -> settings.searchPanelAppSearchEnabled
-            SearchPanelResultSection.SHORTCUTS -> settings.searchPanelShortcutSearchEnabled
-            SearchPanelResultSection.CONTACTS -> settings.searchPanelContactSearchEnabled
-            SearchPanelResultSection.FILES -> settings.searchPanelFileSearchEnabled
-            SearchPanelResultSection.SETTINGS -> settings.searchPanelSettingsSearchEnabled
-            SearchPanelResultSection.CLIPBOARD -> settings.searchPanelClipboardSearchEnabled
-            SearchPanelResultSection.ALL -> false
+        return isSectionEnabled(section)
+    }
+
+    val panelOpenCount = SearchPanelSessionState.openCount.value
+    // 候选是一次快照；每次呼出（面板窗口复用）及锁定分区/开关变化都要重算，
+    // 否则改完别名、隐藏项或新建宏后，用同一个查询重开仍看到旧结果。
+    // 建目录、解 JSON、读偏好不是轻活，放到 IO 线程，别堵搜索面板的主线程。
+    LaunchedEffect(
+        debouncedQuery,
+        lockedSection,
+        settings.searchPanelLibrarySearchEnabled,
+        panelOpenCount,
+    ) {
+        val query = debouncedQuery
+        libraryCandidates = if (
+            query.isBlank() || !shouldFetchCandidateSection(SearchPanelResultSection.LIBRARY)
+        ) {
+            emptyList()
+        } else {
+            withContext(Dispatchers.IO) {
+                searchPanelDeps.searchLibraryEntries?.invoke(context, query).orEmpty()
+            }
         }
     }
 
@@ -378,6 +424,8 @@ fun SearchPanelScreen(
     }
 
     fun applyTextFieldInput(updated: TextFieldValue) {
+        // 只要用户动了输入框（改字/换选区/手动全选），就不再算“打开时自动全选”。
+        autoSelectedAllOnOpen = false
         val normalized = normalizeSearchPanelQuery(updated.text)
         if (normalized.isNotEmpty() && normalized.all { it.isWhitespace() }) {
             textFieldValue = TextFieldValue("")
@@ -475,6 +523,7 @@ fun SearchPanelScreen(
         contactsExpanded = false
         filesExpanded = false
         appsExpanded = false
+        libraryExpanded = false
         shortcutsExpanded = false
         settingsExpanded = false
         clipboardExpanded = false
@@ -519,6 +568,7 @@ fun SearchPanelScreen(
         settings.searchPanelSettingsSearchEnabled,
         settings.searchPanelShortcutSearchEnabled,
         settings.searchPanelClipboardSearchEnabled,
+        settings.searchPanelLibrarySearchEnabled,
         settings.searchPanelFileTypesEnabled,
         settings.searchPanelFileShowFolders,
         settings.searchPanelFileShowSystemFiles,
@@ -552,6 +602,8 @@ fun SearchPanelScreen(
             append(settings.searchPanelShortcutSearchEnabled)
             append('|')
             append(settings.searchPanelClipboardSearchEnabled)
+            append('|')
+            append(settings.searchPanelLibrarySearchEnabled)
             append('|')
             append(settings.searchPanelFileTypesEnabled.joinToString(","))
             append('|')
@@ -789,6 +841,41 @@ fun SearchPanelScreen(
         }
     }
 
+
+
+    // 窗口壳子是「热身复用」的：hide() 只把窗口转成 passive，组合不会重建，
+    // 所以 inputBehaviorApplied 会一直是 true。用呼出序号重置一次，
+    // 否则「打开时输入框行为」只有第一次生效（真机表现：再次呼出还留着上次文本）。
+    LaunchedEffect(panelOpenCount) {
+        if (panelOpenCount == 0) return@LaunchedEffect
+        inputBehaviorApplied = false
+        showSearchHistory = false
+        showSectionMenu = false
+        manuallySwitchedToNumberKeyboard = false
+        clearSearchLocks()
+        contactsExpanded = false
+        filesExpanded = false
+        appsExpanded = false
+        libraryExpanded = false
+        shortcutsExpanded = false
+        settingsExpanded = false
+        clipboardExpanded = false
+        historyExpanded = false
+        autoSelectedAllOnOpen = false
+        if (settingsReady && mode == SearchMode.TEXT) {
+            val nextValue = textFieldValueForInputBehavior(
+                behavior = settings.searchPanelInputBehavior,
+                lastQuery = SearchPanelSessionState.lastTextQuery,
+            )
+            textFieldValue = nextValue
+            autoSelectedAllOnOpen =
+                settings.searchPanelInputBehavior == SearchPanelInputBehavior.SELECT_ALL &&
+                    nextValue.text.isNotEmpty()
+            debouncedQuery = nextValue.text
+            inputBehaviorApplied = true
+        }
+    }
+
     LaunchedEffect(visibilityState.targetState, settings.searchPanelInputBehavior, settingsReady) {
         val visible = visibilityState.targetState
         if (!visible) {
@@ -801,10 +888,12 @@ fun SearchPanelScreen(
             contactsExpanded = false
             filesExpanded = false
             appsExpanded = false
+            libraryExpanded = false
             shortcutsExpanded = false
             settingsExpanded = false
             clipboardExpanded = false
             historyExpanded = false
+            autoSelectedAllOnOpen = false
             if (pendingImage == null && mode == SearchMode.IMAGE) {
                 mode = SearchMode.TEXT
                 imageUri = null
@@ -813,11 +902,15 @@ fun SearchPanelScreen(
         } else if (!inputBehaviorApplied && settingsReady && mode == SearchMode.TEXT) {
             // 同步快照 + 首帧设置都已就绪才落值：避免拿默认 KEEP 把「清空 / 全选」吃掉，
             // 也避免设置晚到时再改一次已经输入的内容。
-            textFieldValue = textFieldValueForInputBehavior(
+            val nextValue = textFieldValueForInputBehavior(
                 behavior = settings.searchPanelInputBehavior,
                 lastQuery = SearchPanelSessionState.lastTextQuery,
             )
-            debouncedQuery = if (textFieldValue.text.isBlank()) "" else textFieldValue.text
+            textFieldValue = nextValue
+            autoSelectedAllOnOpen =
+                settings.searchPanelInputBehavior == SearchPanelInputBehavior.SELECT_ALL &&
+                    nextValue.text.isNotEmpty()
+            debouncedQuery = if (nextValue.text.isBlank()) "" else nextValue.text
             inputBehaviorApplied = true
         }
     }
@@ -852,6 +945,25 @@ fun SearchPanelScreen(
         persistTextQuery()
         clearPreviewState()
         onDismiss()
+    }
+
+    /**
+     * 库条目单击 / 回车首项共用：
+     * 先走正常关闭流程（持久化查询词、通知取词面板等），等搜索窗退出后再执行或打开配置。
+     */
+    fun runLibraryEntry(entry: SearchPanelLibraryEntry, longPressTriggered: Boolean) {
+        dismissPanel()
+        coroutineScope.launch {
+            kotlinx.coroutines.delay(160)
+            runCatching {
+                // 是否打开配置由 app 侧**当场**按偏好判断，不能信候选里的旧快照。
+                val handled = !longPressTriggered &&
+                    searchPanelDeps.searchLibraryOpenConfig?.invoke(context, entry.key) == true
+                if (!handled) {
+                    searchPanelDeps.searchLibraryRun?.invoke(context, entry.key)
+                }
+            }
+        }
     }
 
     fun launchSearchEngine(
@@ -1152,6 +1264,13 @@ fun SearchPanelScreen(
                 launchAppCandidate(appCandidates.first(), longPressTriggered = false)
                 return
             }
+            if (
+                libraryCandidates.isNotEmpty() &&
+                allowsResultSection(SearchPanelResultSection.LIBRARY)
+            ) {
+                runLibraryEntry(libraryCandidates.first(), longPressTriggered = false)
+                return
+            }
             if (shortcutCandidates.isNotEmpty() && allowsResultSection(SearchPanelResultSection.SHORTCUTS)) {
                 launchShortcutCandidate(shortcutCandidates.first(), longPressTriggered = false)
                 return
@@ -1374,6 +1493,7 @@ fun SearchPanelScreen(
                                                     )
                                                 },
                                                 onCut = {
+                                                    autoSelectedAllOnOpen = false
                                                     textFieldValue = cutTextFieldValue(textFieldValue) { copied ->
                                                         com.slideindex.app.overlay.panels.PanelStashWriteHooks.copyText?.invoke(
                                                             context,
@@ -1387,9 +1507,11 @@ fun SearchPanelScreen(
                                                     }
                                                 },
                                                 onPaste = {
+                                                    autoSelectedAllOnOpen = false
                                                     textFieldValue = pasteIntoTextFieldValue(context, textFieldValue)
                                                 },
                                                 onSelectAll = {
+                                                    autoSelectedAllOnOpen = false
                                                     textFieldValue = textFieldValue.copy(
                                                         selection = TextRange(0, textFieldValue.text.length),
                                                     )
@@ -1463,6 +1585,7 @@ fun SearchPanelScreen(
                                                                 properties = PopupProperties(focusable = false),
                                                             ) {
                                                                 SearchPanelResultSection.entries.forEach { section ->
+                                                                    if (!isSectionEnabled(section)) return@forEach
                                                                     DropdownMenuItem(
                                                                         text = {
                                                                             Text(stringResource(section.labelResId()))
@@ -1482,6 +1605,37 @@ fun SearchPanelScreen(
                                                                         },
                                                                     )
                                                                 }
+                                                                HorizontalDivider()
+                                                                DropdownMenuItem(
+                                                                    text = {
+                                                                        Text(stringResource(R.string.search_panel_show_engines))
+                                                                    },
+                                                                    onClick = {
+                                                                        val showEngines = !settings.searchPanelShowEngines
+                                                                        showSectionMenu = false
+                                                                        coroutineScope.launch {
+                                                                            searchPanelDeps
+                                                                                .setSearchPanelShowEngines
+                                                                                ?.invoke(context, showEngines)
+                                                                        }
+                                                                    },
+                                                                    leadingIcon = {
+                                                                        Icon(
+                                                                            imageVector = Icons.Default.Search,
+                                                                            contentDescription = null,
+                                                                        )
+                                                                    },
+                                                                    trailingIcon = if (settings.searchPanelShowEngines) {
+                                                                        {
+                                                                            Icon(
+                                                                                imageVector = Icons.Default.Check,
+                                                                                contentDescription = null,
+                                                                            )
+                                                                        }
+                                                                    } else {
+                                                                        null
+                                                                    },
+                                                                )
                                                             }
                                                         }
                                                     },
@@ -1538,7 +1692,11 @@ fun SearchPanelScreen(
                                                     }),
                                                 )
                                                 OverlaySelectionToolbarPopup(
-                                                    visible = !textFieldValue.selection.collapsed,
+                                                    visible = shouldShowSearchSelectionToolbar(
+                                                        selectionCollapsed = textFieldValue.selection.collapsed,
+                                                        autoSelectedAllOnOpen = autoSelectedAllOnOpen,
+                                                        keepAutoSelectAllToolbar = settings.searchPanelSelectAllToolbar,
+                                                    ),
                                                     selection = textFieldValue.selection,
                                                     text = textFieldValue.text,
                                                     textLayoutResult = toolbarState.textLayoutResult,
@@ -1626,6 +1784,7 @@ fun SearchPanelScreen(
                                         showCalculator,
                                         showHistoryPanel,
                                         appCandidates.isNotEmpty(),
+                                        libraryCandidates.isNotEmpty(),
                                         shortcutCandidates.isNotEmpty(),
                                         showFilePermissionPrompt,
                                         fileCandidates.isNotEmpty(),
@@ -1642,6 +1801,7 @@ fun SearchPanelScreen(
                                         if (showCalculator && lockedSection == SearchPanelResultSection.ALL) list.add("calculator")
                                         if (showHistoryPanel && lockedSection == SearchPanelResultSection.ALL) list.add("history")
                                         if (appCandidates.isNotEmpty() && allowsResultSection(SearchPanelResultSection.APPS)) list.add("apps")
+                                        if (libraryCandidates.isNotEmpty() && allowsResultSection(SearchPanelResultSection.LIBRARY)) list.add("library")
                                         if (shortcutCandidates.isNotEmpty() && allowsResultSection(SearchPanelResultSection.SHORTCUTS)) list.add("shortcuts")
                                         if (showFilePermissionPrompt && allowsResultSection(SearchPanelResultSection.FILES)) list.add("file_permission")
                                         if (fileCandidates.isNotEmpty() && allowsResultSection(SearchPanelResultSection.FILES)) list.add("files")
@@ -1768,6 +1928,21 @@ fun SearchPanelScreen(
                                                             appsExpanded = expanded
                                                         },
                                                         longPressEnabled = longPressEnabled,
+                                                    )
+                                                }
+                                                "library" -> {
+                                                    SearchPanelLibraryResultCards(
+                                                        entries = libraryCandidates,
+                                                        style = settings.searchPanelLibraryDisplayStyle,
+                                                        expanded = libraryExpanded,
+                                                        onExpandedChange = { expanded ->
+                                                            if (expanded) hideSearchKeyboard()
+                                                            libraryExpanded = expanded
+                                                        },
+                                                        longPressEnabled = longPressEnabled,
+                                                        onTap = { entry, longPress ->
+                                                            runLibraryEntry(entry, longPress)
+                                                        },
                                                     )
                                                 }
                                                 "shortcuts" -> {
@@ -1977,7 +2152,7 @@ fun SearchPanelScreen(
                                             onAppQuickAction = ::handleAppQuickAction,
                                         )
                                     }
-                                } else {
+                                } else if (settings.searchPanelShowEngines) {
                                     engineGridBlockContent()
                                 }
                             }
@@ -2099,6 +2274,7 @@ private fun SearchPanelResultSection.icon(): ImageVector = when (this) {
     SearchPanelResultSection.FILES -> Icons.Default.Folder
     SearchPanelResultSection.SETTINGS -> Icons.Default.Settings
     SearchPanelResultSection.CLIPBOARD -> Icons.Default.ContentPaste
+    SearchPanelResultSection.LIBRARY -> Icons.Default.Bolt
 }
 
 private fun SearchPanelResultSection.labelResId(): Int = when (this) {
@@ -2109,4 +2285,5 @@ private fun SearchPanelResultSection.labelResId(): Int = when (this) {
     SearchPanelResultSection.FILES -> R.string.search_panel_section_files
     SearchPanelResultSection.SETTINGS -> R.string.search_panel_section_settings
     SearchPanelResultSection.CLIPBOARD -> R.string.search_panel_section_clipboard
+    SearchPanelResultSection.LIBRARY -> R.string.search_panel_section_library
 }

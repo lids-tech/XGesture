@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.DragEvent
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -91,6 +92,7 @@ import com.slideindex.app.overlay.OverlayBlurGate
 import com.slideindex.app.overlay.OverlayCompose
 import com.slideindex.app.overlay.OverlayComposeOwner
 import com.slideindex.app.overlay.canBlurInOverlay
+import com.slideindex.app.overlay.isBackgroundBlurDrawable
 import com.slideindex.app.overlay.rememberOverlayMaterialSpec
 import com.slideindex.app.overlay.setupBackgroundBlur
 import com.slideindex.app.settings.ClipboardFloatWindowMetrics
@@ -144,6 +146,10 @@ object ComponentFloatOverlayWindow {
     private var currentComponentType: String? = null
     /** 当前窗口的 LayoutParams：搜索聚焦 / 收起成球都要原地改 flags 与宽高，不能重建窗口。 */
     private var currentParams: WindowManager.LayoutParams? = null
+    /** 外部拖拽期间暂时隐藏的窗口根；拖拽结束或超时后恢复，旧窗迟到的回调不会动到新窗。 */
+    private var externalDragFrame: FrameLayout? = null
+    private var externalDragSavedVisibility: Int = View.VISIBLE
+    private var externalDragRestoreRunnable: Runnable? = null
 
     /**
      * 钉住状态：窗口级 `ACTION_OUTSIDE` 监听与自动关闭定时器读它，Compose 壳里的 pin 按钮写它。
@@ -167,12 +173,31 @@ object ComponentFloatOverlayWindow {
     private var expandedHeightPx = 0
     private var expandedX = 0
     private var expandedY = 0
+    /** 球的独立位置；null 表示还没有单独记过，首次按展开窗右边缘推导。 */
+    private var chipX: Int? = null
+    private var chipY: Int? = null
 
     val isShowing: Boolean get() = rootFrame != null
 
     /** 指定组件是否正显示（共用宿主同一时间只承载一个组件）。 */
     fun isComponentShowing(componentType: String): Boolean =
         rootFrame != null && currentComponentType == componentType
+
+    fun isCollapsed(componentType: String): Boolean =
+        isComponentShowing(componentType) && collapsedState.value
+
+    /**
+     * 在已显示的大窗与收起 chip 之间切换；未显示该组件时不创建窗口。
+     * 供文本编辑工具栏的剪贴板入口复用当前浮窗，而不是再次 show（同类型 show 是 no-op）。
+     */
+    fun toggleCollapsed(componentType: String): Boolean {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            error("ComponentFloatOverlayWindow.toggleCollapsed must be called on the main thread")
+        }
+        if (!isComponentShowing(componentType)) return false
+        if (collapsedState.value) expandFromChip() else collapseToChip()
+        return true
+    }
 
     /**
      * 以独立悬浮窗显示 [componentType] 的 [content]。
@@ -186,8 +211,7 @@ object ComponentFloatOverlayWindow {
      * @param startCollapsed 首帧就按 chip 态开窗（IME 弹出时「先显示入口按钮」勾选的情形），
      *   不经过一次「大窗闪一下再缩成球」。
      *
-     * 「浮动剪贴板」页剩下的 6 项里有 3 项是窗口级的，外壳自己读一次设置快照：
-     * - 启用浮动剪贴板（`clipboardFloatEnabled`）：关掉时 [show] 直接返回 false，任何入口都唤不起；
+     * 剪贴板组件有两项窗口级设置，外壳自己读一次设置快照：
      * - 自动关闭秒数（`clipboardFloatAutoCloseSeconds`）：无操作到点自动 [dismiss]；
      *   钉住时到点跳过（不关窗），取消钉住后重新按该秒数计时；
      * - 失焦自动半透明（`clipboardFloatAutoDimWhenUnfocused`）：钉住时点窗外变暗、点回恢复。
@@ -222,8 +246,6 @@ object ComponentFloatOverlayWindow {
         } else {
             null
         }
-        // 1) 总开关：关掉后手势入口与键盘入口都唤不起新组件浮窗。
-        if (clipboardSettings != null && !clipboardSettings.clipboardFloatEnabled) return false
         val autoCloseSeconds = clipboardSettings?.clipboardFloatAutoCloseSeconds ?: 0
         val autoDimWhenUnfocused = clipboardSettings?.clipboardFloatAutoDimWhenUnfocused ?: false
 
@@ -249,6 +271,18 @@ object ComponentFloatOverlayWindow {
         )
         val initialX = rememberedPosition?.first ?: defaultX
         val initialY = rememberedPosition?.second ?: defaultY
+        val chipPx = ((ChipSizeDp + ChipShadowInsetDp * 2) * density).roundToInt()
+        val rememberedChipPosition = ComponentFloatPrefs.position(
+            context = hostContext,
+            componentType = componentType,
+            screenWidthPx = dm.widthPixels,
+            screenHeightPx = dm.heightPixels,
+            widthPx = chipPx,
+            heightPx = chipPx,
+            forChip = true,
+        )
+        chipX = rememberedChipPosition?.first
+        chipY = rememberedChipPosition?.second
 
         // 材质不在 show() 里捕获：圆角 / 描边 / 模糊 / 染色全部在 setContent 内跟随
         // rememberOverlayMaterialSpec() 的实时值，否则设置改了已打开的浮窗不会更新。
@@ -302,12 +336,13 @@ object ComponentFloatOverlayWindow {
         if (startCollapsed) {
             // 首帧就是 chip：按 collapseToChip 的算法先把窗口参数缩成球再 addView，
             // 避免「大窗闪一下再缩成球」。
-            val chipPx = ((ChipSizeDp + ChipShadowInsetDp * 2) * density).roundToInt()
             lp.width = chipPx
             lp.height = chipPx
-            lp.x = (expandedX + expandedWidthPx - chipPx)
+            lp.x = chipX ?: (expandedX + expandedWidthPx - chipPx)
                 .coerceIn(0, (dm.widthPixels - chipPx).coerceAtLeast(0))
-            lp.y = expandedY.coerceIn(0, (dm.heightPixels - chipPx).coerceAtLeast(0))
+            lp.y = chipY ?: expandedY.coerceIn(0, (dm.heightPixels - chipPx).coerceAtLeast(0))
+            chipX = lp.x
+            chipY = lp.y
             collapsedState.value = true
         }
 
@@ -401,7 +436,12 @@ object ComponentFloatOverlayWindow {
 
             // 内容 alpha 低于该值就关掉窗口模糊：只留内容（含外壳 chrome），
             // 否则调到 20% 时背后的模糊层还是满的，看起来“透明度没生效”。
-            val blurVisible = blurActive && renderAlpha >= ComponentFloatBlurMinContentAlpha
+            val blurWanted = blurActive && renderAlpha >= ComponentFloatBlurMinContentAlpha
+            // setupBackgroundBlur 失败（反射被拒 / 软件渲染 / 重挂后重建失败）时不能继续让
+            // 内容按“有模糊”画透明底，否则会塌成半透明 tint。失败后本次组合周期内不再自动重试，
+            // 等 blurWanted 条件变化（开关 / 透明度跨越阈值 / 材质变化）再重铺。
+            var blurBackgroundReady by remember { mutableStateOf(true) }
+            val blurVisible = blurWanted && blurBackgroundReady
 
             // 窗口背景（BackgroundBlurDrawable / 纯色层）的 alpha 跟滑条同步：
             // 纯色层要乘上 tintColor 自带的 alpha，避免 setAlpha 覆盖掉物料不透明度。
@@ -416,38 +456,73 @@ object ComponentFloatOverlayWindow {
                 }
             }
 
+            /**
+             * 系统 `BackgroundBlurDrawable` 的浓度由它自己的 alpha 决定，父 View.alpha 不会乘进去。
+             * 上滑进度 / 退场 / 回弹时同步驱动它，毛玻璃才会跟普通画面一起变淡或恢复。
+             */
+            fun syncBlurAlphaWithViewAlpha() {
+                val background = view.background ?: return
+                if (!isBackgroundBlurDrawable(background)) return
+                val alpha = renderAlpha.coerceIn(0f, 1f) * view.alpha.coerceIn(0f, 1f)
+                background.alpha = (alpha * 255f).roundToInt().coerceIn(0, 255)
+            }
+
+            fun solidWindowBackground(): GradientDrawable = GradientDrawable().apply {
+                setColor(spec.solidFallbackColor(isDark))
+                cornerRadius = cornerRadiusPx
+            }
+
             // 材质一变就重铺窗口背景：setupBackgroundBlur 内部会按 ViewRootImpl 复用/重建自己的
             // BackgroundBlurDrawable，所以纯色底（或其它旧背景）先摘掉再由它接管，避免旧底色
             // 与模糊叠层；模糊条件不成立时改铺纯色底，保证 opacityPercent 仍然可见。
-            LaunchedEffect(collapsed, blurVisible, cornerRadiusPx, blurRadiusPx, tintColor) {
+            LaunchedEffect(collapsed, blurWanted, cornerRadiusPx, blurRadiusPx, tintColor) {
                 when {
                     collapsed -> {
+                        blurBackgroundReady = true
                         // 收起成球时彻底撤掉大窗背景/磨砂，避免在图标外再套一层大圆角方块。
                         view.background = null
                     }
-                    blurVisible -> {
+                    blurWanted -> {
                         val previousBackground = view.background
                         if (previousBackground != null &&
-                            !previousBackground.javaClass.name.contains("BackgroundBlurDrawable")
+                            !isBackgroundBlurDrawable(previousBackground)
                         ) {
                             view.background = null
                         }
-                        setupBackgroundBlur(
+                        val ready = setupBackgroundBlur(
                             view = view,
                             cornerRadiusPx = cornerRadiusPx,
                             blurRadiusPx = blurRadiusPx,
                             tintColor = tintColor,
                         )
+                        if (ready) {
+                            blurBackgroundReady = true
+                        } else {
+                            // setupBackgroundBlur 内部可能 post 一次重试；检查排在重试之后。
+                            view.post {
+                                if (!view.isAttachedToWindow) return@post
+                                if (isBackgroundBlurDrawable(view.background)) {
+                                    blurBackgroundReady = true
+                                } else {
+                                    blurBackgroundReady = false
+                                    view.background = solidWindowBackground()
+                                    applyWindowBackgroundAlpha()
+                                }
+                            }
+                        }
                     }
 
                     // alpha < 0.5：关闭窗口模糊，只留内容，避免“20% 还糊着”。
-                    blurActive -> view.background = null
+                    blurActive -> {
+                        blurBackgroundReady = true
+                        view.background = null
+                    }
 
                     // 模糊不可用：卡片走不透明实色后，窗口底也必须是不透明 + 同圆角，
                     // 否则卡片 20dp 圆角外会露出四个方角（越不透明越明显）。
-                    else -> view.background = GradientDrawable().apply {
-                        setColor(spec.solidFallbackColor(isDark))
-                        cornerRadius = cornerRadiusPx
+                    else -> {
+                        blurBackgroundReady = true
+                        view.background = solidWindowBackground()
                     }
                 }
                 applyWindowBackgroundAlpha()
@@ -494,10 +569,13 @@ object ComponentFloatOverlayWindow {
                         view.scaleX = scale
                         view.scaleY = scale
                         view.alpha = 1f - progress * 0.72f
+                        syncBlurAlphaWithViewAlpha()
                     },
                     onSwipeRelease = { shouldDismiss ->
                         view.animate().cancel()
                         if (shouldDismiss) {
+                            // 保留系统模糊层，由 update 回调按 view.alpha 同步衰减它自己的 alpha；
+                            // 不能只动画 View.alpha，SurfaceFlinger 的模糊区域不会跟着淡出。
                             view.animate()
                                 .translationY(-dismissThresholdPx * 1.4f)
                                 .scaleX(0.84f)
@@ -505,6 +583,7 @@ object ComponentFloatOverlayWindow {
                                 .alpha(0f)
                                 .setDuration(150L)
                                 .setInterpolator(DecelerateInterpolator())
+                                .setUpdateListener { syncBlurAlphaWithViewAlpha() }
                                 .withEndAction { dismiss() }
                                 .start()
                         } else {
@@ -515,6 +594,7 @@ object ComponentFloatOverlayWindow {
                                 .alpha(1f)
                                 .setDuration(200L)
                                 .setInterpolator(DecelerateInterpolator())
+                                .setUpdateListener { syncBlurAlphaWithViewAlpha() }
                                 .start()
                         }
                     },
@@ -523,6 +603,13 @@ object ComponentFloatOverlayWindow {
                         val maxY = (dm.heightPixels - lp.height / 3).coerceAtLeast(0)
                         lp.x = (lp.x + dx).coerceIn(-lp.width * 2 / 3, maxX)
                         lp.y = (lp.y + dy).coerceIn(0, maxY)
+                        if (collapsedState.value) {
+                            chipX = lp.x
+                            chipY = lp.y
+                        } else {
+                            expandedX = lp.x
+                            expandedY = lp.y
+                        }
                         applyLayout()
                         schedulePositionSave()
                     },
@@ -579,6 +666,77 @@ object ComponentFloatOverlayWindow {
     fun isHosting(view: View): Boolean {
         val frame = rootFrame ?: return false
         return view === frame || view.rootView === frame
+    }
+
+    /**
+     * 卡片发起跨应用 Drag & Drop 成功后再调：保留窗口和源视图 attached，只暂时隐藏并透传触摸。
+     *
+     * 不能在 startDragAndDrop() 前 dismiss：removeViewImmediate 会同步把源视图 detach，
+     * View.startDragAndDrop 对 detached view 直接返回 false。这里也不拆 ComposeView，
+     * 这样 ACTION_DRAG_ENDED 仍能送回源视图，用来恢复浮窗并回收拖拽镜像。
+     *
+     * 只处理 [view] 所在的这扇组件浮窗；卡片在小组件面板等其它宿主时返回 false。
+     * 窗口根收到 ACTION_DRAG_ENDED 会自动恢复，另有超时兜底防止收不到结束事件时永久隐身。
+     */
+    fun hideForExternalDrag(view: View): Boolean {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { hideForExternalDrag(view) }
+            return true
+        }
+        val frame = rootFrame ?: return false
+        if (!isHosting(view)) return false
+        val params = currentParams ?: return false
+        val wm = windowManager ?: return false
+        if (externalDragFrame === frame) return true
+        cancelExternalDragRestore()
+        externalDragFrame = frame
+        frame.setOnDragListener { _, event ->
+            if (event.action == DragEvent.ACTION_DRAG_ENDED) restoreExternalDrag(frame)
+            true
+        }
+        // 不重建窗口、不销毁 ComposeView：用 INVISIBLE 让整棵视图停止绘制（包括 BackgroundBlurDrawable），
+        // 再加 FLAG_NOT_TOUCHABLE 让下面的 App 成为投放目标。不能用 frame.alpha = 0：
+        // 普通内容会透明，但 SurfaceFlinger 的模糊层不认父 View.alpha，会留在原位成一层雾。
+        externalDragSavedVisibility = frame.visibility
+        frame.visibility = View.INVISIBLE
+        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        runCatching { wm.updateViewLayout(frame, params) }
+        val restore = Runnable {
+            if (externalDragFrame === frame) restoreExternalDrag(frame)
+        }
+        externalDragRestoreRunnable = restore
+        mainHandler.postDelayed(restore, ExternalDragRestoreTimeoutMs)
+        return true
+    }
+
+    /** 拖拽结束：把暂时隐藏的组件浮窗恢复为原可见性与可触摸。 */
+    fun restoreAfterExternalDrag(view: View) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { restoreAfterExternalDrag(view) }
+            return
+        }
+        val frame = externalDragFrame ?: return
+        if (!isHosting(view)) return
+        restoreExternalDrag(frame)
+    }
+
+    private fun restoreExternalDrag(frame: FrameLayout) {
+        if (externalDragFrame !== frame || rootFrame !== frame) return
+        externalDragFrame = null
+        externalDragRestoreRunnable?.let(mainHandler::removeCallbacks)
+        externalDragRestoreRunnable = null
+        frame.setOnDragListener(null)
+        frame.visibility = externalDragSavedVisibility
+        val params = currentParams ?: return
+        params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        runCatching { windowManager?.updateViewLayout(frame, params) }
+    }
+
+    private fun cancelExternalDragRestore() {
+        externalDragRestoreRunnable?.let(mainHandler::removeCallbacks)
+        externalDragRestoreRunnable = null
+        externalDragFrame?.setOnDragListener(null)
+        externalDragFrame = null
     }
 
     /**
@@ -642,19 +800,26 @@ object ComponentFloatOverlayWindow {
         val params = currentParams ?: return
         val wm = windowManager ?: return
         if (collapsedState.value) return
+        // 两种形态各自记位置：先把当前展开位置落盘，收起后再保存球位置。
+        persistCurrentPosition()
         expandedWidthPx = params.width
         expandedHeightPx = params.height
         expandedX = params.x
         expandedY = params.y
         val dm = frame.resources.displayMetrics
         val chipPx = ((ChipSizeDp + ChipShadowInsetDp * 2) * dm.density).roundToInt()
+        val fallbackX = (expandedX + expandedWidthPx - chipPx)
+            .coerceIn(0, (dm.widthPixels - chipPx).coerceAtLeast(0))
+        val fallbackY = expandedY.coerceIn(0, (dm.heightPixels - chipPx).coerceAtLeast(0))
         params.width = chipPx
         params.height = chipPx
-        params.x = (expandedX + expandedWidthPx - chipPx)
-            .coerceIn(0, (dm.widthPixels - chipPx).coerceAtLeast(0))
-        params.y = expandedY.coerceIn(0, (dm.heightPixels - chipPx).coerceAtLeast(0))
+        params.x = (chipX ?: fallbackX).coerceIn(0, (dm.widthPixels - chipPx).coerceAtLeast(0))
+        params.y = (chipY ?: fallbackY).coerceIn(0, (dm.heightPixels - chipPx).coerceAtLeast(0))
+        chipX = params.x
+        chipY = params.y
         collapsedState.value = true
         runCatching { wm.updateViewLayout(frame, params) }
+        persistCurrentPosition()
     }
 
     private fun expandFromChip() {
@@ -662,32 +827,34 @@ object ComponentFloatOverlayWindow {
         val params = currentParams ?: return
         val wm = windowManager ?: return
         if (!collapsedState.value) return
+        persistCurrentPosition()
         val dm = frame.resources.displayMetrics
         val width = expandedWidthPx.takeIf { it > 0 } ?: (DEFAULT_WIDTH_DP * dm.density).roundToInt()
         val height = expandedHeightPx.takeIf { it > 0 } ?: (DEFAULT_HEIGHT_DP * dm.density).roundToInt()
+        val minX = -width * 2 / 3
+        val maxX = (dm.widthPixels - width / 3).coerceAtLeast(minX)
+        val maxY = (dm.heightPixels - height / 3).coerceAtLeast(0)
         params.width = width
         params.height = height
-        params.x = expandedX.coerceIn(0, (dm.widthPixels - width).coerceAtLeast(0))
-        params.y = expandedY.coerceIn(0, (dm.heightPixels - height).coerceAtLeast(0))
+        params.x = expandedX.coerceIn(minX, maxX)
+        params.y = expandedY.coerceIn(0, maxY)
+        expandedX = params.x
+        expandedY = params.y
         collapsedState.value = false
         runCatching { wm.updateViewLayout(frame, params) }
+        persistCurrentPosition()
     }
 
-    /**
-     * 把当前窗口位置按 `componentType` 落盘，供下一次 [show] 恢复。
-     *
-     * 收起成球时 `currentParams` 是球（chip）的几何，不能直接存：此时用 [collapseToChip] 记下的
-     * 展开几何，下次仍然是「大窗出现的位置」。窗口不存在时直接返回。
-     */
+    /** 把当前形态（球或展开窗）的位置按 `componentType` 分别落盘。 */
     private fun persistCurrentPosition() {
         val frame = rootFrame ?: return
         val type = currentComponentType ?: return
         val params = currentParams ?: return
         val collapsed = collapsedState.value
-        val x = if (collapsed) expandedX else params.x
-        val y = if (collapsed) expandedY else params.y
-        val width = if (collapsed && expandedWidthPx > 0) expandedWidthPx else params.width
-        val height = if (collapsed && expandedHeightPx > 0) expandedHeightPx else params.height
+        val x = params.x
+        val y = params.y
+        val width = params.width
+        val height = params.height
         val dm = frame.resources.displayMetrics
         ComponentFloatPrefs.setPosition(
             context = frame.context,
@@ -698,6 +865,7 @@ object ComponentFloatOverlayWindow {
             yPx = y,
             widthPx = width,
             heightPx = height,
+            forChip = collapsed,
         )
     }
 
@@ -711,6 +879,7 @@ object ComponentFloatOverlayWindow {
         // 关闭前先落盘位置：下一次 show() 从同一位置继续（不等防抖回调也不会丢）。
         persistCurrentPosition()
         val frame = rootFrame ?: return
+        cancelExternalDragRestore()
         rootFrame = null
         currentComponentType = null
         currentParams = null
@@ -718,9 +887,15 @@ object ComponentFloatOverlayWindow {
         pinnedState = true
         collapsedState.value = false
         dimmedState.value = false
-        composeView?.animate()?.cancel()
+        val contentView = composeView
+        contentView?.animate()?.cancel()
+        // 关闭前先摘掉模糊背景：removeView 会先销毁硬件渲染器再异步 detach，
+        // 中间同帧的重绘若还挂着 BackgroundBlurDrawable 会走软件绘制崩溃。
+        if (isBackgroundBlurDrawable(contentView?.background)) {
+            contentView?.background = null
+        }
         composeView = null
-        runCatching { windowManager?.removeView(frame) }
+        runCatching { windowManager?.removeViewImmediate(frame) }
         owner?.destroy()
         owner = null
         windowManager = null
@@ -730,7 +905,8 @@ object ComponentFloatOverlayWindow {
 /**
  * 组件浮窗的独立存储：按 `componentType` 分别记忆尺寸、位置、内容 alpha 与钉住状态。
  *
- * 键：`w_` / `h_`（dp）、`xr_` / `yr_`（可移动范围的比例，0..1）、`a_`（内容 alpha）、`p_`（钉住）。
+ * 键：`w_` / `h_`（dp）、`xr_` / `yr_`（展开窗位置比例）、`cxr_` / `cyr_`（球位置比例）、
+ * `a_`（内容 alpha）、`p_`（钉住）。
  */
 private object ComponentFloatPrefs {
 
@@ -740,6 +916,8 @@ private object ComponentFloatPrefs {
     private const val KEY_HEIGHT_PREFIX = "h_"
     private const val KEY_X_RATIO_PREFIX = "xr_"
     private const val KEY_Y_RATIO_PREFIX = "yr_"
+    private const val KEY_CHIP_X_RATIO_PREFIX = "cxr_"
+    private const val KEY_CHIP_Y_RATIO_PREFIX = "cyr_"
     private const val KEY_ALPHA_PREFIX = "a_"
     private const val KEY_PINNED_PREFIX = "p_"
 
@@ -768,10 +946,11 @@ private object ComponentFloatPrefs {
         screenHeightPx: Int,
         widthPx: Int,
         heightPx: Int,
+        forChip: Boolean = false,
     ): Pair<Int, Int>? {
         val store = prefs(context)
-        val xKey = KEY_X_RATIO_PREFIX + componentType
-        val yKey = KEY_Y_RATIO_PREFIX + componentType
+        val xKey = (if (forChip) KEY_CHIP_X_RATIO_PREFIX else KEY_X_RATIO_PREFIX) + componentType
+        val yKey = (if (forChip) KEY_CHIP_Y_RATIO_PREFIX else KEY_Y_RATIO_PREFIX) + componentType
         if (!store.contains(xKey) || !store.contains(yKey)) return null
         val travelX = (screenWidthPx - widthPx).coerceAtLeast(0)
         val travelY = (screenHeightPx - heightPx).coerceAtLeast(0)
@@ -790,16 +969,19 @@ private object ComponentFloatPrefs {
         yPx: Int,
         widthPx: Int,
         heightPx: Int,
+        forChip: Boolean = false,
     ) {
         val travelX = (screenWidthPx - widthPx).coerceAtLeast(1)
         val travelY = (screenHeightPx - heightPx).coerceAtLeast(1)
+        val xKey = (if (forChip) KEY_CHIP_X_RATIO_PREFIX else KEY_X_RATIO_PREFIX) + componentType
+        val yKey = (if (forChip) KEY_CHIP_Y_RATIO_PREFIX else KEY_Y_RATIO_PREFIX) + componentType
         prefs(context).edit()
             .putFloat(
-                KEY_X_RATIO_PREFIX + componentType,
+                xKey,
                 xPx.toFloat().div(travelX).coerceIn(0f, 1f),
             )
             .putFloat(
-                KEY_Y_RATIO_PREFIX + componentType,
+                yKey,
                 yPx.toFloat().div(travelY).coerceIn(0f, 1f),
             )
             .apply()
@@ -860,6 +1042,9 @@ private const val ChipSurfaceAlpha = 0.60f
 
 /** 搜索态放开 `FLAG_NOT_FOCUSABLE` 后，等 WindowManager 完成焦点事务再起键盘的延时。 */
 private const val SearchFocusDelayMs = 160L
+
+/** 跨应用拖拽迟迟收不到 ACTION_DRAG_ENDED 时，兜底恢复浮窗可见与可触摸的时限。 */
+private const val ExternalDragRestoreTimeoutMs = 10_000L
 
 /**
  * 拖动停下多久后把窗口位置落盘。

@@ -412,6 +412,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setDarkBackgroundStyle(style: DarkBackgroundStyle) = overlay.setDarkBackgroundStyle(style)
     suspend fun setIconPlateMode(mode: IconPlateMode) = overlay.setIconPlateMode(mode)
     suspend fun setGlobalIconShape(shape: FvIconShape) = overlay.setGlobalIconShape(shape)
+    suspend fun setGlobalIconFillScale(scale: Float) = overlay.setGlobalIconFillScale(scale)
     suspend fun setSearchPanelIconShape(shape: PanelIconShape) = overlay.setSearchPanelIconShape(shape)
     suspend fun setQuickLauncherIconShape(shape: PanelIconShape) = overlay.setQuickLauncherIconShape(shape)
     suspend fun setWidgetPanelIconShape(shape: PanelIconShape) = overlay.setWidgetPanelIconShape(shape)
@@ -1032,8 +1033,6 @@ class SettingsRepository @Inject constructor(
     suspend fun setClipboardHistoryFloatHandleAlpha(alpha: Float) =
         overlay.setClipboardHistoryFloatHandleAlpha(alpha)
 
-    suspend fun setClipboardFloatEnabled(enabled: Boolean) =
-        overlay.setClipboardFloatEnabled(enabled)
 
     suspend fun setClipboardFloatShowChip(showChip: Boolean) =
         overlay.setClipboardFloatShowChip(showChip)
@@ -1258,6 +1257,12 @@ class SettingsRepository @Inject constructor(
     suspend fun setSearchPanelEnterAction(action: SearchPanelEnterAction) =
         overlay.setSearchPanelEnterAction(action)
 
+    suspend fun setSearchPanelSelectAllToolbar(enabled: Boolean) =
+        overlay.setSearchPanelSelectAllToolbar(enabled)
+
+    suspend fun setSearchPanelShowEngines(enabled: Boolean) =
+        overlay.setSearchPanelShowEngines(enabled)
+
     suspend fun setSearchPanelContactSearchEnabled(enabled: Boolean) =
         overlay.setSearchPanelContactSearchEnabled(enabled)
 
@@ -1272,6 +1277,11 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setSearchPanelShortcutSearchEnabled(enabled: Boolean) =
         overlay.setSearchPanelShortcutSearchEnabled(enabled)
+    suspend fun setSearchPanelLibrarySearchEnabled(enabled: Boolean) =
+        overlay.setSearchPanelLibrarySearchEnabled(enabled)
+
+    suspend fun setSearchPanelLibraryDisplayStyle(style: SearchPanelAppDisplayStyle) =
+        overlay.setSearchPanelLibraryDisplayStyle(style)
 
     suspend fun setSearchPanelClipboardSearchEnabled(enabled: Boolean) =
         overlay.setSearchPanelClipboardSearchEnabled(enabled)

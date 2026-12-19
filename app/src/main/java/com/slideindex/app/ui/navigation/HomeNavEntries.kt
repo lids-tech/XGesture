@@ -42,6 +42,7 @@ import com.slideindex.app.launcher.QuickLauncherPanelDefaults
 import com.slideindex.app.overlay.LayoutPreviewContent
 import com.slideindex.app.overlay.PanelSide
 import com.slideindex.app.settings.AppLaunchPolicy
+import com.slideindex.app.settings.DockSettingsStore
 import com.slideindex.app.settings.FreeWindowMode
 import com.slideindex.app.settings.FreeWindowUiSettings
 import com.slideindex.app.settings.GestureHintStyle
@@ -273,6 +274,7 @@ fun NavEntryBuilder.homeNavEntries(ctx: MainNavContext) {
             onBack = { ctx.navigateBackTo(AppNavKey.HomeMain) },
             onIconPlateModeChange = viewModel::setIconPlateMode,
             onGlobalIconShapeChange = viewModel::setGlobalIconShape,
+            onGlobalIconFillScaleChange = viewModel::setGlobalIconFillScale,
             iconPlateMode = com.slideindex.app.settings.IconPlateMode.fromId(settings.iconPlateModeId),
             onOpenHapticSettings = { ctx.navigate(AppNavKey.HomeHapticSettings) },
             onSwipeDismissEnabledChange = viewModel::setSwipeDismissEnabled,
@@ -426,8 +428,12 @@ fun NavEntryBuilder.homeNavEntries(ctx: MainNavContext) {
             factory.create(homeEffects)
         }
         val settings by viewModel.homeMainSettings.collectAsStateWithLifecycle()
+        val context = LocalContext.current
+        LaunchedEffect(Unit) { DockSettingsStore.read(context) }
+        val dockConfig by DockSettingsStore.config.collectAsStateWithLifecycle()
         HapticSettingsScreen(
             settings = settings,
+            dockHapticEnabled = dockConfig.dockHapticEnabled,
             onBack = { ctx.navigateBackTo(AppNavKey.HomeInteractionAppearance) },
             onHapticEnabledChange = viewModel::setHapticEnabled,
             onHapticStrengthChange = viewModel::setHapticStrength,
@@ -441,6 +447,9 @@ fun NavEntryBuilder.homeNavEntries(ctx: MainNavContext) {
             onHapticSlotAppEnabledChange = viewModel::setHapticSlotAppEnabled,
             onHapticConfirmLaunchEnabledChange = viewModel::setHapticConfirmLaunchEnabled,
             onHapticActionConfirmEnabledChange = viewModel::setHapticActionConfirmEnabled,
+            onDockHapticEnabledChange = { enabled ->
+                DockSettingsStore.update(context) { it.copy(dockHapticEnabled = enabled) }
+            },
         )
     }
 

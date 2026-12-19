@@ -185,7 +185,11 @@ class SettingsModuleRegistryTest {
         //        `floating_pointer_hint_style_custom`，全部落 FLOATING_POINTER）；
         //   +10 圆环手写检索 `fv_ring_launcher_search_*`（QUICK_LAUNCHER）。
         // 829 = 826 + 3：剪贴板浮窗「最新记录置底 / 类型栏置底 / 单击动作」3 个键（CLIPBOARD）。
-        const val EXPECTED_TOTAL_KEYS = 829
+        // 830 = 829 + 1：全局图标「放大量」`global_icon_fill_scale`（无匹配前缀，落 GENERAL）。
+        // 832 = 830 + 2：搜索面板「动作与组件」开关与展示样式（`search_panel_library_*`，SEARCH）。
+        // 833 = 832 + 1：搜索面板「全选文本弹出编辑胶囊」开关（`search_panel_select_all_toolbar`，SEARCH）。
+        // 834 = 833 + 1：搜索面板底部「搜索引擎」区显隐开关（`search_panel_show_engines`，SEARCH）。
+        const val EXPECTED_TOTAL_KEYS = 834
 
         val EXPECTED_COUNTS: Map<SettingsModule, Int> = mapOf(
             SettingsModule.EDGE_GESTURE to 86,
@@ -202,13 +206,13 @@ class SettingsModuleRegistryTest {
             SettingsModule.CLIPBOARD to 72,
             SettingsModule.DRAG_DROP to 19,
             SettingsModule.STASH to 6,
-            SettingsModule.SEARCH to 46,
+            SettingsModule.SEARCH to 50,
             SettingsModule.FREE_WINDOW to 24,
             SettingsModule.FREEZER to 6,
             SettingsModule.SHELL to 1,
             SettingsModule.ACTIVITY_SHORTCUTS to 3,
             SettingsModule.THEME_UI to 22,
-            SettingsModule.GENERAL to 59,
+            SettingsModule.GENERAL to 60,
         )
     }
 }

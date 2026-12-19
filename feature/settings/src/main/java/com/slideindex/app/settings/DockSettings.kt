@@ -2,6 +2,7 @@ package com.slideindex.app.settings
 
 import com.slideindex.app.gesture.GestureAction
 import com.slideindex.app.gesture.GestureActionType
+import com.slideindex.app.launcher.QuickLauncherItemCodec
 
 enum class DockEdge(val wireName: String) {
     BOTTOM("Bottom"),
@@ -34,8 +35,13 @@ data class DockPinnedItem(
     val label: String = "",
     val enabled: Boolean = true,
 ) {
-    fun toGestureAction(): GestureAction =
-        GestureAction.from(GestureActionType.fromId(actionTypeId), actionPayload)
+    fun toGestureAction(): GestureAction {
+        val type = GestureActionType.fromId(actionTypeId)
+        // Dock 的 actionPayload 与其它动作存储同口径（QuickLauncherItemCodec.encodeActionBody）：
+        // LaunchApp 的 cloneUserId 与启动形态都在正文后缀里；旧数据（裸包名）也由它兼容解析。
+        return QuickLauncherItemCodec.decodeActionBody(type, actionPayload)
+            ?: GestureAction.from(type, actionPayload)
+    }
 
     val actionType: GestureActionType
         get() = GestureActionType.fromId(actionTypeId)
@@ -62,6 +68,8 @@ data class DockConfig(
     val appLongPressMenuEnabled: Boolean = true,
     val showStatusBar: Boolean = true,
     val showToolbar: Boolean = true,
+    /** Dock 栏点击、拖动与长按的触感反馈；仍受全局「震动」总开关约束。 */
+    val dockHapticEnabled: Boolean = true,
 ) {
     val themeMode: DockThemeMode
         get() {

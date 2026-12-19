@@ -126,11 +126,26 @@ internal class QuickLauncherRenderer(
     fun draw(canvas: Canvas, drawToolbar: Boolean = true) {
         val panelRect = ctrl.quickLauncherPanelRect()
         if (panelRect.isEmpty) return
+        // 文件夹那一层不再参与本帧合成时必须主动清掉，否则上一帧的模糊区域会残留。
+        if (!ctrl.folderOpen && folderBlurActive) {
+            folderFrostedGlassDrawable.clear()
+            folderBlurActive = false
+        }
         syncThemeColors(OverlayPanelTheme.isDarkTheme(host.context))
         ctrl.quickLauncherPagination()
         host.panelGridSession().cellBounds.clear()
         host.panelContentRect().set(panelRect)
         drawQuickLauncherPanelChrome(canvas, panelRect)
+
+        val dragAnimator = ctrl.quickLauncherPanelController.dragAnimator
+        val isEditDragging = ctrl.quickLauncherPanelController.editMode &&
+            ctrl.quickLauncherPanelController.isDragging()
+        val isMergeLocked = ctrl.quickLauncherPanelController.dragMergeTargetGlobal() >= 0
+        dragAnimator.beginFrame(
+            pageIndex = ctrl.quickLauncherPageIndex,
+            isDragging = isEditDragging,
+            isMerging = isMergeLocked
+        )
 
         val dragOffset = ctrl.quickLauncherPageDragOffset
         val panelWidth = panelRect.width().coerceAtLeast(1f)
@@ -166,7 +181,9 @@ internal class QuickLauncherRenderer(
             }
         }
 
-        if (ctrl.quickLauncherPanelController.editMode && ctrl.quickLauncherPanelController.isDragging()) {
+        if (ctrl.quickLauncherPanelController.editMode &&
+            (ctrl.quickLauncherPanelController.isDragging() || dragAnimator.settlingItem != null)
+        ) {
             drawQuickLauncherEditDragFloater(canvas, panelRect)
         }
 
@@ -179,6 +196,14 @@ internal class QuickLauncherRenderer(
 
         if (ctrl.folderOpen) {
             drawQuickLauncherFolderOverlay(canvas, panelRect)
+            folderBlurActive = true
+        }
+
+        val mergeDwellActive = isEditDragging &&
+            ctrl.quickLauncherPanelController.dragMergeCandidateGlobal() >= 0 &&
+            ctrl.quickLauncherPanelController.dragMergeTargetGlobal() < 0
+        if (dragAnimator.hasActiveAnimations() || mergeDwellActive) {
+            host.postInvalidateOnAnimation()
         }
     }
 
@@ -405,6 +430,16 @@ internal class QuickLauncherRenderer(
 
     private val frostedGlassDrawable = LocalFrostedGlassDrawable { host.overlayView() }
 
+    /**
+     * 文件夹背景单独一张模糊 drawable。
+     *
+     * 面板和文件夹是同一帧里的两块不同矩形；一张 BackgroundBlurDrawable 只有一个 RenderNode /
+     * 一个矩形，复用会给面板画完后再被文件夹的 bounds 覆盖，导致文件夹有模糊、外层面板只剩
+     * 半透明底色。每层一张才能同时保留两处模糊。
+     */
+    private val folderFrostedGlassDrawable = LocalFrostedGlassDrawable { host.overlayView() }
+    private var folderBlurActive = false
+
     private fun drawQuickLauncherPanelChrome(canvas: Canvas, grid: RectF) {
         val spec = OverlayMaterialSpec.fromContext(host.context)
         val isDark = OverlayPanelTheme.isDarkTheme(host.context)
@@ -441,22 +476,23 @@ internal class QuickLauncherRenderer(
         val layoutSide = ctrl.quickLauncherLayoutSide()
         val pageSize = ctrl.quickLauncherPageSize().coerceAtLeast(1)
         val pageStart = pageIndex * pageSize
-        val fromGlobal = if (recordCells) ctrl.quickLauncherPanelController.dragSourceGlobal() else -1
-        val toGlobal = if (recordCells) ctrl.quickLauncherPanelController.dragDestinationGlobal() else -1
-        val mergeTargetGlobal = if (recordCells) ctrl.quickLauncherPanelController.dragMergeTargetGlobal() else -1
+        val panelController = ctrl.quickLauncherPanelController
+        val dragAnimator = panelController.dragAnimator
+        val editDragActive = panelController.editMode && panelController.isDragging()
+        val fromGlobal = if (editDragActive) panelController.dragSourceGlobal() else -1
+        val toGlobal = if (editDragActive) panelController.dragDestinationGlobal() else -1
+        val mergeTargetGlobal = if (editDragActive) panelController.dragMergeTargetGlobal() else -1
+        val mergeCandidateGlobal = if (editDragActive) panelController.dragMergeCandidateGlobal() else -1
+        val mergeProgress = if (editDragActive) panelController.dragMergeProgress() else 0f
         val itemCount = rootItems.size
         val mappingSize = pageStart + pageSize
-        val editDragActive = recordCells &&
-            ctrl.quickLauncherPanelController.editMode &&
-            fromGlobal >= 0 &&
-            toGlobal >= 0
-        val dragMapping = if (editDragActive) {
+        val dragMapping = if (editDragActive && fromGlobal >= 0 && toGlobal >= 0) {
             QuickLauncherGridLogic.displayMapping(
                 itemCount = itemCount,
                 dragFrom = fromGlobal,
                 dragSlotGlobal = toGlobal,
                 mappingSize = mappingSize,
-                mergeTargetGlobal = mergeTargetGlobal
+                mergeTargetGlobal = -1
             )
         } else {
             null
@@ -465,7 +501,7 @@ internal class QuickLauncherRenderer(
             if (layer >= 0) canvas.restoreToCount(layer)
             return
         }
-        val dragSourceIndex = if (recordCells) {
+        val dragSourceIndex = if (editDragActive) {
             quickLauncherDragLocalIndexOnPage(
                 globalIndex = fromGlobal,
                 pageStart = pageStart,
@@ -474,19 +510,30 @@ internal class QuickLauncherRenderer(
         } else {
             -1
         }
+        val settleSkipGlobal = if (recordCells && dragAnimator.settlingItem != null) {
+            dragAnimator.settleTargetGlobal
+        } else {
+            -1
+        }
+        val visibleOrigIndices = if (recordCells) HashSet<Int>(pageSize) else null
         val slotCount = pageSize
         fun drawCellAt(index: Int) {
             if (index !in 0 until slotCount) return
             val globalHere = pageStart + index
+            if (settleSkipGlobal >= 0 && globalHere == settleSkipGlobal) return
             val item: QuickLauncherItem
+            val origIndex: Int
             if (dragMapping != null) {
                 val showOrig = dragMapping.getOrNull(globalHere) ?: return
                 if (showOrig == fromGlobal) return
+                origIndex = showOrig
                 item = rootItems.getOrNull(showOrig) ?: return
             } else {
                 if (index !in entries.indices) return
+                origIndex = globalHere
                 item = entries[index]
             }
+            visibleOrigIndices?.add(origIndex)
             val col = index % m
             val row = index / m
             val visualCol = visualColumn(col, m, m, layoutSide)
@@ -494,25 +541,39 @@ internal class QuickLauncherRenderer(
             val topOffset = if (ctrl.quickLauncherHeaderHeight > 0f) ctrl.quickLauncherHeaderHeight else (ctrl.quickLauncherHeaderHeight + ctrl.quickLauncherGridPadding)
             val top = panelRect.top + topOffset + row * ctrl.quickLauncherCellHeight
             val cell = RectF(left, top, left + ctrl.quickLauncherCellWidth, top + ctrl.quickLauncherCellHeight)
-            val (offsetX, offsetY) = 0f to 0f
+            val (offsetX, offsetY) = if (recordCells) {
+                dragAnimator.resolveCellOffset(pageIndex, origIndex, left, top)
+            } else {
+                0f to 0f
+            }
             if (offsetX != 0f || offsetY != 0f) {
                 canvas.save()
                 canvas.translate(offsetX, offsetY)
             }
             if (recordCells) {
-                host.panelGridSession().cellBounds.add(item to cell)
+                val recordedCell = if (offsetX != 0f || offsetY != 0f) {
+                    RectF(cell.left + offsetX, cell.top + offsetY, cell.right + offsetX, cell.bottom + offsetY)
+                } else {
+                    cell
+                }
+                host.panelGridSession().cellBounds.add(item to recordedCell)
             }
-            val isMergeTarget = recordCells && mergeTargetGlobal >= 0 && globalHere == mergeTargetGlobal
-            if (isMergeTarget) {
-                val corner = host.dp(12f)
-                cellHighlightPaint.style = Paint.Style.FILL
-                cellHighlightPaint.color = Color.argb(80, 100, 160, 255)
-                canvas.drawRoundRect(cell, corner, corner, cellHighlightPaint)
-                cellHighlightPaint.style = Paint.Style.STROKE
-                cellHighlightPaint.strokeWidth = host.dp(2f)
-                cellHighlightPaint.color = Color.argb(230, 100, 180, 255)
-                canvas.drawRoundRect(cell, corner, corner, cellHighlightPaint)
-                cellHighlightPaint.style = Paint.Style.FILL
+            val isMergeConfirmed = recordCells && mergeTargetGlobal >= 0 && origIndex == mergeTargetGlobal
+            val isMergeCandidate = recordCells && !isMergeConfirmed &&
+                mergeCandidateGlobal >= 0 && origIndex == mergeCandidateGlobal && mergeProgress > 0f
+            val previewScale = when {
+                isMergeConfirmed && item.type != QuickLauncherItemType.FOLDER -> 0.86f
+                isMergeCandidate && item.type != QuickLauncherItemType.FOLDER -> 1f - 0.08f * mergeProgress
+                else -> 1f
+            }
+            if (isMergeConfirmed || isMergeCandidate) {
+                drawFolderMergePreview(
+                    canvas = canvas,
+                    cell = cell,
+                    isExistingFolder = item.type == QuickLauncherItemType.FOLDER,
+                    confirmed = isMergeConfirmed,
+                    progress = if (isMergeConfirmed) 1f else mergeProgress
+                )
             }
             drawGridCell(
                 canvas,
@@ -522,13 +583,17 @@ internal class QuickLauncherRenderer(
                 iconProvider = { quickLauncherItemIcon(item) },
                 showShortcutBadge = item.showsShortcutBadge(),
                 showShellCommandBadge = item.showsShellCommandBadge(host.settings().shellCommands),
-            showMacroBadge = item.showsMacroBadge(),
-            isClone = item.isCloneTarget(host.context),
+                showMacroBadge = item.showsMacroBadge(),
+                isClone = item.isCloneTarget(host.context),
                 longPressArmed = recordCells &&
                     index == host.panelGridSession().highlightedIndex &&
                     ctrl.quickLauncherLongPressArmed,
-                iconSize = quickLauncherGridIconSize,
-                iconTopInset = quickLauncherGridIconTopInset,
+                iconSize = quickLauncherGridIconSize * previewScale,
+                iconTopInset = if (quickLauncherDisplay.showLabels) {
+                    quickLauncherGridIconTopInset + (quickLauncherGridIconSize * (1f - previewScale)) / 2f
+                } else {
+                    quickLauncherGridIconTopInset
+                },
                 iconLabelGap = quickLauncherGridIconLabelGap,
                 labelMaxWidth = ctrl.quickLauncherCellWidth - gridCellInset * 2
             )
@@ -544,9 +609,59 @@ internal class QuickLauncherRenderer(
         if (dragSourceIndex in 0 until slotCount) {
             drawCellAt(dragSourceIndex)
         }
+        if (visibleOrigIndices != null) {
+            dragAnimator.pruneMissingIndices(visibleOrigIndices)
+        }
         if (layer >= 0) {
             canvas.restoreToCount(layer)
         }
+    }
+
+    private fun drawFolderMergePreview(
+        canvas: Canvas,
+        cell: RectF,
+        isExistingFolder: Boolean,
+        confirmed: Boolean,
+        progress: Float
+    ) {
+        val iconSize = quickLauncherGridIconSize
+        val iconTop = if (quickLauncherDisplay.showLabels) {
+            cell.top + quickLauncherGridIconTopInset
+        } else {
+            cell.top + (cell.height() - iconSize) / 2f
+        }
+        val iconCenterX = cell.centerX()
+        val iconCenterY = iconTop + iconSize / 2f
+        val baseHalf = iconSize / 2f + host.dp(5f)
+        val scale = when {
+            confirmed && isExistingFolder -> 1.10f
+            confirmed -> 1.04f
+            else -> 0.88f + 0.14f * progress
+        }
+        val half = baseHalf * scale
+        val previewRect = RectF(
+            iconCenterX - half,
+            iconCenterY - half,
+            iconCenterX + half,
+            iconCenterY + half
+        )
+        val corner = host.dp(14f) * scale
+        val fillAlpha = if (confirmed) 105 else (42 + 53 * progress).toInt()
+        val strokeAlpha = if (confirmed) 240 else (120 + 110 * progress).toInt()
+
+        cellHighlightPaint.style = Paint.Style.FILL
+        cellHighlightPaint.color = if (isExistingFolder) {
+            Color.argb(fillAlpha, 110, 175, 255)
+        } else {
+            Color.argb(fillAlpha, 210, 225, 255)
+        }
+        canvas.drawRoundRect(previewRect, corner, corner, cellHighlightPaint)
+
+        cellHighlightPaint.style = Paint.Style.STROKE
+        cellHighlightPaint.strokeWidth = host.dp(if (confirmed) 2.2f else 1.5f)
+        cellHighlightPaint.color = Color.argb(strokeAlpha, 100, 180, 255)
+        canvas.drawRoundRect(previewRect, corner, corner, cellHighlightPaint)
+        cellHighlightPaint.style = Paint.Style.FILL
     }
 
     private fun quickLauncherDragLocalIndexOnPage(
@@ -560,32 +675,95 @@ internal class QuickLauncherRenderer(
     }
 
     private fun drawQuickLauncherEditDragFloater(canvas: Canvas, panelRect: RectF) {
-        val globalFrom = ctrl.quickLauncherPanelController.dragSourceGlobal()
-        val item = ctrl.quickLauncherRootItems().getOrNull(globalFrom) ?: return
-        val cx = ctrl.quickLauncherPanelController.dragPointerX()
-        val cy = ctrl.quickLauncherPanelController.dragPointerY()
-        val isMerging = ctrl.quickLauncherPanelController.dragMergeTargetGlobal() >= 0
-        val scale = if (isMerging) 0.90f else 1.10f
+        val panelController = ctrl.quickLauncherPanelController
+        val dragAnimator = panelController.dragAnimator
+        val settlingItem = dragAnimator.settlingItem
+
+        val item: QuickLauncherItem
+        val cx: Float
+        val cy: Float
+        val scale: Float
+        val shadowAlphaFactor: Float
+
+        if (settlingItem != null && !panelController.isDragging()) {
+            val pageSize = ctrl.quickLauncherPageSize().coerceAtLeast(1)
+            val targetGlobal = dragAnimator.settleTargetGlobal
+            val localIndex = (targetGlobal - dragAnimator.settleTargetPage * pageSize)
+                .coerceIn(0, pageSize - 1)
+            val m = ctrl.quickLauncherColumnsPerPage().coerceAtLeast(1)
+            val visualCol = visualColumn(localIndex % m, m, m, ctrl.quickLauncherLayoutSide())
+            val row = localIndex / m
+            val topOffset = if (ctrl.quickLauncherHeaderHeight > 0f) {
+                ctrl.quickLauncherHeaderHeight
+            } else {
+                ctrl.quickLauncherHeaderHeight + ctrl.quickLauncherGridPadding
+            }
+            val targetCx = panelRect.left + ctrl.quickLauncherGridPadding +
+                visualCol * ctrl.quickLauncherCellWidth + ctrl.quickLauncherCellWidth / 2f +
+                ctrl.quickLauncherPageDragOffset
+            val targetCy = panelRect.top + topOffset +
+                row * ctrl.quickLauncherCellHeight + ctrl.quickLauncherCellHeight / 2f
+            val (sx, sy, sScale) = dragAnimator.settleCurrentPosition(targetCx, targetCy)
+            item = settlingItem
+            cx = sx
+            cy = sy
+            scale = sScale
+            shadowAlphaFactor = (1f - dragAnimator.settleProgress).coerceIn(0f, 1f)
+        } else {
+            val globalFrom = panelController.dragSourceGlobal()
+            item = ctrl.quickLauncherRootItems().getOrNull(globalFrom) ?: return
+            var pointerX = panelController.dragPointerX()
+            var pointerY = panelController.dragPointerY()
+            val mergeTarget = panelController.dragMergeTargetGlobal()
+            if (mergeTarget >= 0) {
+                val pageSize = ctrl.quickLauncherPageSize().coerceAtLeast(1)
+                val pageStart = ctrl.quickLauncherPageIndex * pageSize
+                val localIdx = mergeTarget - pageStart
+                if (localIdx in 0 until pageSize) {
+                    val m = ctrl.quickLauncherColumnsPerPage().coerceAtLeast(1)
+                    val visualCol = visualColumn(localIdx % m, m, m, ctrl.quickLauncherLayoutSide())
+                    val row = localIdx / m
+                    val topOffset = if (ctrl.quickLauncherHeaderHeight > 0f) {
+                        ctrl.quickLauncherHeaderHeight
+                    } else {
+                        ctrl.quickLauncherHeaderHeight + ctrl.quickLauncherGridPadding
+                    }
+                    val targetCx = panelRect.left + ctrl.quickLauncherGridPadding +
+                        visualCol * ctrl.quickLauncherCellWidth + ctrl.quickLauncherCellWidth / 2f
+                    val targetCy = panelRect.top + topOffset +
+                        row * ctrl.quickLauncherCellHeight + ctrl.quickLauncherCellHeight / 2f
+                    pointerX += (targetCx - pointerX) * 0.25f
+                    pointerY += (targetCy - pointerY) * 0.25f
+                }
+            }
+            cx = pointerX
+            cy = pointerY
+            scale = dragAnimator.floaterScale
+            shadowAlphaFactor = dragAnimator.floaterLiftProgress
+        }
+
         val halfW = (ctrl.quickLauncherCellWidth * scale) / 2f
         val halfH = (ctrl.quickLauncherCellHeight * scale) / 2f
         val cell = RectF(cx - halfW, cy - halfH, cx + halfW, cy + halfH)
 
-        val shadowBlur = host.dp(6f)
+        val shadowBlur = host.dp(6f) * shadowAlphaFactor
         val shadowLayers = 3
-        val shadowAlpha = 50
+        val shadowAlpha = (50 * shadowAlphaFactor).toInt()
         val shadowRect = RectF()
-        for (layer in shadowLayers downTo 1) {
-            val fraction = layer / shadowLayers.toFloat()
-            val spread = shadowBlur * fraction
-            val alpha = (shadowAlpha * fraction * fraction / shadowLayers).toInt().coerceIn(1, 255)
-            cellHighlightPaint.color = Color.argb(alpha, 0, 0, 0)
-            shadowRect.set(
-                cell.left - spread,
-                cell.top - spread + host.dp(3f),
-                cell.right + spread,
-                cell.bottom + spread + host.dp(3f)
-            )
-            canvas.drawRoundRect(shadowRect, host.dp(14f), host.dp(14f), cellHighlightPaint)
+        if (shadowAlpha > 0) {
+            for (layer in shadowLayers downTo 1) {
+                val fraction = layer / shadowLayers.toFloat()
+                val spread = shadowBlur * fraction
+                val alpha = (shadowAlpha * fraction * fraction / shadowLayers).toInt().coerceIn(1, 255)
+                cellHighlightPaint.color = Color.argb(alpha, 0, 0, 0)
+                shadowRect.set(
+                    cell.left - spread,
+                    cell.top - spread + host.dp(3f),
+                    cell.right + spread,
+                    cell.bottom + spread + host.dp(3f)
+                )
+                canvas.drawRoundRect(shadowRect, host.dp(14f), host.dp(14f), cellHighlightPaint)
+            }
         }
 
         drawGridCell(
@@ -804,7 +982,7 @@ internal class QuickLauncherRenderer(
         val folderCorner = host.dp(20f)
         val spec = OverlayMaterialSpec.fromContext(host.context)
         val isDark = OverlayPanelTheme.isDarkTheme(host.context)
-        val blurDrawn = frostedGlassDrawable.draw(
+        val blurDrawn = folderFrostedGlassDrawable.draw(
             canvas = canvas,
             bounds = ctrl.folderRect,
             spec = spec,
@@ -824,7 +1002,6 @@ internal class QuickLauncherRenderer(
 
         val title = folder.label.ifBlank { localizedContext().getString(R.string.quick_launcher_item_folder) }
         folderTitlePaint.textSize = host.sp(14f)
-        folderTitlePaint.color = Color.WHITE
         val titleX = folderLeft + host.dp(14f)
         val titleY = folderTop + host.dp(28f)
         canvas.drawText(title, titleX, titleY, folderTitlePaint)

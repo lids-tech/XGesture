@@ -26,6 +26,7 @@
     <string name="action_group_ctrl_input">Ввод и плавающий шар</string>
     <string name="action_group_cap_capture">Снимки и запись</string>
     <string name="action_group_cap_ocr">Распознавание и перевод</string>
+    <string name="action_group_cap_scan">Сканирование и коды оплаты</string>
     <string name="action_group_cap_assistant">Ассистент и голос</string>
     <string name="action_group_adv_exec">Выполнение и композиция</string>
     <string name="action_group_adv_system">Указатель и инструменты</string>
@@ -987,12 +988,15 @@
     <string name="search_app_settings_alias_summary">Псевдоним: %1$s</string>
     <string name="search_app_settings_hidden_summary">Скрыто из поиска</string>
     <string name="search_app_settings_hide">Скрыть</string>
+    <string name="search_app_settings_opens_config">Открыть настройки</string>
+    <string name="search_app_settings_opens_config_tag">Открыть настройки</string>
     <string name="search_app_settings_show">Показать</string>
     <string name="search_app_settings_empty">Нет подходящих приложений</string>
     <string name="search_app_settings_search_label">Поиск приложений</string>
     <string name="search_app_settings_only_hidden">Только скрытые</string>
     <string name="search_app_settings_filter_all">Все</string>
     <string name="search_app_settings_filter_hidden">Скрытые %1$d</string>
+    <string name="search_app_settings_filter_config">Настройка и правка %1$d</string>
     <string name="search_app_settings_hidden_tag">Скрыто</string>
     <string name="search_app_settings_restore_all">Восстановить все скрытые (%1$d)</string>
     <string name="search_panel_settings_search_desc">Поиск системных настроек с открытием (сначала системный индекс; затем манифест «Настроек»)</string>
@@ -2123,6 +2127,12 @@
     <string name="gesture_action_alipay_pay_code_desc">Открыть код оплаты Alipay (оплата на месте) напрямую</string>
     <string name="gesture_action_alipay_scan">Сканер Alipay</string>
     <string name="gesture_action_alipay_scan_desc">Открыть экран сканирования Alipay напрямую</string>
+    <string name="gesture_action_qr_scan">Системный сканер QR</string>
+    <string name="gesture_action_qr_scan_desc">Открыть системный или фирменный сканер QR-кодов</string>
+    <string name="gesture_action_qr_scan_unavailable">На этом устройстве нет доступного сканера QR</string>
+    <string name="gesture_action_quick_share">Быстрая отправка</string>
+    <string name="gesture_action_quick_share_desc">Открыть быструю отправку для приёма файлов (содержимое не отправляется)</string>
+    <string name="gesture_action_quick_share_unavailable">Не найдено приложение быстрой отправки или обмена поблизости</string>
     <string name="pay_qr_app_wechat">WeChat</string>
     <string name="pay_qr_app_alipay">Alipay</string>
     <string name="pay_qr_app_missing">%1$s не установлен</string>
@@ -2420,6 +2430,8 @@
     <string name="haptic_slot_app_desc">Отклик при движении по иконкам приложений</string>
     <string name="haptic_action_confirm_title">Виброотклик общего подтверждения</string>
     <string name="haptic_action_confirm_desc">Отклик при сохранении, копировании, удалении и нажатиях в меню</string>
+    <string name="haptic_dock_title">Вибрация Dock</string>
+    <string name="haptic_dock_desc">Тактильная связь при нажатии, перетаскивании и долгом нажатии на Dock</string>
     <string name="haptic_settings_title">Вибрация</string>
     <string name="haptic_settings_desc">Тактильная связь для жестов, выбора и подтверждения</string>
     <string name="haptic_group_gesture">Во время жеста</string>
@@ -3092,7 +3104,7 @@
     <string name="gesture_action_clipboard_pick_desc">Прочитать системный буфер обмена и открыть панель выделения текста</string>
     <string name="gesture_action_clipboard_pick_permission">Требуется включённый XGesture</string>
     <string name="gesture_action_clipboard_paste">Вставить</string>
-    <string name="gesture_action_clipboard_paste_desc">Вставить последнюю запись из истории буфера обмена; нажмите на поле, если показано несколько</string>
+    <string name="gesture_action_clipboard_paste_desc">Вставить текущее содержимое системного буфера обмена; нажмите на поле, если показано несколько</string>
     <string name="clipboard_paste_pick_content_desc">Нажмите на поле ввода, в которое хотите вставить</string>
     <string name="gesture_action_clipboard_paste_permission">Требуется служба специальных возможностей</string>
     <string name="gesture_action_toggle_dnd">Переключить «Не беспокоить»</string>
@@ -4214,6 +4226,7 @@
     <string name="search_panel_list_order_top_down">Сверху вниз</string>
     <string name="search_panel_list_order_bottom_up">Снизу вверх</string>
     <string name="search_panel_app_display_style_title">Стиль отображения приложений</string>
+    <string name="search_panel_library_display_style_title">Стиль отображения действий</string>
     <string name="search_panel_app_display_style_icons">Значки</string>
     <string name="search_panel_app_display_style_list">Список</string>
     <string name="search_panel_expand_more_apps">Показать больше приложений</string>
@@ -4227,6 +4240,8 @@
     <string name="search_panel_input_behavior_clear">Очистить текст</string>
     <string name="search_panel_input_behavior_keep">Сохранить текст</string>
     <string name="search_panel_enter_action_title">Действие клавиши Enter</string>
+    <string name="search_panel_select_all_toolbar_title">Показывать панель при автовыделении всего текста</string>
+    <string name="search_panel_select_all_toolbar_desc">Показывать панель редактирования, когда текст автоматически выделяется при открытии; ручное выделение не затрагивается</string>
     <string name="search_panel_enter_action_engine_subtitle">Используется: %1$s</string>
     <string name="search_panel_enter_action_search_engine">Поисковая система (по умолчанию)</string>
     <string name="search_panel_enter_action_first_candidate">Запустить первого кандидата</string>
@@ -4282,12 +4297,17 @@
     <string name="search_panel_card_contacts">Контакты</string>
     <string name="search_panel_card_files">Файлы</string>
     <string name="search_panel_card_settings">Системные настройки</string>
+    <string name="search_panel_card_library">Действия и компоненты</string>
+    <string name="search_panel_library_opens_config">Открыть настройки</string>
     <string name="search_panel_card_shortcuts">Ярлыки приложений</string>
     <string name="search_panel_card_clipboard">Буфер обмена</string>
     <string name="search_panel_clipboard_image_entry">Изображение</string>
     <string name="search_panel_section_shortcuts">Ярлыки приложений</string>
     <string name="search_panel_section_clipboard">Буфер обмена</string>
+    <string name="search_panel_section_library">Действия и компоненты</string>
     <string name="search_panel_shortcut_search_desc">Поиск ярлыков, опубликованных установленными приложениями</string>
+    <string name="search_panel_library_search_title">Действия и компоненты</string>
+    <string name="search_panel_library_search_desc">Поиск встроенных действий, составных действий и макросов жестов</string>
     <string name="search_panel_clipboard_search_desc">Поиск текста, ссылок и изображений, записанных в истории буфера обмена</string>
     <string name="search_panel_shortcut_index_title">Индекс ярлыков</string>
     <string name="search_panel_shortcut_index_refresh">Повторно сканировать ярлыки</string>
@@ -4452,17 +4472,15 @@
     <string name="stash_search_empty">Нет подходящих идей</string>
     <string name="panel_close">Закрыть</string>
     <string name="stash_count_today">Элементов: %1$d · сегодня: %2$d</string>
-    <string name="stash_clipboard_entry_title">Боковая панель</string>
+    <string name="stash_clipboard_entry_title">Боковая панель · Буфер обмена</string>
     <string name="stash_clipboard_entry_summary">%1$s · %2$s</string>
     <string name="stash_clipboard_entry_summary_clipboard_off">Мониторинг выключен</string>
-    <string name="stash_clipboard_settings_title">Боковая панель</string>
-    <string name="stash_clipboard_section_clipboard">Буфер обмена</string>
+    <string name="stash_clipboard_settings_title">Боковая панель · Буфер обмена</string>
     <string name="stash_clipboard_section_history">История буфера обмена</string>
     <string name="stash_clipboard_section_stash">Идеи</string>
     <string name="stash_clipboard_index_nav_section">Буфер обмена и боковая панель</string>
     <string name="stash_clipboard_index_stash_panel_desc">Краевой маркер и другое</string>
     <string name="stash_clipboard_index_clipboard_float_desc">Стиль, действие нажатия, чёрный список и другое</string>
-    <string name="clipboard_history_settings_desc">История буфера обмена, скриншоты и фоновый мониторинг</string>
     <string name="stash_panel_settings_desc">Настройки краевого маркера, внешнего вида и расположения</string>
     <string name="clipboard_float_settings_desc">Внешний вид и взаимодействие плавающего окна буфера обмена; настройки ниже также применяются при открытии через жесты.</string>
     <string name="stash_panel_section_appearance">Боковая панель</string>
@@ -4470,7 +4488,7 @@
     <string name="stash_panel_blur_mode_desc">Режим размытия боковой панели (заметки / буфер обмена)</string>
     <string name="overlay_blur_enabled">Размытие панели</string>
     <string name="overlay_blur_enabled_desc">Матовое стекло за плавающими панелями. Отключите для сплошных панелей: системное межоконное размытие и размытие внутри панели отключаются. Размытие обоев не затрагивается</string>
-    <string name="clipboard_background_monitoring_section">Фоновый мониторинг</string>
+    <string name="clipboard_background_monitoring_section">Мониторинг и предпросмотр</string>
     <string name="clipboard_background_monitoring_title">Фоновый мониторинг буфера обмена</string>
     <string name="clipboard_background_monitoring_desc">Автоматически записывать копирования из других приложений (через привилегированный слушатель Shizuku/Root)</string>
     <string name="clipboard_overlay_enabled_title">Плавающий предпросмотр копирования</string>
@@ -4504,7 +4522,6 @@
     <string name="clipboard_background_monitoring_mode_title">Режим мониторинга</string>
     <string name="clipboard_monitoring_mode_follow_privilege">Следовать режиму привилегий (рекомендуется)</string>
     <string name="clipboard_monitoring_mode_follow_privilege_desc">Следует привилегированному выполнению; сейчас %1$s</string>
-    <string name="clipboard_screenshot_monitoring_section">Мониторинг скриншотов</string>
     <string name="clipboard_screenshot_monitoring_title">Скриншоты в историю буфера обмена</string>
     <string name="clipboard_screenshot_monitoring_desc">Отслеживать скриншоты, сохраняемые в галерею системой и другими приложениями, и автоматически добавлять их в историю буфера обмена (требуется доступ к фото)</string>
     <string name="clipboard_media_read_status_title">Доступ к медиатеке</string>
@@ -5752,6 +5769,8 @@
 <string name="expand_panel_blur_mode_title">Размытие выдвижной панели</string>
 <string name="fv_icon_shape_original">Исходная адаптивная форма</string>
 <string name="global_icon_shape_desc">Задаёт общую форму значков для семи панелей запуска. По умолчанию используется скруглённый квадрат, форму можно изменить для каждой панели</string>
+    <string name="global_icon_fill_scale_title">Масштаб значков</string>
+    <string name="global_icon_fill_scale_desc">Только для круглой формы: больше 100% выводит прямые края за круг, меньше 100% полностью вписывает их. По умолчанию 110%</string>
 <string name="global_icon_shape_title">Общая форма значков</string>
 <string name="icon_shape_follow_global">Как в общих настройках</string>
 <string name="overlay_advanced_shimmer_desc">Позволяет отдельно настроить блики по краям, радиальный и вертикальный блеск</string>
@@ -6015,8 +6034,6 @@
     <string name="clipboard_card_type_text">Текст</string>
     <string name="clipboard_card_unavailable">История буфера отключена</string>
     <string name="clipboard_card_yesterday">Вчера</string>
-    <string name="clipboard_float_master_desc">Главный переключатель плавающего буфера обмена. При выключении его нельзя открыть ни с клавиатуры, ни жестами.</string>
-    <string name="clipboard_float_master_title">Включить плавающий буфер обмена</string>
     <string name="float_ball_gesture_app_row_summary">Свои жесты; не следует глобальным</string>
     <string name="float_ball_gesture_app_scope_hint">Редактирование жестов плавающего шара для «%1$s». У приложения свои жесты вместо глобальных.</string>
     <string name="float_ball_gesture_app_section">Для приложений</string>
@@ -6808,6 +6825,7 @@ RAM</string>
     <string name="screen_draw_toolbar_option_radius">Радиус</string>
     <string name="screen_draw_toolbar_option_size">Размер</string>
     <string name="screen_draw_toolbar_option_width">Толщина</string>
+    <string name="screen_draw_shape_fill">Заливка</string>
     <string name="screen_draw_toolbar_restore">Вернуться к рисованию</string>
     <string name="search_engine_import_action_count">Импортировать %1$d</string>
     <string name="search_engine_import_action_empty">Выберите элементы для импорта</string>
@@ -6967,7 +6985,7 @@ RAM</string>
     <string name="fv_ring_launcher_search_offset_x_title">Расстояние от края</string>
     <string name="fv_ring_launcher_search_offset_y_title">Положение по вертикали</string>
     <string name="fv_ring_launcher_search_size_title">Размер кнопок</string>
-    <string name="ring_launcher_search_model_missing">Модель рукописного ввода не загружена — скачайте её в разделе Расширения → Среды выполнения</string>
+    <string name="ring_launcher_search_model_missing">Модель рукописного ввода не загружена — скачайте её в настройках кольцевого лаунчера</string>
     <string name="fv_ring_launcher_search_side_title">Положение</string>
 
     <string name="gesture_action_toggle_dock">Свернуть Dock</string>
@@ -7046,4 +7064,5 @@ RAM</string>
     <string name="dock_toolbar_media">Медиа</string>
     <string name="dock_media_empty">Нет активного медиа</string>
     <string name="dock_media_playing_fallback">Воспроизведение медиа</string>
+    <string name="search_panel_show_engines">Поисковые системы</string>
 </resources>

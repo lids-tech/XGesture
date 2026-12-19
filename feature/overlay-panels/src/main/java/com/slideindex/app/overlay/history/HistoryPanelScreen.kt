@@ -2370,6 +2370,9 @@ private fun HistoryStashTabBody(
             val isTodoTagTab = com.slideindex.app.stash.StashMetaRepository.TODO_TAG_NAME in selectedTags
             // 时间轴槽：分组表头 + 条目平铺成同一条 Lazy 列表（见 HistoryTimelineGrouping.kt）。
             val timelineRows = remember(filteredEntries) { buildHistoryTimelineRows(filteredEntries) }
+            // 竖线 / 卡片起点的几何按当前语言三个分组名的宽度算；分组名能贴 16dp 左缘时，
+            // 竖线和卡片也一起左移，把槽里省出的宽度让给卡片。
+            val timelineGeometry = rememberHistoryTimelineGeometry()
             Column(modifier = Modifier.fillMaxSize()) {
             if (selectionActive) {
                 Row(
@@ -2429,6 +2432,7 @@ private fun HistoryStashTabBody(
                 ),
                 // 行间距必须为 0：竖线是逐行画的，用 verticalArrangement 留缝会让线断口。
                 // 间距改由行内的 padding 提供（分组表头 18dp / 条目 10dp，照设计稿）。
+                // 整条轨道从首行一直连续到末行：分组表头也从行顶起画，全列表共用同一档透明度。
             ) {
                 itemsIndexed(timelineRows, key = { _, row -> row.key }) { index, row ->
                     // 首屏错开淡入：只在这段时间里给前若干行加延迟（第 0 行也延一拍，
@@ -2441,7 +2445,7 @@ private fun HistoryStashTabBody(
                     when (row) {
                         is HistoryTimelineRow.GroupHeader -> HistoryTimelineGroupHeader(
                             group = row.group,
-                            lineAlpha = row.lineAlpha,
+                            geometry = timelineGeometry,
                             staggerDelayMs = staggerDelay,
                         )
                         is HistoryTimelineRow.Entry -> {
@@ -2460,7 +2464,7 @@ private fun HistoryStashTabBody(
                             HistoryTimelineEntryRow(
                                 entry = entry,
                                 group = row.group,
-                                lineAlpha = row.lineAlpha,
+                                geometry = timelineGeometry,
                                 staggerDelayMs = staggerDelay,
                                 reminderAtMs = reminder?.atMs,
                                 reminderOverdue = reminder?.overdue == true,

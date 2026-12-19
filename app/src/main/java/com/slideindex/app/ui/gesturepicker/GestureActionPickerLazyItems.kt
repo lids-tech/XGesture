@@ -54,6 +54,7 @@ import com.slideindex.app.ui.toRingerMode
 import com.slideindex.app.ui.picker.FilteredShortcutCatalog
 import com.slideindex.app.ui.picker.GestureActionCatalog
 import com.slideindex.app.ui.picker.GestureActionCatalogScope
+import com.slideindex.app.ui.picker.needsConfigOnBind
 import com.slideindex.app.ui.picker.APP_PICKER_GRID_COLUMNS
 import com.slideindex.app.ui.picker.appPickerGridItems
 import com.slideindex.app.ui.picker.activityShortcutPickerRadioSection
@@ -90,21 +91,10 @@ internal fun calculateActionGridColumns(availableWidth: Dp): Int {
  * 这个动作"选完还有参数要配"吗？
  *
  * 有参数的在格子上打一个小角标，点它进详情页（或先弹二级选择框，如「运行宏」挑宏）；
- * 没有的直接选中退出。新增带配置页 / 二级选择器的动作类型时，把类型加进这里。
+ * 没有的直接选中退出。清单在 [needsConfigOnBind] 一处维护。
+ * 这里只表示「选择时还有第二步」；动作库内置动作页的蓝点还包含独立设置页 / 详情页内联设置。
  */
-internal fun actionHasDetailParams(type: GestureActionType): Boolean = when (type) {
-    GestureActionType.QUICK_LAUNCHER,
-    GestureActionType.QUICK_WHEEL,
-    GestureActionType.WIDGET_POPUP_OVERLAY,
-    GestureActionType.EXECUTE_SHELL_COMMAND,
-    GestureActionType.OPEN_LINK,
-    GestureActionType.SIMULATE_KEY_EVENT,
-    // 「运行宏」不是详情页而是一个二级弹窗（MacroPickDialog / MacroPickOverlay），
-    // 但语义一样：点下去还没完，得先挑一条宏 —— 所以同样打点，别让它看起来像"一下就选中"的动作。
-    GestureActionType.RUN_MACRO,
-    -> true
-    else -> false
-}
+internal fun actionHasDetailParams(type: GestureActionType): Boolean = type.needsConfigOnBind
 
 /**
  * 动作网格单元项：排布于分类大卡片内部，平时透明与大卡片融为一体，
@@ -385,6 +375,7 @@ fun LazyListScope.actionPickerActionItems(
                     ) {
                     rowActions.forEach { action ->
                         val context = LocalContext.current
+                        val requestCursor = com.slideindex.app.textediting.rememberCursorMovementPicker()
                         // 「微件组件」已按内置组件展开成多格：同一 type 下还要比 componentType，
                         // 否则绑了「通知聚合」时「热点资讯」那格也会显示已选中。
                         val selected = when {
@@ -413,7 +404,9 @@ fun LazyListScope.actionPickerActionItems(
                         } else {
                             bound ?: action
                         }
-                        val cellLabel = if (selected && bound != null) {
+                        val cellLabel = if (action is GestureAction.MoveCursor && !selected) {
+                            stringResource(R.string.action_move_cursor)
+                        } else if (selected && bound != null) {
                             gestureActionLabel(bound)
                         } else {
                             gestureActionLabel(action)
@@ -447,6 +440,7 @@ fun LazyListScope.actionPickerActionItems(
                                 onClick = {
                                     requestPermissionForAdjustAction(context, action)
                                     when {
+                                        action.type == GestureActionType.MOVE_CURSOR -> requestCursor(onSelect)
                                         action.type == GestureActionType.OPEN_LINK -> onOpenOpenLink()
                                         action.type == GestureActionType.EXECUTE_SHELL_COMMAND ->
                                             onOpenExecuteShellCommand()
@@ -462,6 +456,7 @@ fun LazyListScope.actionPickerActionItems(
                                     }
                                 },
                                 modifier = Modifier.weight(1f),
+                                label = cellLabel,
                                 highlightPulse = cellPulse,
                             )
                         }

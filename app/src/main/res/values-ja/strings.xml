@@ -25,6 +25,7 @@
     <string name="action_group_ctrl_input">入力とフロートボール</string>
     <string name="action_group_cap_capture">キャプチャと録画</string>
     <string name="action_group_cap_ocr">認識と翻訳</string>
+    <string name="action_group_cap_scan">スキャンと支払いコード</string>
     <string name="action_group_cap_assistant">アシスタントと音声</string>
     <string name="action_group_adv_exec">実行とオーケストレーション</string>
     <string name="action_group_adv_system">ポインタとツール</string>
@@ -718,6 +719,8 @@
     <string name="haptic_slot_app_desc">アプリ一覧のアイコンをなぞった時の触覚</string>
     <string name="haptic_action_confirm_title">一般確認の触覚</string>
     <string name="haptic_action_confirm_desc">保存・コピー・削除・メニュー操作時の触覚</string>
+    <string name="haptic_dock_title">Dock バーの触覚</string>
+    <string name="haptic_dock_desc">Dock バーのタップ・ドラッグ・長押し時の触覚フィードバック</string>
     <string name="haptic_settings_title">触覚</string>
     <string name="haptic_settings_desc">ジェスチャー・選択・確認の触覚フィードバック</string>
     <string name="haptic_group_gesture">ジェスチャー中</string>
@@ -1263,6 +1266,12 @@
     <string name="gesture_action_alipay_pay_code_desc">Alipay の支払いコード（オンサイト決済）を直接開きます</string>
     <string name="gesture_action_alipay_scan">Alipay スキャン</string>
     <string name="gesture_action_alipay_scan_desc">Alipay のスキャン画面を直接開きます</string>
+    <string name="gesture_action_qr_scan">システム QR スキャナー</string>
+    <string name="gesture_action_qr_scan_desc">システムまたはメーカーの QR コードスキャナーを開く</string>
+    <string name="gesture_action_qr_scan_unavailable">このデバイスで利用できる QR スキャナーがありません</string>
+    <string name="gesture_action_quick_share">クイック共有</string>
+    <string name="gesture_action_quick_share_desc">ファイルを受信できる状態でクイック共有を開く（内容は送信されません）</string>
+    <string name="gesture_action_quick_share_unavailable">クイック共有または近距離共有アプリが見つかりません</string>
     <string name="pay_qr_app_wechat">WeChat</string>
     <string name="pay_qr_app_alipay">Alipay</string>
     <string name="pay_qr_app_missing">%1$s がインストールされていません</string>
@@ -1701,7 +1710,7 @@
     <string name="quick_menu_unit_tib">テビバイト</string>
     <string name="gesture_action_widget_popup_overlay">ウィジェットポップアップ</string>
     <string name="gesture_action_widget_popup_overlay_permission">XGesture の有効化が必要です</string>
-    <string name="gesture_action_stash_panel">サイドパネル</string>
+    <string name="gesture_action_stash_panel">サイドバー</string>
     <string name="gesture_action_stash_panel_permission">XGesture の有効化が必要です</string>
     <string name="gesture_action_clipboard_panel">クリップボードを開く</string>
     <string name="gesture_action_clipboard_panel_permission">XGesture の有効化が必要です</string>
@@ -2616,12 +2625,15 @@
     <string name="search_app_settings_alias_summary">別名：%1$s</string>
     <string name="search_app_settings_hidden_summary">検索から非表示</string>
     <string name="search_app_settings_hide">非表示</string>
+    <string name="search_app_settings_opens_config">設定を開く</string>
+    <string name="search_app_settings_opens_config_tag">設定を開く</string>
     <string name="search_app_settings_show">再表示</string>
     <string name="search_app_settings_empty">一致するアプリがありません</string>
     <string name="search_app_settings_search_label">アプリを検索</string>
     <string name="search_app_settings_only_hidden">非表示のみ</string>
     <string name="search_app_settings_filter_all">すべて</string>
     <string name="search_app_settings_filter_hidden">非表示 %1$d</string>
+    <string name="search_app_settings_filter_config">設定と編集 %1$d</string>
     <string name="search_app_settings_hidden_tag">非表示</string>
     <string name="search_app_settings_restore_all">非表示をすべて復元（%1$d）</string>
     <string name="search_panel_settings_search_desc">システム設定を検索して開く（システムインデックス優先、Settings マニフェストにフォールバック）</string>
@@ -3122,11 +3134,11 @@
     <string name="external_invocation_entry_toggle_float_ball">フローティングボールの切り替え</string>
     <string name="external_invocation_entry_shell_panel">Shell コマンドパネル</string>
     <string name="external_invocation_entry_notification_history_desc">通知ハブを開く</string>
-    <string name="external_invocation_entry_stash_desc">サイドパネルを開く</string>
+    <string name="external_invocation_entry_stash_desc">サイドバーを開く</string>
     <string name="external_invocation_entry_clipboard_desc">クリップボードパネルを開く</string>
     <string name="external_invocation_entry_search_panel_desc">検索パネルを開く</string>
     <string name="external_invocation_action_notification_history_desc">通知ハブを開く（検索の事前入力はディープリンクを推奨）</string>
-    <string name="external_invocation_action_stash_desc">サイドパネルを開く</string>
+    <string name="external_invocation_action_stash_desc">サイドバーを開く</string>
     <string name="external_invocation_action_clipboard_desc">クリップボードパネルを開く</string>
     <string name="external_invocation_action_search_panel_desc">検索パネルを開く</string>
     <string name="external_invocation_action_toggle_gesture_desc">エッジジェスチャのマスタースイッチを切り替え</string>
@@ -4013,6 +4025,7 @@
     <string name="search_panel_list_order_top_down">上から下</string>
     <string name="search_panel_list_order_bottom_up">下から上</string>
     <string name="search_panel_app_display_style_title">アプリの表示スタイル</string>
+    <string name="search_panel_library_display_style_title">アクションの表示スタイル</string>
     <string name="search_panel_app_display_style_icons">アイコン</string>
     <string name="search_panel_app_display_style_list">リスト</string>
     <string name="search_panel_expand_more_apps">アプリをもっと表示</string>
@@ -4026,6 +4039,8 @@
     <string name="search_panel_input_behavior_clear">テキストを消去</string>
     <string name="search_panel_input_behavior_keep">テキストを保持</string>
     <string name="search_panel_enter_action_title">Enter キーの動作</string>
+    <string name="search_panel_select_all_toolbar_title">自動全選択時に編集カプセルを表示</string>
+    <string name="search_panel_select_all_toolbar_desc">開いたときにテキストが自動で全選択された場合に編集カプセルを表示します。手動の選択には影響しません</string>
     <string name="search_panel_enter_action_engine_subtitle">使用エンジン：%1$s</string>
     <string name="search_panel_enter_action_search_engine">検索エンジン（既定）</string>
     <string name="search_panel_enter_action_first_candidate">先頭候補を実行</string>
@@ -4217,25 +4232,23 @@
     <string name="stash_search_empty">一致するひらめき項目がありません</string>
     <string name="panel_close">閉じる</string>
     <string name="stash_count_today">%1$d 件 · 今日 %2$d</string>
-    <string name="stash_clipboard_entry_title">サイドバー</string>
+    <string name="stash_clipboard_entry_title">サイドバー・クリップボード</string>
     <string name="stash_clipboard_entry_summary">%1$s · %2$s</string>
     <string name="stash_clipboard_entry_summary_clipboard_off">監視オフ</string>
-    <string name="stash_clipboard_settings_title">サイドバー</string>
-    <string name="stash_clipboard_section_clipboard">クリップボード</string>
+    <string name="stash_clipboard_settings_title">サイドバー・クリップボード</string>
     <string name="stash_clipboard_section_history">クリップボード履歴</string>
     <string name="stash_clipboard_section_stash">ひらめき</string>
-    <string name="stash_clipboard_index_nav_section">クリップボードとサイドパネル</string>
+    <string name="stash_clipboard_index_nav_section">クリップボードとサイドバー</string>
     <string name="stash_clipboard_index_stash_panel_desc">エッジハンドルなど</string>
     <string name="stash_clipboard_index_clipboard_float_desc">スタイル、タップ動作、ブラックリストなど</string>
-    <string name="clipboard_history_settings_desc">クリップボード履歴、スクリーンショット、バックグラウンド監視</string>
     <string name="stash_panel_settings_desc">エッジハンドルと外観・レイアウト設定</string>
     <string name="clipboard_float_settings_desc">フローティングクリップボードの外観と操作。ジェスチャで開いた小ウィンドウにも下の設定が適用されます。</string>
-    <string name="stash_panel_section_appearance">サイドパネル</string>
-    <string name="stash_panel_blur_mode_title">サイドパネルのぼかし</string>
-    <string name="stash_panel_blur_mode_desc">サイドパネル（メモ・クリップボード）のぼかし表示モード</string>
+    <string name="stash_panel_section_appearance">サイドバー</string>
+    <string name="stash_panel_blur_mode_title">サイドバーのぼかし</string>
+    <string name="stash_panel_blur_mode_desc">サイドバー（メモ・クリップボード）のぼかし表示モード</string>
     <string name="overlay_blur_enabled">フローティングパネルのぼかし</string>
     <string name="overlay_blur_enabled_desc">フローティングパネル背面のすりガラス。オフにすると実色パネルになります（システムのクロスウィンドウぼかしとパネル内ぼかしをまとめて無効化。壁紙のぼかしは対象外）</string>
-    <string name="clipboard_background_monitoring_section">バックグラウンド監視</string>
+    <string name="clipboard_background_monitoring_section">監視とプレビュー</string>
     <string name="clipboard_background_monitoring_title">クリップボードのバックグラウンド監視</string>
     <string name="clipboard_background_monitoring_desc">他アプリからのコピーを自動記録（Shizuku/Root 特権リスナー経由）</string>
     <string name="clipboard_overlay_enabled_title">コピー後プレビュー浮動</string>
@@ -4269,7 +4282,6 @@
     <string name="clipboard_background_monitoring_mode_title">監視モード</string>
     <string name="clipboard_monitoring_mode_follow_privilege">特権モードに従う（推奨）</string>
     <string name="clipboard_monitoring_mode_follow_privilege_desc">特権実行に従います。現在: %1$s</string>
-    <string name="clipboard_screenshot_monitoring_section">スクリーンショット監視</string>
     <string name="clipboard_screenshot_monitoring_title">スクリーンショットをクリップボード履歴に</string>
     <string name="clipboard_screenshot_monitoring_desc">システムや他アプリがギャラリーに保存したスクリーンショットを監視し、自動でクリップボード履歴に追加（写真へのアクセスが必要）</string>
     <string name="clipboard_media_read_status_title">フォトライブラリアクセス</string>
@@ -4336,7 +4348,7 @@
     <string name="clipboard_action_save_image">画像を保存</string>
     <string name="clipboard_history_float_section">エッジハンドル</string>
     <string name="clipboard_history_float_enabled_title">エッジハンドルを表示</string>
-    <string name="clipboard_history_float_enabled_desc">画面端にハンドルを表示：上下ドラッグで位置を変更、画面中央を越えて横にドラッグすると反対側の端に吸着します。内側へスワイプまたはダブルタップでサイドパネル（ひらめきとクリップボード）を開きます。</string>
+    <string name="clipboard_history_float_enabled_desc">画面端にハンドルを表示：上下ドラッグで位置を変更、画面中央を越えて横にドラッグすると反対側の端に吸着します。内側へスワイプまたはダブルタップでサイドバー（ひらめきとクリップボード）を開きます。</string>
     <string name="clipboard_history_float_enabled_landscape_title">横向きでもエッジハンドルを表示</string>
     <string name="clipboard_history_float_enabled_landscape_desc">オンにすると横向きでもエッジハンドルが表示されます。デフォルトはオフ</string>
     <string name="clipboard_history_float_lock_position_title">ハンドル位置を固定</string>
@@ -4381,7 +4393,7 @@
     <string name="clipboard_float_title">クリップボード</string>
     <string name="clipboard_float_open">クリップボードを開く</string>
     <string name="clipboard_float_keep_visible">キーボード非表示時も表示</string>
-    <string name="clipboard_float_open_stash_panel">サイドパネルを開く</string>
+    <string name="clipboard_float_open_stash_panel">サイドバーを開く</string>
     <string name="clipboard_float_collapse">折りたたむ</string>
     <string name="clipboard_float_close">閉じる</string>
     <string name="clipboard_float_meta_image">画像</string>
@@ -4856,7 +4868,7 @@
     <string name="gesture_open_link_label_field">表示名（任意）</string>
     <string name="gesture_open_link_config_hint">http(s)://、intent://、tel:、mailto:、xgesture:// などのURIを開く機能をサポートしています。</string>
     <string name="gesture_action_clipboard_paste">ペースト</string>
-    <string name="gesture_action_clipboard_paste_desc">クリップボード履歴の最新の項目を入力欄に貼り付けます。複数の入力欄がある場合は、対象を選択してください。</string>
+    <string name="gesture_action_clipboard_paste_desc">システムクリップボードの現在の内容を入力欄に貼り付けます。複数の入力欄がある場合は、対象を選択してください。</string>
     <string name="clipboard_paste_pick_content_desc">貼り付け先の入力欄をタップしてください。</string>
     <string name="gesture_action_clipboard_paste_permission">ユーザー補助サービスを有効にする必要があります。</string>
     <string name="float_ball_pick_copy_button_position">コピーボタンの位置</string>
@@ -5023,12 +5035,17 @@
     <string name="search_panel_card_contacts">連絡先</string>
     <string name="search_panel_card_files">ファイル</string>
     <string name="search_panel_card_settings">システム設定</string>
+    <string name="search_panel_card_library">アクションとコンポーネント</string>
+    <string name="search_panel_library_opens_config">設定を開く</string>
     <string name="search_panel_card_shortcuts">アプリのショートカット</string>
     <string name="search_panel_card_clipboard">クリップボード</string>
     <string name="search_panel_clipboard_image_entry">画像</string>
     <string name="search_panel_section_shortcuts">アプリのショートカット</string>
     <string name="search_panel_section_clipboard">クリップボード</string>
+    <string name="search_panel_section_library">アクションとコンポーネント</string>
     <string name="search_panel_shortcut_search_desc">インストール済みアプリが公開するショートカットを検索</string>
+    <string name="search_panel_library_search_title">アクションとコンポーネント</string>
+    <string name="search_panel_library_search_desc">検索パネルで組み込みアクション・組み合わせアクション・ジェスチャーマクロを検索します</string>
     <string name="search_panel_clipboard_search_desc">クリップボード履歴に記録されたテキスト・リンク・画像を検索</string>
     <string name="search_panel_shortcut_index_title">ショートカット索引</string>
     <string name="search_panel_shortcut_index_refresh">ショートカットを再スキャン</string>
@@ -5720,6 +5737,8 @@
 <string name="expand_panel_blur_mode_title">展開パネルのぼかし</string>
 <string name="fv_icon_shape_original">元のアダプティブ形状</string>
 <string name="global_icon_shape_desc">7 種類のランチャーでアイコンの形を統一します。既定は角丸四角形で、ランチャーごとに変更できます</string>
+    <string name="global_icon_fill_scale_title">アイコンの拡大率</string>
+    <string name="global_icon_fill_scale_desc">円形のみ有効：100% を超えると直線の縁が円の外に出て、下回ると円内に収まります。既定 110%</string>
 <string name="global_icon_shape_title">アイコン形状の共通設定</string>
 <string name="icon_shape_follow_global">共通設定に従う</string>
 <string name="overlay_advanced_shimmer_desc">縁、放射方向、縦方向の光沢を個別に調整できます</string>
@@ -5983,8 +6002,6 @@
     <string name="clipboard_card_type_text">テキスト</string>
     <string name="clipboard_card_unavailable">クリップボード履歴が無効です</string>
     <string name="clipboard_card_yesterday">昨日</string>
-    <string name="clipboard_float_master_desc">フローティングクリップボードのマスタースイッチ。オフにするとキーボードやジェスチャーから開けなくなります。</string>
-    <string name="clipboard_float_master_title">フローティングクリップボードを有効化</string>
     <string name="float_ball_gesture_app_row_summary">独自のジェスチャーを使用（全体設定に従わない）</string>
     <string name="float_ball_gesture_app_scope_hint">「%1$s」のフローティングボールジェスチャーを編集中。このアプリは独自設定を使用し、全体設定に従いません。</string>
     <string name="float_ball_gesture_app_section">アプリ別</string>
@@ -6775,6 +6792,7 @@
     <string name="screen_draw_toolbar_option_radius">半径</string>
     <string name="screen_draw_toolbar_option_size">サイズ</string>
     <string name="screen_draw_toolbar_option_width">太さ</string>
+    <string name="screen_draw_shape_fill">塗り</string>
     <string name="screen_draw_toolbar_restore">画面描画を再開</string>
     <string name="search_engine_import_action_count">%1$d 件をインポート</string>
     <string name="search_engine_import_action_empty">インポートする項目を選択してください</string>
@@ -6934,7 +6952,7 @@
     <string name="fv_ring_launcher_search_offset_x_title">端からの距離</string>
     <string name="fv_ring_launcher_search_offset_y_title">垂直位置</string>
     <string name="fv_ring_launcher_search_size_title">ボタンのサイズ</string>
-    <string name="ring_launcher_search_model_missing">手書きモデル未ダウンロード。拡張機能 → ランタイムエンジンからダウンロードしてください</string>
+    <string name="ring_launcher_search_model_missing">手書きモデル未ダウンロード。円環ランチャーの設定からダウンロードしてください</string>
     <string name="fv_ring_launcher_search_side_title">位置</string>
 
     <string name="gesture_action_toggle_dock">Dock を最小化</string>
@@ -7013,4 +7031,5 @@
     <string name="dock_toolbar_media">メディア</string>
     <string name="dock_media_empty">再生中のメディアなし</string>
     <string name="dock_media_playing_fallback">メディアを再生中</string>
+    <string name="search_panel_show_engines">検索エンジン</string>
 </resources>

@@ -16,6 +16,7 @@
     <string name="action_group_ctrl_input">Input &amp; float ball</string>
     <string name="action_group_cap_capture">Capture &amp; recording</string>
     <string name="action_group_cap_ocr">Recognition &amp; translation</string>
+    <string name="action_group_cap_scan">Scan &amp; pay codes</string>
     <string name="action_group_cap_assistant">Assistant &amp; voice</string>
     <string name="action_group_adv_exec">Execution &amp; composition</string>
     <string name="action_group_adv_system">Pointer &amp; tools</string>
@@ -50,11 +51,11 @@
     <string name="external_invocation_entry_toggle_float_ball">Toggle float ball</string>
     <string name="external_invocation_entry_shell_panel">Shell command panel</string>
     <string name="external_invocation_entry_notification_history_desc">Open notification hub</string>
-    <string name="external_invocation_entry_stash_desc">Open side panel</string>
+    <string name="external_invocation_entry_stash_desc">Open sidebar</string>
     <string name="external_invocation_entry_clipboard_desc">Open clipboard panel</string>
     <string name="external_invocation_entry_search_panel_desc">Open search panel</string>
     <string name="external_invocation_action_notification_history_desc">Open notification hub (prefer deeplink for search prefill)</string>
-    <string name="external_invocation_action_stash_desc">Open side panel</string>
+    <string name="external_invocation_action_stash_desc">Open sidebar</string>
     <string name="external_invocation_action_clipboard_desc">Open clipboard panel</string>
     <string name="external_invocation_action_search_panel_desc">Open search panel</string>
     <string name="external_invocation_action_toggle_gesture_desc">Toggle edge gesture master switch</string>
@@ -1048,12 +1049,15 @@
     <string name="search_app_settings_alias_summary">Alias: %1$s</string>
     <string name="search_app_settings_hidden_summary">Hidden from search</string>
     <string name="search_app_settings_hide">Hide</string>
+    <string name="search_app_settings_opens_config">Open settings</string>
+    <string name="search_app_settings_opens_config_tag">Opens settings</string>
     <string name="search_app_settings_show">Restore</string>
     <string name="search_app_settings_empty">No matching apps</string>
     <string name="search_app_settings_search_label">Search apps</string>
     <string name="search_app_settings_only_hidden">Only hidden</string>
     <string name="search_app_settings_filter_all">All</string>
     <string name="search_app_settings_filter_hidden">Hidden %1$d</string>
+    <string name="search_app_settings_filter_config">Config &amp; edit %1$d</string>
     <string name="search_app_settings_hidden_tag">Hidden</string>
     <string name="search_app_settings_restore_all">Restore all hidden (%1$d)</string>
     <string name="search_panel_settings_search_desc">Search system settings and open them (system index first; falls back to Settings manifest)</string>
@@ -2206,6 +2210,12 @@
     <string name="gesture_action_alipay_pay_code_desc">Open Alipay\'s payment code (onsite pay) directly</string>
     <string name="gesture_action_alipay_scan">Alipay Scan</string>
     <string name="gesture_action_alipay_scan_desc">Open Alipay\'s scan screen directly</string>
+    <string name="gesture_action_qr_scan">System QR scanner</string>
+    <string name="gesture_action_qr_scan_desc">Open the system or vendor QR code scanner</string>
+    <string name="gesture_action_qr_scan_unavailable">No QR scanner available on this device</string>
+    <string name="gesture_action_quick_share">Quick Share</string>
+    <string name="gesture_action_quick_share_desc">Open Quick Share ready to receive files (no content is sent)</string>
+    <string name="gesture_action_quick_share_unavailable">No Quick Share or nearby sharing app found</string>
     <string name="pay_qr_app_wechat">WeChat</string>
     <string name="pay_qr_app_alipay">Alipay</string>
     <string name="pay_qr_app_missing">%1$s is not installed</string>
@@ -2517,6 +2527,8 @@
     <string name="haptic_slot_app_desc">Feedback when moving across app icons</string>
     <string name="haptic_action_confirm_title">General confirm haptic</string>
     <string name="haptic_action_confirm_desc">Feedback for save, copy, delete and menu taps</string>
+    <string name="haptic_dock_title">Dock vibration</string>
+    <string name="haptic_dock_desc">Haptic feedback for tapping, dragging, or long-pressing the Dock</string>
     <string name="haptic_settings_title">Vibration</string>
     <string name="haptic_settings_desc">Touch feedback for gestures, selection and confirmation</string>
     <string name="haptic_group_gesture">During a gesture</string>
@@ -3191,7 +3203,7 @@
     <string name="quick_menu_unit_tib">Tebibyte</string>
     <string name="gesture_action_widget_popup_overlay">Widget popup</string>
     <string name="gesture_action_widget_popup_overlay_permission">Requires XGesture enabled</string>
-    <string name="gesture_action_stash_panel">Side panel</string>
+    <string name="gesture_action_stash_panel">Sidebar</string>
     <string name="gesture_action_stash_panel_permission">Requires XGesture enabled</string>
     <string name="gesture_action_clipboard_panel">Open clipboard</string>
     <string name="gesture_action_clipboard_panel_permission">Requires XGesture enabled</string>
@@ -3216,7 +3228,7 @@
     <string name="gesture_action_clipboard_pick_desc">Read the system clipboard and open the text pick panel</string>
     <string name="gesture_action_clipboard_pick_permission">Requires XGesture enabled</string>
     <string name="gesture_action_clipboard_paste">Paste</string>
-    <string name="gesture_action_clipboard_paste_desc">Paste the latest clipboard history entry; tap a field when several inputs are shown</string>
+    <string name="gesture_action_clipboard_paste_desc">Paste the current contents of the system clipboard; tap a field when several inputs are shown</string>
     <string name="clipboard_paste_pick_content_desc">Tap the input field to paste into</string>
     <string name="gesture_action_clipboard_paste_permission">Requires accessibility service</string>
     <string name="gesture_action_toggle_dnd">Do Not Disturb</string>
@@ -3390,6 +3402,8 @@
     <string name="icon_shape_follow_global">Follow Global</string>
     <string name="global_icon_shape_title">Global Icon Shape</string>
     <string name="global_icon_shape_desc">Normalize icon silhouettes across 7 launchers; squircle by default, overrides supported</string>
+    <string name="global_icon_fill_scale_title">Icon fill amount</string>
+    <string name="global_icon_fill_scale_desc">Circular shape only: above 100% pushes the icon\'s straight edges outside the circle; below 100% keeps them inside. Default 110%</string>
     <string name="fv_ring_launcher_base_radius_title">Inner Ring Radius</string>
     <string name="fv_ring_launcher_layer_gap_title">Ring Layer Gap</string>
     <string name="fv_ring_launcher_end_margin_title">Arc End Margin &amp; Spacing</string>
@@ -4354,6 +4368,7 @@ Questions: open a GitHub Issue on the project repository.</string>
     <string name="search_panel_list_order_top_down">Top to bottom</string>
     <string name="search_panel_list_order_bottom_up">Bottom to top</string>
     <string name="search_panel_app_display_style_title">App display style</string>
+    <string name="search_panel_library_display_style_title">Action display style</string>
     <string name="search_panel_app_icon_shape_title">App icon shape</string>
     <string name="search_panel_app_display_style_icons">Icons</string>
     <string name="search_panel_app_display_style_list">List</string>
@@ -4368,6 +4383,8 @@ Questions: open a GitHub Issue on the project repository.</string>
     <string name="search_panel_input_behavior_clear">Clear text</string>
     <string name="search_panel_input_behavior_keep">Keep text</string>
     <string name="search_panel_enter_action_title">Enter key action</string>
+    <string name="search_panel_select_all_toolbar_title">Show edit capsule on auto select all</string>
+    <string name="search_panel_select_all_toolbar_desc">Show the edit capsule when the text is auto-selected on opening; manual selection is unaffected</string>
     <string name="search_panel_enter_action_engine_subtitle">Uses: %1$s</string>
     <string name="search_panel_enter_action_search_engine">Search engine (default)</string>
     <string name="search_panel_enter_action_first_candidate">Launch first candidate</string>
@@ -4429,6 +4446,8 @@ Questions: open a GitHub Issue on the project repository.</string>
     <string name="search_panel_section_shortcuts">App shortcuts</string>
     <string name="search_panel_section_clipboard">Clipboard</string>
     <string name="search_panel_shortcut_search_desc">Search shortcuts published by installed apps</string>
+    <string name="search_panel_library_search_title">Actions &amp; components</string>
+    <string name="search_panel_library_search_desc">Search built-in actions, composite actions and gesture macros</string>
     <string name="search_panel_clipboard_search_desc">Search text, links and images recorded in clipboard history</string>
     <string name="search_panel_shortcut_index_title">Shortcut index</string>
     <string name="search_panel_shortcut_index_refresh">Rescan shortcuts</string>
@@ -4591,22 +4610,20 @@ Questions: open a GitHub Issue on the project repository.</string>
     <string name="stash_search_empty">No matching ideas</string>
     <string name="panel_close">Close</string>
     <string name="stash_count_today">%1$d items · %2$d today</string>
-    <string name="stash_clipboard_entry_title">Sidebar</string>
+    <string name="stash_clipboard_entry_title">Sidebar · Clipboard</string>
     <string name="stash_clipboard_entry_summary">%1$s · %2$s</string>
     <string name="stash_clipboard_entry_summary_clipboard_off">Monitoring off</string>
-    <string name="stash_clipboard_settings_title">Sidebar</string>
-    <string name="stash_clipboard_section_clipboard">Clipboard</string>
+    <string name="stash_clipboard_settings_title">Sidebar · Clipboard</string>
     <string name="stash_clipboard_section_history">Clipboard history</string>
     <string name="stash_clipboard_section_stash">Ideas</string>
-    <string name="stash_clipboard_index_nav_section">Clipboard &amp; side panel</string>
+    <string name="stash_clipboard_index_nav_section">Clipboard &amp; sidebar</string>
     <string name="stash_clipboard_index_stash_panel_desc">Edge handle and more</string>
     <string name="stash_clipboard_index_clipboard_float_desc">List style, auto-close, blacklist and more</string>
-    <string name="clipboard_history_settings_desc">Clipboard history, screenshot and background monitoring</string>
     <string name="stash_panel_settings_desc">Edge handle and appearance/layout settings</string>
     <string name="clipboard_float_settings_desc">Appearance and interaction for the floating clipboard window; settings below also apply when opened via gestures.</string>
-    <string name="stash_panel_section_appearance">Side panel</string>
-    <string name="stash_panel_blur_mode_title">Side panel blur</string>
-    <string name="stash_panel_blur_mode_desc">Blur rendering mode for the side panel (stash / clipboard)</string>
+    <string name="stash_panel_section_appearance">Sidebar</string>
+    <string name="stash_panel_blur_mode_title">Sidebar blur</string>
+    <string name="stash_panel_blur_mode_desc">Blur rendering mode for the sidebar (stash / clipboard)</string>
     <string name="overlay_blur_enabled">Panel blur</string>
     <string name="overlay_blur_enabled_desc">Frosted glass behind floating panels. Turn off to use solid panels: system cross-window blur and in-panel blur are both disabled. Wallpaper blur is not affected</string>
     <string name="overlay_blur_radius_title">Panel blur radius</string>
@@ -4644,7 +4661,7 @@ Questions: open a GitHub Issue on the project repository.</string>
     <string name="overlay_blur_mode_all">All</string>
     <string name="overlay_blur_mode_backdrop_only">Backdrop only</string>
     <string name="overlay_blur_mode_panel_only">Panel only</string>
-    <string name="clipboard_background_monitoring_section">Background monitoring</string>
+    <string name="clipboard_background_monitoring_section">Monitoring &amp; preview</string>
     <string name="clipboard_background_monitoring_title">Clipboard background monitoring</string>
     <string name="clipboard_background_monitoring_desc">Automatically record copies from other apps (via Shizuku/Root privileged listener)</string>
     <string name="clipboard_overlay_enabled_title">Copy preview float</string>
@@ -4678,7 +4695,6 @@ Questions: open a GitHub Issue on the project repository.</string>
     <string name="clipboard_background_monitoring_mode_title">Monitoring mode</string>
     <string name="clipboard_monitoring_mode_follow_privilege">Follow privilege mode (recommended)</string>
     <string name="clipboard_monitoring_mode_follow_privilege_desc">Follows privileged execution; currently %1$s</string>
-    <string name="clipboard_screenshot_monitoring_section">Screenshot monitoring</string>
     <string name="clipboard_screenshot_monitoring_title">Screenshots to clipboard history</string>
     <string name="clipboard_screenshot_monitoring_desc">Monitor screenshots saved to the gallery by the system and other apps, and add them to clipboard history automatically (requires photo access)</string>
     <string name="clipboard_media_read_status_title">Photo library access</string>
@@ -4747,7 +4763,7 @@ Questions: open a GitHub Issue on the project repository.</string>
     <string name="pin_drag_unsupported">This content cannot be dragged out</string>
     <string name="clipboard_history_float_section">Edge handle</string>
     <string name="clipboard_history_float_enabled_title">Show edge handle</string>
-    <string name="clipboard_history_float_enabled_desc">Shows a handle on the screen edge: drag it vertically to move it, or across the middle of the screen to snap it to the other edge. Swipe inward or double-tap to open the side panel (Ideas and clipboard).</string>
+    <string name="clipboard_history_float_enabled_desc">Shows a handle on the screen edge: drag it vertically to move it, or across the middle of the screen to snap it to the other edge. Swipe inward or double-tap to open the sidebar (Ideas and clipboard).</string>
     <string name="clipboard_history_float_enabled_landscape_title">Show edge handle in landscape</string>
     <string name="clipboard_history_float_enabled_landscape_desc">When on, the edge handle stays visible in landscape; off by default</string>
     <string name="clipboard_history_float_lock_position_title">Lock handle position</string>
@@ -4769,8 +4785,6 @@ Questions: open a GitHub Issue on the project repository.</string>
     <string name="clipboard_history_float_open_overlay_permission">Grant overlay permission</string>
     <string name="clipboard_history_float_copy">Copy</string>
     <string name="clipboard_float_section">Floating clipboard</string>
-<string name="clipboard_float_master_title">Enable floating clipboard</string>
-<string name="clipboard_float_master_desc">Master switch for the floating clipboard window. When off, neither the keyboard nor gestures can bring it up.</string>
     <string name="clipboard_float_settings_scope_hint">Turning off “Show window when keyboard opens” only stops automatic display with the keyboard. Windows opened via gestures still work; appearance and interaction settings below apply to them too.</string>
     <string name="clipboard_float_ime_section">Keyboard auto-show</string>
     <string name="clipboard_float_appearance_section">Appearance &amp; interaction</string>
@@ -4795,7 +4809,7 @@ Questions: open a GitHub Issue on the project repository.</string>
     <string name="clipboard_float_title">Clipboard</string>
     <string name="clipboard_float_open">Open clipboard</string>
     <string name="clipboard_float_keep_visible">Keep visible when keyboard hides</string>
-    <string name="clipboard_float_open_stash_panel">Open side panel</string>
+    <string name="clipboard_float_open_stash_panel">Open sidebar</string>
     <string name="clipboard_float_collapse">Collapse</string>
     <string name="clipboard_float_close">Close</string>
     <string name="clipboard_float_meta_image">Image</string>
@@ -6822,6 +6836,7 @@ or revoke permanent Root for Shell in APatch.</string>
     <string name="screen_draw_toolbar_option_radius">Radius</string>
     <string name="screen_draw_toolbar_option_size">Size</string>
     <string name="screen_draw_toolbar_option_width">Width</string>
+    <string name="screen_draw_shape_fill">Fill</string>
     <string name="screen_draw_toolbar_restore">Resume on-screen drawing</string>
     <string name="search_engine_import_action_count">Import %1$d items</string>
     <string name="search_engine_import_action_empty">Select items to import</string>
@@ -6967,7 +6982,7 @@ or revoke permanent Root for Shell in APatch.</string>
     <string name="fv_ring_launcher_search_offset_x_title">Distance from edge</string>
     <string name="fv_ring_launcher_search_offset_y_title">Vertical position</string>
     <string name="fv_ring_launcher_search_size_title">Button size</string>
-    <string name="ring_launcher_search_model_missing">Handwriting model not downloaded — download it in Extensions → Runtime engines</string>
+    <string name="ring_launcher_search_model_missing">Handwriting model not downloaded — download it in Ring launcher settings</string>
     <string name="fv_ring_launcher_search_side_title">Position</string>
     <string name="gesture_action_toggle_dock">Minimize Dock</string>
     <string name="gesture_action_toggle_dock_desc">Minimize into the edge capsule; trigger again to expand</string>
@@ -7033,6 +7048,5 @@ or revoke permanent Root for Shell in APatch.</string>
     <string name="dock_show_status_bar_subtitle">Display time, weekday, date, and battery below the bottom Dock</string>
     <string name="dock_show_toolbar_title">Show Quick Toolbar</string>
     <string name="dock_show_toolbar_subtitle">Show quick toggles and media controls bar above the bottom Dock</string>
+    <string name="search_panel_show_engines">Search engines</string>
 </resources>
-
-

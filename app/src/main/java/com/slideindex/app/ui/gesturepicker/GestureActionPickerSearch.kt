@@ -216,6 +216,25 @@ fun gestureActionSearchAliases(context: Context, action: GestureAction): List<St
         "alipay scan",
         "scan",
     )
+    GestureActionType.QR_SCAN -> listOf(
+        context.getString(R.string.gesture_action_qr_scan),
+        "qr",
+        "qr code",
+        "scan",
+        "scanner",
+        "扫一扫", // i18n-ignore
+        "扫码", // i18n-ignore
+        "二维码", // i18n-ignore
+    )
+    GestureActionType.QUICK_SHARE -> listOf(
+        context.getString(R.string.gesture_action_quick_share),
+        "share",
+        "quick share",
+        "nearby",
+        "nearby share",
+        "快速分享", // i18n-ignore
+        "附近分享", // i18n-ignore
+    )
     // 刻意不收「悬浮便签」(gesture_search_pin_4)：名称是「钉到屏幕」，收进来会让搜「悬浮」
     // 出现一个名称里没有该词、结果格又解释不了命中的条目；「屏幕便签 / 置顶」已覆盖同义需求。
     GestureActionType.PIN_TO_SCREEN -> listOf(
@@ -349,11 +368,23 @@ fun gestureActionSearchAliases(context: Context, action: GestureAction): List<St
         "crosshair",
         "precision tap",
     )
+    GestureActionType.MOVE_CURSOR -> listOf("光标", "段首", "段尾", "全文", "移动", "cursor", "paragraph", "word") // i18n-ignore
+    GestureActionType.TEXT_CLEAR_ALL -> listOf("清空", "清空内容", "清空全部", "clear all", "clear text", "erase all") // i18n-ignore
+    GestureActionType.TEXT_CLEAR_BEFORE_CURSOR -> listOf("清空光标前", "清空前方", "clear before cursor", "delete prefix", "clear prefix") // i18n-ignore
+    GestureActionType.SELECT_BEFORE_CURSOR -> listOf("选中光标前", "选中前方", "select before cursor", "select prefix") // i18n-ignore
+    GestureActionType.SELECT_AFTER_CURSOR -> listOf("选中光标后", "选中后方", "select after cursor", "select suffix") // i18n-ignore
     else -> emptyList()
 }
 
 fun gestureActionDescriptionText(context: Context, action: GestureAction): String? =
     when (action.type) {
+        GestureActionType.TEXT_UNDO, GestureActionType.TEXT_REDO -> context.getString(R.string.text_editing_no_history)
+        GestureActionType.TEXT_DELETE -> context.getString(R.string.text_editing_delete_summary)
+        GestureActionType.TEXT_CLEAR_ALL -> context.getString(R.string.text_editing_clear_all_summary)
+        GestureActionType.TEXT_CLEAR_BEFORE_CURSOR -> context.getString(R.string.text_editing_clear_before_cursor_summary)
+        GestureActionType.SELECT_BEFORE_CURSOR -> context.getString(R.string.text_editing_select_before_summary)
+        GestureActionType.SELECT_AFTER_CURSOR -> context.getString(R.string.text_editing_select_after_summary)
+        GestureActionType.MOVE_CURSOR -> context.getString(R.string.text_editing_move_summary)
         GestureActionType.APP_CAROUSEL_SWITCHER -> context.getString(R.string.gesture_action_app_carousel_switcher_desc)
     GestureActionType.QUICK_MENU -> context.getString(R.string.gesture_action_quick_menu_desc)
     GestureActionType.SCREEN_COLOR_PICKER -> context.getString(R.string.quick_menu_color_desc)
@@ -368,6 +399,8 @@ fun gestureActionDescriptionText(context: Context, action: GestureAction): Strin
         GestureActionType.WECHAT_PAY_CODE -> context.getString(R.string.gesture_action_wechat_pay_code_desc)
         GestureActionType.ALIPAY_PAY_CODE -> context.getString(R.string.gesture_action_alipay_pay_code_desc)
         GestureActionType.ALIPAY_SCAN -> context.getString(R.string.gesture_action_alipay_scan_desc)
+        GestureActionType.QR_SCAN -> context.getString(R.string.gesture_action_qr_scan_desc)
+        GestureActionType.QUICK_SHARE -> context.getString(R.string.gesture_action_quick_share_desc)
         GestureActionType.PIN_TO_SCREEN -> context.getString(R.string.gesture_action_pin_to_screen_desc)
         GestureActionType.FOREGROUND_ACTIVITY_INSPECTOR -> context.getString(R.string.gesture_action_foreground_activity_inspector_desc)
         GestureActionType.ADJUST_VOLUME -> context.getString(R.string.gesture_action_adjust_volume_desc)
@@ -459,6 +492,7 @@ private fun compositeRefLabel(action: GestureAction): String {
 }
 
 private fun gestureActionBaseLabelText(context: Context, action: GestureAction): String = when (action) {
+    is GestureAction.MoveCursor -> context.getString(R.string.toggle_mode_label, context.getString(R.string.action_move_cursor), context.getString(com.slideindex.app.textediting.cursorMovementLabelRes(action.movement)))
     is GestureAction.LaunchApp -> {
         // 反馈 #385 ④ / #10：不再拼「启动应用：」前缀（图标已说明类型）。
         if (action.packageName.isBlank()) {
@@ -617,6 +651,19 @@ private fun gestureActionBaseLabelText(context: Context, action: GestureAction):
         GestureActionType.QUICK_TOOLS_OVERLAY -> context.getString(R.string.gesture_action_quick_tools_overlay)
     GestureActionType.QUICK_MENU -> context.getString(R.string.gesture_action_quick_menu)
     GestureActionType.SCREEN_COLOR_PICKER -> context.getString(R.string.quick_menu_color_title)
+        GestureActionType.TEXT_UNDO -> context.getString(R.string.action_text_undo)
+        GestureActionType.TEXT_REDO -> context.getString(R.string.action_text_redo)
+        GestureActionType.TEXT_COPY -> context.getString(R.string.action_text_copy)
+        GestureActionType.TEXT_CUT -> context.getString(R.string.action_text_cut)
+        GestureActionType.TEXT_SELECT_ALL -> context.getString(R.string.action_text_select_all)
+        GestureActionType.TEXT_DELETE -> context.getString(R.string.action_text_delete)
+        GestureActionType.TEXT_CLEAR_ALL -> context.getString(R.string.action_text_clear_all)
+        GestureActionType.TEXT_CLEAR_BEFORE_CURSOR -> context.getString(R.string.action_text_clear_before_cursor)
+        GestureActionType.SELECT_BEFORE_CURSOR -> context.getString(R.string.action_select_before_cursor)
+        GestureActionType.SELECT_AFTER_CURSOR -> context.getString(R.string.action_select_after_cursor)
+        GestureActionType.SELECT_WORD_AT_CURSOR -> context.getString(R.string.action_select_word_at_cursor)
+        GestureActionType.EDIT_TOOLBAR -> context.getString(R.string.action_edit_toolbar)
+        GestureActionType.MOVE_CURSOR -> context.getString(R.string.action_move_cursor)
         GestureActionType.INJECT_TEXT -> context.getString(R.string.gesture_action_inject_text)
         GestureActionType.WIDGET_POPUP_OVERLAY -> context.getString(R.string.gesture_action_widget_popup_overlay)
         GestureActionType.OPEN_STASH_PANEL -> context.getString(R.string.gesture_action_stash_panel)
@@ -667,6 +714,8 @@ private fun gestureActionBaseLabelText(context: Context, action: GestureAction):
         GestureActionType.WECHAT_PAY_CODE -> context.getString(R.string.gesture_action_wechat_pay_code)
         GestureActionType.ALIPAY_PAY_CODE -> context.getString(R.string.gesture_action_alipay_pay_code)
         GestureActionType.ALIPAY_SCAN -> context.getString(R.string.gesture_action_alipay_scan)
+        GestureActionType.QR_SCAN -> context.getString(R.string.gesture_action_qr_scan)
+        GestureActionType.QUICK_SHARE -> context.getString(R.string.gesture_action_quick_share)
         GestureActionType.PIN_TO_SCREEN -> context.getString(R.string.gesture_action_pin_to_screen)
         GestureActionType.FOREGROUND_ACTIVITY_INSPECTOR -> context.getString(R.string.gesture_action_foreground_activity_inspector)
         GestureActionType.SIMULATE_KEY_EVENT -> context.getString(R.string.gesture_action_simulate_key_event)
@@ -723,6 +772,7 @@ private fun gestureActionBaseLabel(action: GestureAction, settings: AppSettings?
     val context = LocalContext.current
     val appRepository = rememberAppRepository()
     return when (action) {
+    is GestureAction.MoveCursor -> stringResource(R.string.toggle_mode_label, stringResource(R.string.action_move_cursor), stringResource(com.slideindex.app.textediting.cursorMovementLabelRes(action.movement)))
     is GestureAction.LaunchApp -> {
         if (action.packageName.isBlank()) {
             stringResource(R.string.gesture_action_launch_app)
@@ -871,6 +921,19 @@ private fun gestureActionBaseLabel(action: GestureAction, settings: AppSettings?
         GestureActionType.QUICK_TOOLS_OVERLAY -> stringResource(R.string.gesture_action_quick_tools_overlay)
     GestureActionType.QUICK_MENU -> stringResource(R.string.gesture_action_quick_menu)
     GestureActionType.SCREEN_COLOR_PICKER -> stringResource(R.string.quick_menu_color_title)
+        GestureActionType.TEXT_UNDO -> stringResource(R.string.action_text_undo)
+        GestureActionType.TEXT_REDO -> stringResource(R.string.action_text_redo)
+        GestureActionType.TEXT_COPY -> stringResource(R.string.action_text_copy)
+        GestureActionType.TEXT_CUT -> stringResource(R.string.action_text_cut)
+        GestureActionType.TEXT_SELECT_ALL -> stringResource(R.string.action_text_select_all)
+        GestureActionType.TEXT_DELETE -> stringResource(R.string.action_text_delete)
+        GestureActionType.TEXT_CLEAR_ALL -> stringResource(R.string.action_text_clear_all)
+        GestureActionType.TEXT_CLEAR_BEFORE_CURSOR -> stringResource(R.string.action_text_clear_before_cursor)
+        GestureActionType.SELECT_BEFORE_CURSOR -> stringResource(R.string.action_select_before_cursor)
+        GestureActionType.SELECT_AFTER_CURSOR -> stringResource(R.string.action_select_after_cursor)
+        GestureActionType.SELECT_WORD_AT_CURSOR -> stringResource(R.string.action_select_word_at_cursor)
+        GestureActionType.EDIT_TOOLBAR -> stringResource(R.string.action_edit_toolbar)
+        GestureActionType.MOVE_CURSOR -> stringResource(R.string.action_move_cursor)
         GestureActionType.INJECT_TEXT -> stringResource(R.string.gesture_action_inject_text)
         GestureActionType.WIDGET_POPUP_OVERLAY -> stringResource(R.string.gesture_action_widget_popup_overlay)
         GestureActionType.OPEN_STASH_PANEL -> stringResource(R.string.gesture_action_stash_panel)
@@ -921,6 +984,8 @@ private fun gestureActionBaseLabel(action: GestureAction, settings: AppSettings?
         GestureActionType.WECHAT_PAY_CODE -> stringResource(R.string.gesture_action_wechat_pay_code)
         GestureActionType.ALIPAY_PAY_CODE -> stringResource(R.string.gesture_action_alipay_pay_code)
         GestureActionType.ALIPAY_SCAN -> stringResource(R.string.gesture_action_alipay_scan)
+        GestureActionType.QR_SCAN -> stringResource(R.string.gesture_action_qr_scan)
+        GestureActionType.QUICK_SHARE -> stringResource(R.string.gesture_action_quick_share)
         GestureActionType.PIN_TO_SCREEN -> stringResource(R.string.gesture_action_pin_to_screen)
         GestureActionType.FOREGROUND_ACTIVITY_INSPECTOR -> stringResource(R.string.gesture_action_foreground_activity_inspector)
         GestureActionType.SIMULATE_KEY_EVENT -> stringResource(R.string.gesture_action_simulate_key_event)
@@ -1049,6 +1114,8 @@ fun gestureActionDescription(action: GestureAction): String? = when (action.type
     GestureActionType.WECHAT_PAY_CODE -> stringResource(R.string.gesture_action_wechat_pay_code_desc)
     GestureActionType.ALIPAY_PAY_CODE -> stringResource(R.string.gesture_action_alipay_pay_code_desc)
     GestureActionType.ALIPAY_SCAN -> stringResource(R.string.gesture_action_alipay_scan_desc)
+    GestureActionType.QR_SCAN -> stringResource(R.string.gesture_action_qr_scan_desc)
+    GestureActionType.QUICK_SHARE -> stringResource(R.string.gesture_action_quick_share_desc)
     GestureActionType.PIN_TO_SCREEN -> stringResource(R.string.gesture_action_pin_to_screen_desc)
     GestureActionType.APP_CAROUSEL_SWITCHER -> stringResource(R.string.gesture_action_app_carousel_switcher_desc)
     GestureActionType.FINGERTIP_RING -> stringResource(R.string.gesture_action_fingertip_ring_desc)
@@ -1263,6 +1330,19 @@ fun gestureActionPermissionHintText(
             if (PermissionHelper.isAccessibilityServiceEnabledForOverlays(context)) return null
             context.getString(R.string.gesture_action_quick_menu_permission)
         }
+        GestureActionType.TEXT_UNDO,
+        GestureActionType.TEXT_REDO,
+        GestureActionType.TEXT_COPY,
+        GestureActionType.TEXT_CUT,
+        GestureActionType.TEXT_SELECT_ALL,
+        GestureActionType.TEXT_DELETE,
+        GestureActionType.TEXT_CLEAR_ALL,
+        GestureActionType.TEXT_CLEAR_BEFORE_CURSOR,
+        GestureActionType.SELECT_BEFORE_CURSOR,
+        GestureActionType.SELECT_AFTER_CURSOR,
+        GestureActionType.SELECT_WORD_AT_CURSOR,
+        GestureActionType.EDIT_TOOLBAR,
+        GestureActionType.MOVE_CURSOR,
         GestureActionType.INJECT_TEXT -> {
             // 注入 = 无障碍找聚焦输入框（粘贴）+ 无障碍浮层宿主（面板）。
             if (PermissionHelper.isAccessibilityServiceEnabledForOverlays(context)) return null
@@ -1354,6 +1434,15 @@ fun gestureActionPermissionHintText(
 
 fun requestPermissionForAdjustAction(context: Context, action: GestureAction) {
     when (action) {
+        GestureAction.TextUndo, GestureAction.TextRedo, GestureAction.TextCopy, GestureAction.TextCut,
+        GestureAction.TextSelectAll, GestureAction.TextDelete,
+        GestureAction.TextClearAll, GestureAction.TextClearBeforeCursor,
+        GestureAction.SelectBeforeCursor, GestureAction.SelectAfterCursor,
+        GestureAction.SelectWordAtCursor, GestureAction.EditToolbar, is GestureAction.MoveCursor -> {
+            if (!PermissionHelper.isAccessibilityServiceEnabledForOverlays(context)) {
+                context.startActivity(PermissionHelper.accessibilitySettingsIntent())
+            }
+        }
         GestureAction.AppCarouselSwitcher ->
             PermissionHelper.requestUsageAccess(context)
         GestureAction.AdjustVolume, is GestureAction.ToggleMute, is GestureAction.ToggleDnd,

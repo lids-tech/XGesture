@@ -50,6 +50,7 @@ import com.slideindex.app.xposed.bridge.ModuleHookBridgeContract
 import com.slideindex.app.otp.OtpAutoFillController
 import com.slideindex.app.settings.AppSettings
 import com.slideindex.app.settings.PreviousAppMode
+import com.slideindex.app.toast.ToastHistoryRecorder
 import com.slideindex.app.util.AccessibilityForegroundResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -68,10 +69,18 @@ import kotlinx.coroutines.cancel
 
 @dagger.hilt.android.AndroidEntryPoint
 class SlideIndexAccessibilityService : AccessibilityService() {
+    private val textEditingDelegate = lazy {
+        com.slideindex.app.textediting.TextEditingController(this) {
+            deps.settingsRepository.readSnapshot().clipboardPasteFvStyleEnabled
+        }
+    }
+    val textEditing get() = textEditingDelegate.value
+
 
     @javax.inject.Inject lateinit var deps: AppDependencies
     @javax.inject.Inject lateinit var messageReminderOrchestrator: MessageReminderOrchestrator
     @javax.inject.Inject lateinit var backTapGestureHost: BackTapGestureHost
+    @javax.inject.Inject lateinit var toastHistoryRecorder: ToastHistoryRecorder
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var edgeOverlayHost: EdgeOverlayHost? = null
@@ -146,6 +155,13 @@ class SlideIndexAccessibilityService : AccessibilityService() {
     @SuppressLint("SwitchIntDef") // Only handle the event types this service cares about
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
+        if (textEditingDelegate.isInitialized() && event.eventType in setOf(
+                AccessibilityEvent.TYPE_VIEW_FOCUSED,
+                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+                AccessibilityEvent.TYPE_WINDOWS_CHANGED,
+            )) {
+            runCatching { textEditing.onInputFocusChanged() }
+        }
         edgeOverlayHost?.onAccessibilityEvent(event)
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
@@ -171,6 +187,17 @@ class SlideIndexAccessibilityService : AccessibilityService() {
                 // 用它失效会让缓存失去意义；前台正确性由 WINDOW_STATE_CHANGED + TTL 双重保证。
                 foregroundTracker.handleWindowsChanged()
                 handleImeWindowsChanged()
+            }
+            AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> {
+                // 标准文本 Toast 由系统（ToastPresenter）以这条事件发出；自定义 View / 自绘浮层没有它。
+                // 同一事件类型历史上也用于通知等场景，必须按 className 过滤，不能只看事件类型。
+                if (event.className?.toString() != TOAST_CLASS_NAME) return
+                val text = event.text.joinToString("")
+                    .ifBlank { event.contentDescription?.toString().orEmpty() }
+                toastHistoryRecorder.record(
+                    packageName = event.packageName?.toString(),
+                    text = text,
+                )
             }
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
                 onScrollObserved(event)
@@ -214,6 +241,7 @@ class SlideIndexAccessibilityService : AccessibilityService() {
 
         private val mainHandler = Handler(Looper.getMainLooper())
         private const val IME_WINDOWS_CHANGED_COALESCE_MS = 200L
+        private const val TOAST_CLASS_NAME = "android.widget.Toast"
 
         fun dispatchExternalGestureAction(
             action: GestureAction,
@@ -1463,11 +1491,15 @@ class SlideIndexAccessibilityService : AccessibilityService() {
     ): Boolean =
         edgeOverlayHost?.dispatchExternalGestureAction(action, anchorRawY, panelSide) == true
 
+    fun requestEdgePanelBackIfShowing(): Boolean =
+        edgeOverlayHost?.requestEdgePanelBackIfShowing() == true
+
     fun toggleDock() {
         edgeOverlayHost?.toggleDock()
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        textEditing.destroy()
         Log.w(TAG, "onUnbind: accessibility service unbound by system")
         // 心跳先停：之后如果还有窗口没拆掉，OverlayHostLease 会在租约过期时兜底摘除。
         stopOverlayHostLease()
@@ -1513,6 +1545,7 @@ class SlideIndexAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        textEditing.destroy()
         mainHandler.removeCallbacks(coalescedImeWindowsChangedWork)
         mainHandler.removeCallbacks(configChangeSuppressionRunnable)
         mainHandler.removeCallbacks(configChangeFinalSettleRunnable)

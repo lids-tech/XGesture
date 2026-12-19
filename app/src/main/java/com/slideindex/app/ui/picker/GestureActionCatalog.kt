@@ -25,6 +25,7 @@ enum class GestureActionCategory(@StringRes val titleRes: Int) {
     Intelligence(R.string.action_category_intelligence),
     Panel(R.string.action_category_panel),
     Pointer(R.string.action_category_pointer),
+    TextEditing(R.string.text_editing_category),
     Other(R.string.action_category_other),
 }
 
@@ -126,6 +127,21 @@ object GestureActionCatalog {
     }
 
     fun categoryOf(action: GestureAction): GestureActionCategory = when (action.type) {
+        GestureActionType.TEXT_UNDO,
+        GestureActionType.TEXT_REDO,
+        GestureActionType.TEXT_COPY,
+        GestureActionType.TEXT_CUT,
+        GestureActionType.CLIPBOARD_PASTE,
+        GestureActionType.SELECT_BEFORE_CURSOR,
+        GestureActionType.TEXT_SELECT_ALL,
+        GestureActionType.SELECT_AFTER_CURSOR,
+        GestureActionType.TEXT_DELETE,
+        GestureActionType.TEXT_CLEAR_ALL,
+        GestureActionType.TEXT_CLEAR_BEFORE_CURSOR,
+        GestureActionType.SELECT_WORD_AT_CURSOR,
+        GestureActionType.EDIT_TOOLBAR,
+        GestureActionType.MOVE_CURSOR,
+        -> GestureActionCategory.TextEditing
         // 1. 导航与系统 (Navigation & System)
         GestureActionType.NONE,
         GestureActionType.CORNER_INNER_PIN_WHEEL,
@@ -155,6 +171,7 @@ object GestureActionCatalog {
         GestureActionType.SCROLL_TO_TOP,
         GestureActionType.SCROLL_TO_BOTTOM,
         GestureActionType.PAGE_SCROLL,
+        GestureActionType.QUICK_SHARE,
         -> GestureActionCategory.Navigation
 
         // 2. 开关与调节 (Controls & Media)
@@ -203,6 +220,7 @@ object GestureActionCatalog {
         GestureActionType.SCREENSHOT,
         GestureActionType.REGIONAL_SCREENSHOT_PICK,
         GestureActionType.FULLSCREEN_SCREENSHOT_PICK,
+        GestureActionType.CLIPBOARD_PICK,
         GestureActionType.SMART_SCREENSHOT,
         GestureActionType.LONG_SCREENSHOT,
         GestureActionType.SCREEN_DRAW,
@@ -215,6 +233,12 @@ object GestureActionCatalog {
         GestureActionType.UNIVERSAL_COPY,
         GestureActionType.FOREGROUND_ACTIVITY_INSPECTOR,
         GestureActionType.MAGNIFIER,
+        // 「扫码与付款码」一族（系统 / 微信 / 支付宝）：在「截屏与识别」tab 内单独成组。
+        GestureActionType.QR_SCAN,
+        GestureActionType.WECHAT_SCAN,
+        GestureActionType.ALIPAY_SCAN,
+        GestureActionType.WECHAT_PAY_CODE,
+        GestureActionType.ALIPAY_PAY_CODE,
         GestureActionType.VOICE_SEARCH,
         GestureActionType.VOICE_ASSISTANT,
         GestureActionType.LAUNCH_ASSISTANT,
@@ -237,16 +261,10 @@ object GestureActionCatalog {
         GestureActionType.OPEN_STASH_PANEL,
         GestureActionType.OPEN_CLIPBOARD_PANEL,
         GestureActionType.OPEN_CLIPBOARD_FLOAT,
-        GestureActionType.CLIPBOARD_PICK,
-        GestureActionType.CLIPBOARD_PASTE,
         GestureActionType.FILE_BROWSER,
         GestureActionType.SEARCH_PANEL,
         GestureActionType.VOLUME_PANEL,
         GestureActionType.SHAKE_MENU,
-        GestureActionType.WECHAT_SCAN,
-        GestureActionType.WECHAT_PAY_CODE,
-        GestureActionType.ALIPAY_SCAN,
-        GestureActionType.ALIPAY_PAY_CODE,
         GestureActionType.OPEN_LINK,
         -> GestureActionCategory.Panel
 
@@ -356,6 +374,7 @@ object GestureActionCatalog {
         GestureAction.KeepScreenOn,
         GestureAction.ScreenOffKeepAwake,
         GestureAction.TouchBlock,
+        GestureAction.QuickShare,
         GestureAction.ScrollToTop,
         GestureAction.ScrollToBottom,
         GestureAction.PageScroll,
@@ -408,6 +427,7 @@ object GestureActionCatalog {
         GestureAction.Screenshot,
         GestureAction.RegionalScreenshotPick,
         GestureAction.FullscreenScreenshotPick,
+        GestureAction.ClipboardPick,
         GestureAction.SmartScreenshot,
         GestureAction.ScreenDraw,
         GestureAction.PinToScreen,
@@ -423,6 +443,12 @@ object GestureActionCatalog {
         GestureAction.VoiceSearch,
         GestureAction.VoiceAssistant,
         GestureAction.LaunchAssistant,
+        // 「扫码与付款码」一族（系统 / 微信 / 支付宝）相邻，放在「截屏与识别」末尾。
+        GestureAction.QrScan,
+        GestureAction.WechatScan,
+        GestureAction.AlipayScan,
+        GestureAction.WechatPayCode,
+        GestureAction.AlipayPayCode,
 
         // 4. 面板与启动器 (Panels & Launchers)
         GestureAction.QuickMenu,
@@ -430,17 +456,11 @@ object GestureActionCatalog {
         GestureAction.WidgetPopupOverlay(),
         GestureAction.FloatComponent(),
         GestureAction.StashPanel,
-        GestureAction.ClipboardPick,
-        GestureAction.ClipboardPaste,
         GestureAction.FileBrowser,
         GestureAction.SearchPanel,
         GestureAction.VolumePanel,
         GestureAction.OpenShakeMenu(),
         GestureAction.AppCarouselSwitcher,
-        GestureAction.WechatScan,
-        GestureAction.WechatPayCode,
-        GestureAction.AlipayScan,
-        GestureAction.AlipayPayCode,
         GestureAction.OpenLink(url = ""),
 
         // 5. 指针与高级工具 (Pointer & Advanced)
@@ -452,6 +472,21 @@ object GestureActionCatalog {
         // 「注入文本」：面板或单条绑定。原来只进了动作库树、没进这张选择器清单，
         // 所以手势 / 轮盘里根本选不到它。
         GestureAction.InjectText(),
+        GestureAction.TextUndo,
+        GestureAction.TextRedo,
+        GestureAction.TextCopy,
+        GestureAction.TextCut,
+        GestureAction.ClipboardPaste,
+        GestureAction.SelectBeforeCursor,
+        GestureAction.TextSelectAll,
+        GestureAction.SelectAfterCursor,
+        GestureAction.TextDelete,
+        GestureAction.TextClearAll,
+        GestureAction.TextClearBeforeCursor,
+        GestureAction.SelectWordAtCursor,
+        GestureAction.EditToolbar,
+        GestureAction.MoveCursor(),
+
         GestureAction.SimulateKeyEvent(),
         GestureAction.FreezerPanel,
         GestureAction.Refreeze,

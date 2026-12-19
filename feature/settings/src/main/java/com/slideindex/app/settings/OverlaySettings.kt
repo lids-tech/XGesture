@@ -23,6 +23,7 @@ enum class IconPlateMode(val id: Int) {
 data class OverlaySettings(
     val iconPlateModeId: Int = IconPlateMode.SYSTEM_DARK.id,
     val globalIconShape: FvIconShape = FvIconShape.SQUIRCLE,
+    val globalIconFillScale: Float = IconFillScaleLimits.DEFAULT_SCALE,
     val themeColorArgb: Int = 0xFF6750A4.toInt(),
     val dynamicColorEnabled: Boolean = true,
     val themePaletteStyleId: Int = ThemePaletteStyle.TONAL_SPOT.id,
@@ -149,9 +150,8 @@ data class OverlaySettings(
     val clipboardHistoryFloatHandleWidthDp: Float = HistoryFloatHandleAppearance.DEFAULT_WIDTH_DP,
     val clipboardHistoryFloatHandleHeightDp: Float = HistoryFloatHandleAppearance.DEFAULT_HEIGHT_DP,
     val clipboardHistoryFloatHandleAlpha: Float = HistoryFloatHandleAppearance.DEFAULT_ALPHA,
-    val clipboardFloatEnabled: Boolean = false,
     val clipboardFloatShowChip: Boolean = true,
-    /** 「键盘弹出时显示」：允许内置剪贴板组件浮窗跟随 IME 自动弹出（总开关打开时才生效）。 */
+    /** 「键盘弹出时显示」：允许内置剪贴板组件浮窗跟随 IME 自动弹出。 */
     val clipboardImeAutoShow: Boolean = false,
     val clipboardFloatChipFollowIme: Boolean = true,
     val clipboardFloatChipX: Int = ClipboardFloatWindowMetrics.UNSET_POSITION,
@@ -328,11 +328,15 @@ data class OverlaySettings(
     val searchPanelDefaultEngineId: String? get() = searchPanel.searchPanelDefaultEngineId
     val searchPanelInputBehavior: SearchPanelInputBehavior get() = searchPanel.searchPanelInputBehavior
     val searchPanelEnterAction: SearchPanelEnterAction get() = searchPanel.searchPanelEnterAction
+    val searchPanelSelectAllToolbar: Boolean get() = searchPanel.searchPanelSelectAllToolbar
+    val searchPanelShowEngines: Boolean get() = searchPanel.searchPanelShowEngines
     val searchPanelContactSearchEnabled: Boolean get() = searchPanel.searchPanelContactSearchEnabled
     val searchPanelFileSearchEnabled: Boolean get() = searchPanel.searchPanelFileSearchEnabled
     val searchPanelAppSearchEnabled: Boolean get() = searchPanel.searchPanelAppSearchEnabled
     val searchPanelSettingsSearchEnabled: Boolean get() = searchPanel.searchPanelSettingsSearchEnabled
     val searchPanelShortcutSearchEnabled: Boolean get() = searchPanel.searchPanelShortcutSearchEnabled
+    val searchPanelLibrarySearchEnabled: Boolean get() = searchPanel.searchPanelLibrarySearchEnabled
+    val searchPanelLibraryDisplayStyle: SearchPanelAppDisplayStyle get() = searchPanel.searchPanelLibraryDisplayStyle
     val searchPanelClipboardSearchEnabled: Boolean get() = searchPanel.searchPanelClipboardSearchEnabled
     val searchPanelFileTypesEnabled: Set<String> get() = searchPanel.searchPanelFileTypesEnabled
     val searchPanelFileShowFolders: Boolean get() = searchPanel.searchPanelFileShowFolders
@@ -360,6 +364,7 @@ data class OverlaySettings(
     companion object {
         fun from(settings: AppSettings): OverlaySettings = OverlaySettings(
             globalIconShape = settings.globalIconShape,
+            globalIconFillScale = settings.globalIconFillScale,
             themeColorArgb = settings.themeColorArgb,
             dynamicColorEnabled = settings.dynamicColorEnabled,
             themePaletteStyleId = settings.themePaletteStyleId,
@@ -475,7 +480,6 @@ data class OverlaySettings(
             clipboardHistoryFloatHandleWidthDp = settings.clipboardHistoryFloatHandleWidthDp,
             clipboardHistoryFloatHandleHeightDp = settings.clipboardHistoryFloatHandleHeightDp,
             clipboardHistoryFloatHandleAlpha = settings.clipboardHistoryFloatHandleAlpha,
-            clipboardFloatEnabled = settings.clipboardFloatEnabled,
             clipboardFloatShowChip = settings.clipboardFloatShowChip,
             clipboardImeAutoShow = settings.clipboardImeAutoShow,
             clipboardFloatChipFollowIme = settings.clipboardFloatChipFollowIme,

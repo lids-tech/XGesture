@@ -157,6 +157,8 @@ internal object SettingsSearchIndex {
         page(R.string.search_panel_settings_section_layout, MainBottomNavDestination.Home, AppNavKey.SearchPanelPresentationLayout, parent = AppNavKey.SearchPanel)
         page(R.string.search_panel_pinned_apps_pick_title, MainBottomNavDestination.Home, AppNavKey.SearchPanelPinnedApps, parent = AppNavKey.SearchPanelPresentationLayout)
         page(R.string.search_panel_section_shortcuts, MainBottomNavDestination.Home, AppNavKey.SearchPanelShortcutSearch, parent = AppNavKey.SearchPanel)
+        page(R.string.search_panel_library_search_title, MainBottomNavDestination.Home, AppNavKey.SearchPanelLibrarySettings, parent = AppNavKey.SearchPanel)
+
         page(R.string.search_panel_settings_search_title, MainBottomNavDestination.Home, AppNavKey.SearchPanelSystemSettingsSearch, parent = AppNavKey.SearchPanel)
         page(R.string.share_image_ocr_history_title, MainBottomNavDestination.Home, AppNavKey.ShareImageOcrHistory, parent = AppNavKey.FloatBallPick)
         page(R.string.float_ball_translate_mlkit_models, MainBottomNavDestination.Home, AppNavKey.TranslateModels, parent = AppNavKey.FloatBallTranslation)
@@ -194,9 +196,8 @@ internal object SettingsSearchIndex {
         page(R.string.app_carousel_settings_title, MainBottomNavDestination.Extension, AppNavKey.AppCarouselSwitcherSettings)
         page(R.string.clipboard_float_app_blacklist, MainBottomNavDestination.Extension, AppNavKey.ClipboardFloatBlacklist, parent = AppNavKey.ClipboardFloatSettings)
         page(R.string.clipboard_float_section, MainBottomNavDestination.Extension, AppNavKey.ClipboardFloatSettings, parent = AppNavKey.StashClipboard)
-        page(R.string.stash_clipboard_section_clipboard, MainBottomNavDestination.Extension, AppNavKey.ClipboardHistorySettings, parent = AppNavKey.StashClipboard)
         page(R.string.clipboard_lsposed_whitelist, MainBottomNavDestination.Extension, AppNavKey.ClipboardLsposedWhitelist, parent = AppNavKey.ClipboardMonitoringSettings)
-        page(R.string.clipboard_monitoring_page_title, MainBottomNavDestination.Extension, AppNavKey.ClipboardMonitoringSettings, parent = AppNavKey.ClipboardHistorySettings)
+        page(R.string.clipboard_monitoring_page_title, MainBottomNavDestination.Extension, AppNavKey.ClipboardMonitoringSettings, parent = AppNavKey.StashClipboard)
         page(R.string.drag_drop_flow_title, MainBottomNavDestination.Extension, AppNavKey.DragDropFlowSettings)
         page(R.string.drag_drop_flow_file_engines_title, MainBottomNavDestination.Extension, AppNavKey.FileShareEngineSettings, parent = AppNavKey.DragDropFlowSettings)
         page(R.string.about_section_title, MainBottomNavDestination.Extension, AppNavKey.ExtensionAbout)
@@ -246,6 +247,7 @@ internal object SettingsSearchIndex {
         page(R.string.shell_panel_title, MainBottomNavDestination.Library, AppNavKey.ShellCommands, parent = AppNavKey.LibraryHub)
         page(R.string.stash_clipboard_settings_title, MainBottomNavDestination.Extension, AppNavKey.StashClipboard)
         page(R.string.floating_panel_title, MainBottomNavDestination.Extension, AppNavKey.StashPanelSettings, parent = AppNavKey.StashClipboard)
+        page(R.string.toast_history_title, MainBottomNavDestination.Extension, AppNavKey.ToastHistory, parent = AppNavKey.ExtensionHub)
         page(R.string.widget_panel_settings_title, MainBottomNavDestination.Library, AppNavKey.WidgetPanel, parent = AppNavKey.LibraryHub)
     }
 

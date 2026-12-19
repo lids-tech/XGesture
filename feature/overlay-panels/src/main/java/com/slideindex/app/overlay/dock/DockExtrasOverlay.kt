@@ -661,6 +661,7 @@ internal class DockToolbarWindow(
     private var popupParams: WindowManager.LayoutParams? = null
 
     private var paletteState by mutableStateOf(DockPalette.resolve(DockConfig(), true))
+    private var hapticEnabledState by mutableStateOf(true)
     private var visibleState by mutableStateOf(false)
     private var targetVisibleState by mutableStateOf(false)
     private var toolbarModeState by mutableIntStateOf(0) // 0=收起 1=控制(亮度+音量+开关) 2=媒体控制
@@ -714,8 +715,10 @@ internal class DockToolbarWindow(
         dockLeftPx: Int,
         dockWidthPx: Int,
         windowType: Int,
+        hapticEnabled: Boolean,
     ) {
         paletteState = palette
+        hapticEnabledState = hapticEnabled
         currentBottomAnchorPx = bottomAnchorPx
         currentDockLeftPx = dockLeftPx
         currentWindowType = windowType
@@ -734,6 +737,9 @@ internal class DockToolbarWindow(
         val existingRoot = root
         val existingParams = params
         if (existingRoot != null && existingParams != null) {
+            if (existingRoot.visibility != android.view.View.VISIBLE) {
+                existingRoot.visibility = android.view.View.VISIBLE
+            }
             var changed = false
             if (existingParams.y != bottomAnchorPx) { existingParams.y = bottomAnchorPx; changed = true }
             if (existingParams.x != dockLeftPx) { existingParams.x = dockLeftPx; changed = true }
@@ -754,6 +760,7 @@ internal class DockToolbarWindow(
                         mode = toolbarModeState,
                         dockWidthPx = dockWidthPxState,
                         targetVisible = targetVisibleState,
+                        hapticEnabled = hapticEnabledState,
                         onToggleControls = {
                             val next = if (toolbarModeState == 1) 0 else 1
                             updateBarWindowWidth(next == 1)
@@ -767,7 +774,7 @@ internal class DockToolbarWindow(
                             syncPopupWindow()
                         },
                         onExitComplete = {
-                            if (!targetVisibleState) dismiss()
+                            if (!targetVisibleState) hideWindow()
                         },
                         onExecuteAction = onExecuteAction,
                     )
@@ -799,6 +806,7 @@ internal class DockToolbarWindow(
             composeView = cv
             owner = newOwner
             params = lp
+            ensurePopupAttached(initialVisible = false)
         }.onFailure {
             runCatching { windowManager.removeViewImmediate(container) }
             com.slideindex.app.overlay.OverlayCompose.teardownOverlayCompose(cv, newOwner)
@@ -821,6 +829,9 @@ internal class DockToolbarWindow(
         val existingRoot = popupRoot
         val existingParams = popupParams
         if (existingRoot != null && existingParams != null) {
+            if (existingRoot.visibility != android.view.View.VISIBLE) {
+                existingRoot.visibility = android.view.View.VISIBLE
+            }
             var changed = false
             if (existingParams.y != popupY) { existingParams.y = popupY; changed = true }
             if (existingParams.x != currentDockLeftPx) { existingParams.x = currentDockLeftPx; changed = true }
@@ -830,6 +841,14 @@ internal class DockToolbarWindow(
             }
             return
         }
+        ensurePopupAttached(initialVisible = true)
+    }
+
+    private fun ensurePopupAttached(initialVisible: Boolean) {
+        if (popupRoot != null) return
+        val density = hostContext.resources.displayMetrics.density
+        val popupY = currentBottomAnchorPx + (44f * density).roundToInt()
+        val popupW = min((316f * density).roundToInt(), max((240f * density).roundToInt(), dockWidthPxState))
         val themedCtx = com.slideindex.app.overlay.OverlayCompose.themedContext(hostContext)
         val newOwner = OverlayComposeOwner()
         val cv = com.slideindex.app.overlay.OverlayCompose.createComposeView(themedCtx, newOwner).apply {
@@ -841,13 +860,14 @@ internal class DockToolbarWindow(
                         targetVisible = popupTargetVisibleState,
                         brightnessBridge = brightnessBridge,
                         onExitComplete = {
-                            if (!popupTargetVisibleState) dismissPopup()
+                            if (!popupTargetVisibleState) hidePopupWindow()
                         },
                     )
                 }
             }
         }
         val container = FrameLayout(themedCtx).apply {
+            visibility = if (initialVisible) android.view.View.VISIBLE else android.view.View.GONE
             com.slideindex.app.overlay.OverlayCompose.bindOwners(this, newOwner)
             addView(cv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         }
@@ -877,6 +897,12 @@ internal class DockToolbarWindow(
         }
     }
 
+    private fun hidePopupWindow() {
+        popupVisibleState = false
+        popupTargetVisibleState = false
+        popupRoot?.visibility = android.view.View.GONE
+    }
+
     private fun dismissPopup() {
         popupVisibleState = false
         popupTargetVisibleState = false
@@ -891,12 +917,23 @@ internal class DockToolbarWindow(
         com.slideindex.app.overlay.OverlayCompose.teardownOverlayCompose(cv, o)
     }
 
+    fun hideWindow() {
+        shrinkWidthRunnable?.let { mainHandler.removeCallbacks(it) }
+        shrinkWidthRunnable = null
+        hidePopupWindow()
+        visibleState = false
+        targetVisibleState = false
+        toolbarModeState = 0
+        root?.visibility = android.view.View.GONE
+    }
+
     fun dismiss() {
         shrinkWidthRunnable?.let { mainHandler.removeCallbacks(it) }
         shrinkWidthRunnable = null
         dismissPopup()
         visibleState = false
         targetVisibleState = false
+        toolbarModeState = 0
         val r = root
         val cv = composeView
         val o = owner
@@ -915,6 +952,7 @@ private fun DockQuickToolbarHostContent(
     mode: Int,
     dockWidthPx: Int,
     targetVisible: Boolean,
+    hapticEnabled: Boolean,
     onToggleControls: () -> Unit,
     onToggleMedia: () -> Unit,
     onExitComplete: () -> Unit,
@@ -959,6 +997,7 @@ private fun DockQuickToolbarHostContent(
             palette = palette,
             mode = mode,
             maxBarWidthDp = maxBarWidthDp,
+            hapticEnabled = hapticEnabled,
             onToggleControls = onToggleControls,
             onToggleMedia = onToggleMedia,
             onExecuteAction = onExecuteAction,
@@ -1238,6 +1277,7 @@ private fun DockQuickToolbarRow(
     palette: DockPalette,
     mode: Int,
     maxBarWidthDp: androidx.compose.ui.unit.Dp,
+    hapticEnabled: Boolean,
     onToggleControls: () -> Unit,
     onToggleMedia: () -> Unit,
     onExecuteAction: (GestureAction) -> Unit,
@@ -1245,7 +1285,7 @@ private fun DockQuickToolbarRow(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val openSystemSettings: (String, String?) -> Unit = { action, fallback ->
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         val launched = runCatching {
             context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true

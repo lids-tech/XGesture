@@ -40,6 +40,7 @@ import com.slideindex.app.settings.SearchPanelInputBehavior
 import com.slideindex.app.settings.SearchPanelListOrder
 import com.slideindex.app.ui.miuix.groupedCardItems
 import com.slideindex.app.ui.settings.components.SettingDropdownRow
+import com.slideindex.app.ui.settings.components.SettingExpandableDropdownRow
 import com.slideindex.app.ui.settings.components.SettingNavigationRow
 import com.slideindex.app.ui.settings.components.SettingSwitchRow
 import com.slideindex.app.ui.settings.components.SettingsScreenScaffold
@@ -56,6 +57,7 @@ fun SearchPanelPresentationLayoutSettingsScreen(
     onSetSearchPanelFollowTriggerSide: (Boolean) -> Unit = {},
     onSetSearchPanelListOrder: (SearchPanelListOrder) -> Unit,
     onSetSearchPanelAppDisplayStyle: (SearchPanelAppDisplayStyle) -> Unit,
+    onSetSearchPanelLibraryDisplayStyle: (SearchPanelAppDisplayStyle) -> Unit = {},
     onSetSearchPanelIconShape: (PanelIconShape) -> Unit = {},
     onSetSearchEngineGridColumns: (Int) -> Unit,
     onSetSearchEngineGridRows: (Int) -> Unit,
@@ -66,6 +68,7 @@ fun SearchPanelPresentationLayoutSettingsScreen(
     onSetSearchPanelDimPercent: (Int) -> Unit = {},
     onSetSearchPanelInputBehavior: (SearchPanelInputBehavior) -> Unit,
     onSetSearchPanelEnterAction: (SearchPanelEnterAction) -> Unit,
+    onSetSearchPanelSelectAllToolbar: (Boolean) -> Unit = {},
     onSetSearchPanelPinnedAppsEnabled: (Boolean) -> Unit = {},
     onOpenSearchPanelPinnedApps: () -> Unit = {},
 ) {
@@ -146,6 +149,16 @@ fun SearchPanelPresentationLayoutSettingsScreen(
                             items = appDisplayStyles.map { searchPanelAppDisplayStyleLabel(it) },
                             selectedIndex = appDisplayStyles.indexOf(settings.searchPanelAppDisplayStyle).coerceAtLeast(0),
                             onSelectedIndexChange = { onSetSearchPanelAppDisplayStyle(appDisplayStyles[it]) },
+                        )
+                    },
+                )
+                add(
+                    settingsCardScopeItem("library-display-style") {
+                        SettingDropdownRow(
+                            title = stringResource(R.string.search_panel_library_display_style_title),
+                            items = appDisplayStyles.map { searchPanelAppDisplayStyleLabel(it) },
+                            selectedIndex = appDisplayStyles.indexOf(settings.searchPanelLibraryDisplayStyle).coerceAtLeast(0),
+                            onSelectedIndexChange = { onSetSearchPanelLibraryDisplayStyle(appDisplayStyles[it]) },
                         )
                     },
                 )
@@ -265,13 +278,22 @@ fun SearchPanelPresentationLayoutSettingsScreen(
             items = buildList {
                 add(
                     settingsCardScopeItem("input-behavior") {
-                        SettingDropdownRow(
+                        SettingExpandableDropdownRow(
                             title = stringResource(R.string.search_panel_input_behavior_title),
                             items = inputBehaviorEntries.map { searchPanelInputBehaviorLabel(it) },
                             selectedIndex = inputBehaviorEntries.indexOf(settings.searchPanelInputBehavior)
                                 .coerceAtLeast(0),
+                            expanded = settings.searchPanelInputBehavior == SearchPanelInputBehavior.SELECT_ALL,
                             onSelectedIndexChange = { onSetSearchPanelInputBehavior(inputBehaviorEntries[it]) },
-                        )
+                        ) {
+                            SettingSwitchRow(
+                                title = stringResource(R.string.search_panel_select_all_toolbar_title),
+                                subtitle = stringResource(R.string.search_panel_select_all_toolbar_desc),
+                                checked = settings.searchPanelSelectAllToolbar,
+                                enabled = true,
+                                onCheckedChange = onSetSearchPanelSelectAllToolbar,
+                            )
+                        }
                     },
                 )
                 add(

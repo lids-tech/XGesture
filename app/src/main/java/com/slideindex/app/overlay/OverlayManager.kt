@@ -68,6 +68,8 @@ class OverlayManager(
         Log.d("XGStartup", "applySettings serviceEnabled=" + settings.serviceEnabled +
             " triggersShown=" + triggersShown + " suppressed=" + triggersSuppressed)
         currentSettings = settings
+        // 图标"放大量"是所有面板共用的绘制参数，在唯一的设置入口刷新一次即可。
+        com.slideindex.app.overlay.IconFillScaleState.scale = settings.globalIconFillScale
         if (!settings.serviceEnabled) {
             Log.d("XGStartup", "applySettings SKIP: serviceEnabled=false")
             clearAllOverlayBrightness()
@@ -707,6 +709,11 @@ class OverlayManager(
         val view = controller.overlayPresentation ?: return false
         return view.dispatchExternalAction(action, anchorRawY)
     }
+
+    /** 当前任一显示的边缘浮层面板消费一次返回（快速启动器 / 任务切换器 / 命令面板）。 */
+    fun requestEdgePanelBackIfShowing(): Boolean =
+        listOfNotNull(leftController, rightController, bottomController, topController)
+            .any { it.requestEdgePanelBackIfShowing() }
 
     private fun resolvePanelHostController(panelSide: PanelSide?): SideOverlayController? {
         if (panelSide == null) {

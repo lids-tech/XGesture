@@ -56,6 +56,9 @@ class SideOverlayController(
     internal val overlayPresentation: EdgeGestureOverlayView?
         get() = windowManager.presentationView
 
+    internal fun requestEdgePanelBackIfShowing(): Boolean =
+        windowManager.presentationView?.handleOverlayBackPress() == true
+
     /**
      * 面板专用宿主：该侧**没有触钮**时，为了承载面板而按需挂的一扇全屏画布。
      *
