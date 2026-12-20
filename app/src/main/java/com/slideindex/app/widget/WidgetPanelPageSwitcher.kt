@@ -74,8 +74,7 @@ internal class WidgetPanelPageSwitcher(
         }
         overlay.addView(menu, FrameLayout.LayoutParams(dp(200f), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             topMargin = dp(10f)
-            bottomMargin = dp(WidgetPanelLayoutMetrics.DEFAULT_PANEL_PADDING_DP) +
-                dp(CAPSULE_HEIGHT_DP + CAPSULE_VERTICAL_INSET_DP + 6f)
+            bottomMargin = dp(CAPSULE_HEIGHT_DP + FOOTER_INSET_DP + 6f)
         })
     }
 
@@ -177,7 +176,9 @@ internal class WidgetPanelPageSwitcher(
 
     companion object {
         private const val CAPSULE_HEIGHT_DP = 24f
-        private const val CAPSULE_VERTICAL_INSET_DP = 2f
-        const val FOOTER_HEIGHT_DP = CAPSULE_HEIGHT_DP + 2 * CAPSULE_VERTICAL_INSET_DP
+        private const val FOOTER_INSET_DP = WidgetPanelLayoutMetrics.DEFAULT_PANEL_PADDING_DP
+        const val FOOTER_HEIGHT_DP = CAPSULE_HEIGHT_DP + 2 * FOOTER_INSET_DP
+        // 窗口尺寸已经计入一次面板底部内边距，多页时把它并入页脚，不重复计入。
+        const val EXTRA_PANEL_HEIGHT_DP = FOOTER_HEIGHT_DP - FOOTER_INSET_DP
     }
 }

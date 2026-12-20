@@ -911,6 +911,12 @@ class WidgetPopupCardLayout(
 
     private fun updateDots() {
         pageSwitcher.update(pages, currentPageIndex)
+        // 多页的页脚已包含胶囊下方的留白，单页仍保留面板原有内边距。
+        val container = pageSwitcher.footer.parent as LinearLayout
+        val bottomPadding = if (pages.size > 1) 0 else container.paddingTop
+        if (container.paddingBottom != bottomPadding) {
+            container.setPadding(container.paddingLeft, container.paddingTop, container.paddingRight, bottomPadding)
+        }
     }
 
     fun updatePages(updated: List<WidgetPanelPage>) {
