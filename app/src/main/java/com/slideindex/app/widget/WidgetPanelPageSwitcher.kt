@@ -176,9 +176,9 @@ internal class WidgetPanelPageSwitcher(
 
     companion object {
         private const val CAPSULE_HEIGHT_DP = 24f
-        private const val FOOTER_INSET_DP = WidgetPanelLayoutMetrics.DEFAULT_PANEL_PADDING_DP
+        private const val FOOTER_INSET_DP = 2f
         const val FOOTER_HEIGHT_DP = CAPSULE_HEIGHT_DP + 2 * FOOTER_INSET_DP
         // 窗口尺寸已经计入一次面板底部内边距，多页时把它并入页脚，不重复计入。
-        const val EXTRA_PANEL_HEIGHT_DP = FOOTER_HEIGHT_DP - FOOTER_INSET_DP
+        const val EXTRA_PANEL_HEIGHT_DP = FOOTER_HEIGHT_DP - WidgetPanelLayoutMetrics.DEFAULT_PANEL_PADDING_DP
     }
 }
