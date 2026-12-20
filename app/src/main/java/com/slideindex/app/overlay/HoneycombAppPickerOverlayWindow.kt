@@ -38,7 +38,9 @@ object HoneycombAppPickerOverlayWindow {
         anchorRawX: Float,
         anchorRawY: Float,
         externalTracking: Boolean,
-        onLaunch: (QuickLauncherItem, Boolean) -> Unit
+        onLaunch: (QuickLauncherItem, Boolean) -> Unit,
+        /** 触发侧；左右侧触发时优先按它决定蜂窝开在左角还是右角，不再看手指坐标。 */
+        panelSide: PanelSide? = null,
     ): Boolean {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             var result = false
@@ -50,7 +52,8 @@ object HoneycombAppPickerOverlayWindow {
                     anchorRawX,
                     anchorRawY,
                     externalTracking,
-                    onLaunch
+                    onLaunch,
+                    panelSide,
                 )
                 latch.countDown()
             }
@@ -77,20 +80,22 @@ object HoneycombAppPickerOverlayWindow {
         val appRepository = deps?.appRepository
         val apps = appRepository?.getCachedApps().orEmpty()
         val appsByPackage = apps.associateBy { it.packageName }
+        // 图标底板要按蜂窝实际使用的形状来烤；形状算在解析图标之前
+        val displayConfig = HoneycombDisplayConfig.from(settings)
         val targets = HoneycombTargetResolver.resolve(
             hostContext,
             items,
             appsByPackage,
             appRepository,
             settings.activityShortcuts,
-            settings.shellCommands
+            settings.shellCommands,
+            displayConfig.iconShape,
         )
         if (targets.isEmpty()) {
             Log.w(TAG, "show: no resolvable honeycomb targets")
             return false
         }
 
-        val displayConfig = HoneycombDisplayConfig.from(settings)
         // 按住滑选的前提是「调用方之后会持续喂手指坐标」：目前只有触钮持续触发（槽位直接绑
         // 蜂窝）和悬浮球长按会这么做。没有人喂坐标的入口——快速启动器条目、圆环/轮盘槽位、
         // 悬浮球单击、宏等——若仍按按住滑选打开，overlay 会等一个永远不会到来的 MOVE：
@@ -103,10 +108,14 @@ object HoneycombAppPickerOverlayWindow {
             displayConfig
         }
         val screenWidth = hostContext.resources.displayMetrics.widthPixels
-        val corner = if (anchorRawX < screenWidth * 0.5f) {
-            HoneycombCorner.LEFT
-        } else {
-            HoneycombCorner.RIGHT
+        val corner = when (panelSide) {
+            PanelSide.LEFT -> HoneycombCorner.LEFT
+            PanelSide.RIGHT -> HoneycombCorner.RIGHT
+            else -> if (anchorRawX < screenWidth * 0.5f) {
+                HoneycombCorner.LEFT
+            } else {
+                HoneycombCorner.RIGHT
+            }
         }
 
         val overlayController = controller ?: HoneycombOverlayController(hostContext, mainHandler).also {
@@ -160,6 +169,7 @@ object HoneycombAppPickerOverlayWindow {
                 appRepository = appRepository,
                 activityShortcuts = settings.activityShortcuts,
                 shellCommands = settings.shellCommands,
+                iconShape = displayConfig.iconShape,
                 onIconsReady = {
                     if (controller === overlayController && overlayController.isVisible) {
                         overlayController.refreshIcons()

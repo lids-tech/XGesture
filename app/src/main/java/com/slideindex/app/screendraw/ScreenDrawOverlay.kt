@@ -85,6 +85,13 @@ object ScreenDrawOverlay {
     private var toolbarParams: WindowManager.LayoutParams? = null
     private var toolbarOwner: OverlayComposeOwner? = null
     private var toolbarBlurEnabled = false
+    /**
+     * 主题设置快照：浮窗创建时**同步**取一次（readSnapshot），首帧就用用户主题渲染，
+     * 不再先按 AppSettings() 默认（静谧蓝）画一帧再切到自定义颜色 —— 那就是拉起小窗时
+     * 看到的"色调一瞬间切换"。
+     */
+    private val themeSettingsState = mutableStateOf<com.slideindex.app.settings.AppSettings?>(null)
+    private var settingsRepository: com.slideindex.app.settings.SettingsRepository? = null
     private val orientationState = mutableStateOf(ScreenDrawOrientation.HORIZONTAL)
     private val currentToolState = mutableStateOf(ScreenDrawTool.PEN)
     private val popupOptionsToolState = mutableStateOf<ScreenDrawTool?>(null)
@@ -176,13 +183,14 @@ object ScreenDrawOverlay {
         if (wm == null) return false
 
         val metrics = OverlayScreenMetrics.sizePx(host)
-        uiScale = runCatching {
-            com.slideindex.app.di.OverlayDependencyAccess
-                .overlayDependencies(context)
-                ?.settingsRepository
-                ?.readSnapshot()
-                ?.uiDensityScale
-        }.getOrNull()?.takeIf { it > 0f } ?: 1f
+        val overlayDeps = runCatching {
+            com.slideindex.app.di.OverlayDependencyAccess.overlayDependencies(context)
+        }.getOrNull()
+        val repo = overlayDeps?.settingsRepository
+        settingsRepository = repo
+        val snapshot = runCatching { repo?.readSnapshot() }.getOrNull()
+        themeSettingsState.value = snapshot
+        uiScale = snapshot?.uiDensityScale?.takeIf { it > 0f } ?: 1f
         screenWidth = metrics.first.coerceAtLeast(1)
         screenHeight = metrics.second.coerceAtLeast(1)
         density = host.resources.displayMetrics.density
@@ -272,7 +280,13 @@ object ScreenDrawOverlay {
         val optionsView = OverlayCompose.createComposeView(host, optionsOwner).apply {
             visibility = View.GONE
             setContent {
-                OverlayAwareModuleTheme {
+                val initialThemeSettings = themeSettingsState.value
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    settingsRepository?.settings?.collect { updated ->
+                        themeSettingsState.value = updated
+                    }
+                }
+                OverlayAwareModuleTheme(settings = initialThemeSettings ?: com.slideindex.app.settings.AppSettings()) {
                     androidx.compose.runtime.CompositionLocalProvider(
                         LocalScreenDrawAllowNativeBlur provides optionsPopupAllowNativeBlurState.value,
                     ) {
@@ -455,14 +469,19 @@ object ScreenDrawOverlay {
 
         // 底图必须"先收浮层、等一帧再截"：从快速启动器进绘制时面板还没退场，
         // 直接截会把面板烘进底图，之后长按拖出的整屏图就带着它（用户实测踩过）。
+        // 抓底图期间绘制工具栏必须先保持不可见且不可触摸：整屏截图会把自家无障碍浮层一起拍进去，
+        // 工具栏烘进 backgroundSnapshot 后，长按拖拽合成（startDragAndDropShare）就会把它带上。
         suppressOtherOverlays()
         android.view.Choreographer.getInstance().postFrameCallback {
             mainHandler.postDelayed({
-                SlideIndexAccessibilityService.captureDisplayBitmap { outcome ->
+                val accepted = SlideIndexAccessibilityService.captureDisplayBitmap { outcome ->
+                    if (canvas !== drawCanvas) return@captureDisplayBitmap
                     if (outcome is ScreenshotCaptureOutcome.Success) {
                         drawCanvas.backgroundSnapshot = outcome.bitmap
                     }
+                    revealToolbarAfterBaseCapture(drawCanvas)
                 }
+                if (!accepted) revealToolbarAfterBaseCapture(drawCanvas)
             }, 200L)
         }
 
@@ -470,7 +489,13 @@ object ScreenDrawOverlay {
         val toolbarOwner = OverlayComposeOwner()
         val drawToolbar = OverlayCompose.createComposeView(host, toolbarOwner).apply {
             setContent {
-                OverlayAwareModuleTheme {
+                val initialThemeSettings = themeSettingsState.value
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    settingsRepository?.settings?.collect { updated ->
+                        themeSettingsState.value = updated
+                    }
+                }
+                OverlayAwareModuleTheme(settings = initialThemeSettings ?: com.slideindex.app.settings.AppSettings()) {
                     androidx.compose.foundation.layout.Box(
                         modifier = androidx.compose.ui.Modifier
                             .fillMaxSize()
@@ -518,6 +543,7 @@ object ScreenDrawOverlay {
             OverlayWindowTypes.overlayWindowType(host),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT,
@@ -546,7 +572,7 @@ object ScreenDrawOverlay {
         toolbarParams = toolbarLayout
         this.toolbarOwner = toolbarOwner
         setToolbarBlur(toolbarBlurEnabled)
-        drawToolbar.animate().alpha(1f).setDuration(120L).start()
+        // 淡入与恢复触摸都等底图抓完（见 revealToolbarAfterBaseCapture），避免工具栏被截进底图。
 
         screenOffReceiver = ScreenOffDismissReceiver { dismiss() }.also { it.register(host) }
         rotationMonitor = OverlayDisplayRotationMonitor(host) { dismiss() }.also { it.start() }
@@ -891,7 +917,13 @@ object ScreenDrawOverlay {
         val owner = OverlayComposeOwner()
         val ballComposeView = OverlayCompose.createComposeView(host, owner).apply {
             setContent {
-                OverlayAwareModuleTheme {
+                val initialThemeSettings = themeSettingsState.value
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    settingsRepository?.settings?.collect { updated ->
+                        themeSettingsState.value = updated
+                    }
+                }
+                OverlayAwareModuleTheme(settings = initialThemeSettings ?: com.slideindex.app.settings.AppSettings()) {
                     ScreenDrawMinimizedBallCompose(
                         currentTool = currentToolState.value,
                         shape = shapeState.value,
@@ -1072,7 +1104,7 @@ object ScreenDrawOverlay {
                 setColor(0xEE20232A.toInt()) // 深色半透明磨砂质感
                 setStroke((1f * density).roundToInt(), 0x33FFFFFF)
             }
-            elevation = 16f * density
+            com.slideindex.app.overlay.bindOverlayShadowElevation(this, 16f * density)
             visibility = View.GONE
             isClickable = true
         }
@@ -1429,6 +1461,27 @@ object ScreenDrawOverlay {
             DragFlowSession.end(dragFlowSource)
         }
         return success
+    }
+
+    /**
+     * 底图抓完后再显示绘制工具栏。
+     *
+     * 底图是在工具栏挂上后延后 200ms 截的整屏图，会把自家无障碍浮层一起拍进去；
+     * 工具栏若此时已可见，就会被合成进长按拖拽预览。所以抓底图期间工具栏保持
+     * alpha=0 且不可触摸，等结果回来再淡入。
+     */
+    private fun revealToolbarAfterBaseCapture(drawCanvas: ScreenDrawCanvasView) {
+        if (canvas !== drawCanvas) return
+        val tView = toolbar ?: return
+        val tParams = toolbarParams ?: return
+        if (tParams.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0) {
+            tParams.flags = tParams.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            windowManager?.let { wm ->
+                runCatching { wm.updateViewLayout(tView, tParams) }
+                    .onFailure { Log.e(TAG, "reveal toolbar: updateViewLayout failed", it) }
+            }
+        }
+        tView.animate().alpha(1f).setDuration(120L).start()
     }
 
     fun tempHideForDragFlow() {

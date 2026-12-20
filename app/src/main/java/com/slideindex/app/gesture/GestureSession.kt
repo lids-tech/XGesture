@@ -829,6 +829,7 @@ class GestureSession(
                     externalTracking = false,
                     closeHost = com.slideindex.app.overlay.carousel.AppCarouselCloseDispatcher,
                     privilegedAccess = com.slideindex.app.util.TaskManagerUtil.peekPrivilegedAccess(),
+                    panelSide = sessionSide,
                 )
             }
             is GestureAction.QuickWheel -> {

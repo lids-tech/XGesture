@@ -87,8 +87,6 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
         val messageViewModel: NotificationHubViewModel = hiltViewModel()
         val messageSettings by messageViewModel.messageReminderSettings.collectAsStateWithLifecycle()
         val visibleHistoryCount by messageViewModel.visibleHistoryCount.collectAsStateWithLifecycle()
-        val toastViewModel: ToastHistoryViewModel = hiltViewModel()
-        val toastRecords by toastViewModel.records.collectAsStateWithLifecycle()
         ExtensionHubScreen(
             settings = hubSettings,
             clipboardEntryCount = clipboardEntryCount,
@@ -96,13 +94,11 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
                 messageSettings.hasAnyStyleEnabled(),
             messageReminderSettings = messageSettings,
             notificationHistoryCount = visibleHistoryCount,
-            toastHistoryCount = toastRecords.size,
             notificationListenerEnabled = permissions.notificationListenerEnabled,
             bottomContentPadding = ctx.rootBottomContentPadding,
             bottomNavReselectCount = ctx.bottomNavReselectCount,
             onOpenMessageReminder = { ctx.navigate(AppNavKey.MessageReminder) },
             onOpenNotificationHistory = { ctx.navigate(AppNavKey.NotificationHistory) },
-            onOpenToastHistory = { ctx.navigate(AppNavKey.ToastHistory) },
             onOpenOtpHub = { ctx.navigate(AppNavKey.OtpHub) },
             onOpenExternalInvocations = { ctx.navigate(AppNavKey.ExtensionExternalInvocations) },
             onOpenStashClipboard = { ctx.navigate(AppNavKey.StashClipboard) },
@@ -125,7 +121,7 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
         val records by viewModel.records.collectAsStateWithLifecycle()
         ToastHistoryScreen(
             records = records,
-            onBack = { ctx.navigateBackTo(AppNavKey.ExtensionHub) },
+            onBack = { ctx.navigateBack() },
             onClear = viewModel::clear,
         )
     }
@@ -381,17 +377,31 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
         com.slideindex.app.ui.DragDropFlowSettingsScreen(
             settings = settings,
             onBack = { ctx.navigateBackTo(AppNavKey.ExtensionHub) },
+            onOpenAppearanceSettings = { ctx.navigate(AppNavKey.DragDropFlowAppearanceSettings) },
             onEnabledChange = viewModel::setDragDropFlowEnabled,
             onPositionChange = viewModel::setDragDropFlowPosition,
             onRingPlateStyleChange = viewModel::setDragDropFlowRingPlateStyle,
             onRingCountChange = viewModel::setDragDropFlowRingCount,
+            onRing1CapacityChange = viewModel::setDragDropFlowRing1Capacity,
+            onRing2CapacityChange = viewModel::setDragDropFlowRing2Capacity,
+            onRing3CapacityChange = viewModel::setDragDropFlowRing3Capacity,
             onShowLabelsChange = viewModel::setDragDropFlowShowLabels,
             onRingAnchorModeChange = viewModel::setDragDropFlowRingAnchorMode,
             onRingOffsetYChange = viewModel::setDragDropFlowRingOffsetYDp,
-            onRingSpacingChange = viewModel::setDragDropFlowRingSpacingDp,
+            onRingRadiusChange = viewModel::setDragDropFlowRingRadiusDp,
             onRingIconSizeChange = viewModel::setDragDropFlowRingIconSizeDp,
             onHapticChange = viewModel::setDragDropFlowHapticEnabled,
             onActionsInlineChange = viewModel::setDragDropFlowActionsInline,
+            onActionTintChange = viewModel::setDragDropFlowActionTint,
+            onHandleLengthChange = viewModel::setDragDropFlowHandleLengthDp,
+            onGridColumnsChange = viewModel::setDragDropFlowGridColumns,
+            onMaxColumnsChange = viewModel::setDragDropFlowMaxColumns,
+            onExpandByDefaultChange = viewModel::setDragDropFlowExpandByDefault,
+            onAutoTrackChange = viewModel::setDragDropFlowAutoTrack,
+            onTransitionZoneChange = viewModel::setDragDropFlowTransitionZone,
+            onItemAnimationChange = viewModel::setDragDropFlowItemAnimation,
+            onTransitionMsChange = viewModel::setDragDropFlowTransitionMs,
+            onHandleOffsetChange = viewModel::setDragDropFlowHandleOffsetDp,
             onActionOrderChange = viewModel::setDragDropFlowActionOrder,
             onGlobalPressEnabledChange = viewModel::setDragDropFlowGlobalPressEnabled,
             onGlobalPressTimeoutChange = viewModel::setDragDropFlowGlobalPressTimeout,
@@ -402,6 +412,38 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
             onOpenTextSearchEngines = { ctx.navigate(AppNavKey.FloatBallSearchEngine) },
             onOpenImageSearchEngines = { ctx.navigate(AppNavKey.FloatBallImageSearchEngine) },
             onOpenFileShareEngines = { ctx.navigate(AppNavKey.FileShareEngineSettings) },
+        )
+    }
+
+    hiltEntry<AppNavKey.DragDropFlowAppearanceSettings> {
+        val viewModel: ExtensionSettingsViewModel = hiltViewModel()
+        val settings by viewModel.settings.collectAsStateWithLifecycle()
+        com.slideindex.app.ui.DragDropFlowAppearanceSettingsScreen(
+            settings = settings,
+            onBack = { ctx.navigateBack() },
+            onPositionChange = viewModel::setDragDropFlowPosition,
+            onRingPlateStyleChange = viewModel::setDragDropFlowRingPlateStyle,
+            onRingCountChange = viewModel::setDragDropFlowRingCount,
+            onRing1CapacityChange = viewModel::setDragDropFlowRing1Capacity,
+            onRing2CapacityChange = viewModel::setDragDropFlowRing2Capacity,
+            onRing3CapacityChange = viewModel::setDragDropFlowRing3Capacity,
+            onShowLabelsChange = viewModel::setDragDropFlowShowLabels,
+            onRingAnchorModeChange = viewModel::setDragDropFlowRingAnchorMode,
+            onRingOffsetYChange = viewModel::setDragDropFlowRingOffsetYDp,
+            onRingRadiusChange = viewModel::setDragDropFlowRingRadiusDp,
+            onRingIconSizeChange = viewModel::setDragDropFlowRingIconSizeDp,
+            onHapticChange = viewModel::setDragDropFlowHapticEnabled,
+            onActionsInlineChange = viewModel::setDragDropFlowActionsInline,
+            onActionTintChange = viewModel::setDragDropFlowActionTint,
+            onHandleLengthChange = viewModel::setDragDropFlowHandleLengthDp,
+            onHandleOffsetChange = viewModel::setDragDropFlowHandleOffsetDp,
+            onGridColumnsChange = viewModel::setDragDropFlowGridColumns,
+            onMaxColumnsChange = viewModel::setDragDropFlowMaxColumns,
+            onExpandByDefaultChange = viewModel::setDragDropFlowExpandByDefault,
+            onAutoTrackChange = viewModel::setDragDropFlowAutoTrack,
+            onTransitionZoneChange = viewModel::setDragDropFlowTransitionZone,
+            onItemAnimationChange = viewModel::setDragDropFlowItemAnimation,
+            onTransitionMsChange = viewModel::setDragDropFlowTransitionMs,
         )
     }
 

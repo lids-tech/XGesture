@@ -154,6 +154,7 @@ internal fun GestureSession.trackContinuousGesture(
                     externalTracking = true,
                     closeHost = com.slideindex.app.overlay.carousel.AppCarouselCloseDispatcher,
                     privilegedAccess = com.slideindex.app.util.TaskManagerUtil.peekPrivilegedAccess(),
+                    panelSide = sessionSide,
                 )
                 if (shown) {
                     sessionContinuousPick.appCarouselSwitcher = true
@@ -433,6 +434,7 @@ internal fun GestureSession.handleClassifiedGesture(
                 externalTracking = false,
                 closeHost = com.slideindex.app.overlay.carousel.AppCarouselCloseDispatcher,
                 privilegedAccess = com.slideindex.app.util.TaskManagerUtil.peekPrivilegedAccess(),
+                panelSide = sessionSide,
             )
             val triggerMode = sessionSettings.resolvedTriggerMode(
                 sessionSide,
@@ -624,6 +626,7 @@ internal fun GestureSession.handleClassifiedGesture(
         GestureAction.HolographicLauncher,
         is GestureAction.WidgetPopupOverlay,
         GestureAction.StashPanel,
+        GestureAction.PinCollage,
         GestureAction.ClipboardPanel,
         GestureAction.ClipboardFloat,
         GestureAction.ClipboardPick,
@@ -661,6 +664,7 @@ internal fun GestureSession.handleClassifiedGesture(
         GestureAction.AlipayScan,
         GestureAction.QrScan,
         GestureAction.QuickShare,
+        GestureAction.SelectToSpeak,
         GestureAction.PinToScreen,
         GestureAction.ForegroundActivityInspector,
         GestureAction.SmartScreenshot,
@@ -728,7 +732,9 @@ internal fun GestureSession.dispatchQuickLauncherAction(
             sessionActionExecutor.execute(
                 GestureAction.HoneycombLauncher,
                 sessionSettings,
-                anchorRawY = rawY
+                anchorRawX = rawX,
+                anchorRawY = rawY,
+                panelSide = sessionSide,
             )
             return true
         }
@@ -738,7 +744,9 @@ internal fun GestureSession.dispatchQuickLauncherAction(
             sessionActionExecutor.execute(
                 GestureAction.RingLauncher,
                 sessionSettings,
-                anchorRawY = rawY
+                anchorRawX = rawX,
+                anchorRawY = rawY,
+                panelSide = sessionSide,
             )
             return true
         }
@@ -748,7 +756,9 @@ internal fun GestureSession.dispatchQuickLauncherAction(
             sessionActionExecutor.execute(
                 GestureAction.AppCarouselSwitcher,
                 sessionSettings,
-                anchorRawY = rawY
+                anchorRawX = rawX,
+                anchorRawY = rawY,
+                panelSide = sessionSide,
             )
             return true
         }

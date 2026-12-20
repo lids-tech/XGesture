@@ -39,7 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import com.slideindex.app.overlay.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -146,6 +146,7 @@ fun HistoryTagManagerModal(
     modifier: Modifier = Modifier,
 ) {
     val theme = historyTheme()
+    val shadowsEnabled = com.slideindex.app.overlay.rememberOverlayShadowEnabled()
     // 每次打开都从干净状态开始（关掉时把草稿丢掉，免得下次打开看见上次没提交的名字）。
     var newName by remember(open) { mutableStateOf("") }
     var newColor by remember(open) { mutableStateOf(HistoryTagPalette.first()) }
@@ -272,7 +273,12 @@ fun HistoryTagManagerModal(
                                     translationY = drag.offsetY.value
                                     scaleX = 1.03f
                                     scaleY = 1.03f
-                                    shadowElevation = 10.dp.toPx()
+                                    shadowElevation =
+                                        if (shadowsEnabled) {
+                                            10.dp.toPx()
+                                        } else {
+                                            0f
+                                        }
                                 }
                             }
                             .pointerInput(tag.name) {

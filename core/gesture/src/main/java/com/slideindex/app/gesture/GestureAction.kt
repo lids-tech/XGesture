@@ -390,6 +390,18 @@ enum class GestureActionType(val id: Int) {
     SELECT_BEFORE_CURSOR(166),
     SELECT_AFTER_CURSOR(167),
 
+    /**
+     * 「钉图拼图」：把屏幕上所有钉图（钉住的图片）收集起来，作为图片源打开拼图工具。
+     * 没有钉图时给提示，不打开空面板。
+     */
+    PIN_COLLAGE(168),
+
+    /**
+     * 「随选朗读」：显示或隐藏 Google Select to Speak 的控制面板。
+     *
+     * 只拉起 Android Accessibility Suite 的导出入口；服务未启用时由目标 App 引导开启。
+     */
+    SELECT_TO_SPEAK(169),
     ;
 
     companion object {
@@ -1159,6 +1171,16 @@ sealed class GestureAction {
         override val payload = ""
     }
 
+    /**
+     * 「随选朗读」：切换 Google Select to Speak 的悬浮控制面板。
+     *
+     * 目标 App 未启用无障碍服务时会跳自己的欢迎页；本应用不修改该服务的开关。
+     */
+    data object SelectToSpeak : GestureAction() {
+        override val type = GestureActionType.SELECT_TO_SPEAK
+        override val payload = ""
+    }
+
     /** 指针专属：实时双指缩放。 */
     data object PointerPinchZoom : GestureAction() {
         override val type = GestureActionType.REALTIME_PINCH
@@ -1185,6 +1207,14 @@ sealed class GestureAction {
     /** Edge-gesture regional screenshot & text pick (no persistent float ball). */
     data object RegionalScreenshotPick : GestureAction() {
         override val type = GestureActionType.REGIONAL_SCREENSHOT_PICK
+        override val payload = ""
+    }
+
+    /**
+     * 「钉图拼图」：收集屏幕上所有钉图中的图片（按钉图顺序），打开拼图工具并预置这些图片。
+     */
+    data object PinCollage : GestureAction() {
+        override val type = GestureActionType.PIN_COLLAGE
         override val payload = ""
     }
 
@@ -1912,6 +1942,7 @@ sealed class GestureAction {
                 GestureActionType.COMPOSITE_REF -> CompositeRef(payload)
                 GestureActionType.PAGE_SCROLL -> PageScroll
                 GestureActionType.MAGNIFIER -> Magnifier
+                GestureActionType.SELECT_TO_SPEAK -> SelectToSpeak
                 GestureActionType.MOVE_SCREEN -> MoveScreen
                 GestureActionType.REALTIME_PINCH -> PointerPinchZoom
                 GestureActionType.REALTIME_SCROLL -> PointerRealtimeScroll
@@ -1938,6 +1969,7 @@ sealed class GestureAction {
                 GestureActionType.SHAKE_MENU -> OpenShakeMenu(payload)
                 GestureActionType.WIDGET_POPUP_OVERLAY -> WidgetPopupOverlay(payload)
                 GestureActionType.OPEN_STASH_PANEL -> StashPanel
+                GestureActionType.PIN_COLLAGE -> PinCollage
                 GestureActionType.OPEN_CLIPBOARD_PANEL -> ClipboardPanel
                 GestureActionType.OPEN_CLIPBOARD_FLOAT -> ClipboardFloat
                 GestureActionType.CLIPBOARD_PICK -> ClipboardPick

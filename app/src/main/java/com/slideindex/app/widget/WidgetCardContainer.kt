@@ -206,7 +206,11 @@ class WidgetCardContainer(
               }
               return@apply
             }
-            val customKey = WidgetCellIconLoader.customKey(item.iconKey, iconSizePx, iconTint ?: android.graphics.Color.WHITE)
+            val panelSettings = com.slideindex.app.overlay.panels.PanelRuntimeHooks
+              .settingsSnapshot?.invoke(context)
+              ?: com.slideindex.app.settings.AppSettings()
+            val panelShape = panelSettings.widgetPanelIconShape.resolve(panelSettings.globalIconShape)
+            val customKey = WidgetCellIconLoader.customKey(item.iconKey, iconSizePx, iconTint ?: android.graphics.Color.WHITE) + ":$panelShape"
             val cached = WidgetCellIconLoader.peek(customKey)
             if (cached != null) {
               setImageDrawable(cached.toDrawable(resources))
@@ -221,6 +225,7 @@ class WidgetCardContainer(
               tintArgb = iconTint ?: android.graphics.Color.WHITE,
               // 文字图标不画底板：只让字形着色（「只有 H 变红」）。
               withPlate = !item.iconKey.startsWith("t:"),
+              fvShape = panelShape,
             ) { bitmap ->
               if (tag == customKey) setImageDrawable(bitmap.toDrawable(resources))
             }
@@ -707,6 +712,15 @@ class WidgetCardContainer(
               },
               onDragStarted = {
                 com.slideindex.app.overlay.WidgetPopupOverlayWindow.hideForExternalDrag()
+              },
+            )
+          BuiltinComponentCatalog.TYPE_PHOTO_COLLAGE ->
+            com.slideindex.app.widget.component.collage.PhotoCollageCard(
+              onHideHostForPicker = {
+                com.slideindex.app.overlay.WidgetPopupOverlayWindow.suspendForPickerOverlay()
+              },
+              onShowHostAfterPicker = {
+                com.slideindex.app.overlay.WidgetPopupOverlayWindow.resumeAfterPickerOverlay()
               },
             )
           BuiltinComponentCatalog.TYPE_AI_TRANSLATION ->

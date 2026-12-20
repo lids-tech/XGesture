@@ -101,55 +101,65 @@ object ActionIconBitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         // 与内置动作图标一致的"黑底方块"，否则自定义图标没有底板、线条也不变白
+        val fog = com.slideindex.app.ui.IconPlateModeState.usesFogPlate()
         if (withPlate) {
-            val platePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                // 用该动作类型的内置底板渐变，而不是死黑，否则和旁边默认图标不协调
-                if (action != null) {
-                    val (start, end) = com.slideindex.app.util.GestureActionIconBitmap
-                        .plateGradient(action, darkPlate)
-                    shader = android.graphics.LinearGradient(
-                        0f, 0f, 0f, sizePx.toFloat(),
-                        start, end,
-                        android.graphics.Shader.TileMode.CLAMP,
-                    )
+            if (fog) {
+                // 「雾」/「霾」底板：雾面球、不画阴影；霾只是在背景上多压 60% 黑
+                com.slideindex.app.util.IconPlatePainter.drawFog(
+                    canvas,
+                    sizePx,
+                    fvShape,
+                    null,
+                    com.slideindex.app.ui.IconPlateModeState.fogPlateBackgroundDarken,
+                )
+            } else {
+                val platePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    // 用该动作类型的内置底板渐变，而不是死黑，否则和旁边默认图标不协调
+                    if (action != null) {
+                        val (start, end) = com.slideindex.app.util.GestureActionIconBitmap
+                            .plateGradient(action, darkPlate)
+                        shader = android.graphics.LinearGradient(
+                            0f, 0f, 0f, sizePx.toFloat(),
+                            start, end,
+                            android.graphics.Shader.TileMode.CLAMP,
+                        )
+                    } else {
+                        color = Color.argb(0xE6, 0x1C, 0x1C, 0x1E)
+                    }
+                }
+                if (fvShape != null) {
+                    // 与面板掩膜同一条轮廓，避免面板再裁一刀切出直边/缺角
+                    val rect = android.graphics.RectF(0f, 0f, sizePx.toFloat(), sizePx.toFloat())
+                    val path = android.graphics.Path()
+                    IconShapeGeometry.outlinePath(fvShape, rect, path)
+                    canvas.drawPath(path, platePaint)
                 } else {
-                    color = Color.argb(0xE6, 0x1C, 0x1C, 0x1E)
+                    val corner = sizePx * 0.22f
+                    canvas.drawRoundRect(0f, 0f, sizePx.toFloat(), sizePx.toFloat(), corner, corner, platePaint)
                 }
             }
-            if (fvShape != null) {
-                // 与面板掩膜同一条轮廓，避免面板再裁一刀切出直边/缺角
-                val rect = android.graphics.RectF(0f, 0f, sizePx.toFloat(), sizePx.toFloat())
-                val path = android.graphics.Path()
-                IconShapeGeometry.outlinePath(fvShape, rect, path)
-                canvas.drawPath(path, platePaint)
-            } else {
-                val corner = sizePx * 0.22f
-                canvas.drawRoundRect(0f, 0f, sizePx.toFloat(), sizePx.toFloat(), corner, corner, platePaint)
+        }
+        // 全 App 统一的文字图标规范：最多 4 字，1 字最大 / 2 字次之 / 3–4 字两行。
+        val spec = TextIconLayout.spec(text)
+        if (spec != null) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = when {
+                    withPlate && fog -> com.slideindex.app.ui.IconPlateModeState.fogGlyphArgb
+                    darkPlate -> tintArgb
+                    else -> Color.BLACK
+                }
+                textSize = sizePx * spec.fontSizeFraction
+                this.typeface = typeface
+                textAlign = Paint.Align.CENTER
             }
+            val lineHeight = paint.textSize * TextIconLayout.LINE_HEIGHT_FRACTION
+            val top = (sizePx - lineHeight * spec.lines.size) / 2f
+            spec.lines.forEachIndexed { index, line ->
+                val centerY = top + lineHeight * (index + 0.5f)
+                val baseline = centerY - (paint.descent() + paint.ascent()) / 2f
+                    canvas.drawText(line, sizePx / 2f, baseline, paint)
+                }
         }
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            // 带底板时：暗色底板配浅色字，亮色底板配黑字；
-            // 不带底板（文字图标）时直接用调用方给的 tint —— 用户设了红色就该是红字。
-            color = when {
-                !withPlate -> tintArgb
-                darkPlate -> tintArgb
-                else -> Color.BLACK
-            }
-            // 与内置图标一致：带底时占 0.54，裸图标占 0.75（见 GestureActionIconBitmap）
-            // 带底板占 0.54；无底板的文字图标原来 0.75 偏大，缩到 0.58（真机反馈"字体有点大"）。
-            textSize = sizePx * (if (withPlate) 0.54f else 0.58f) * (scalePercent / 100f)
-            // 多字自动缩小：宽出图标框就往下调（文字图标已放开字数，长文本靠自动缩小完整显示）。
-            this.typeface = typeface
-            textAlign = Paint.Align.CENTER
-        }
-        val maxWidth = sizePx * 0.92f
-        var fitSize = paint.textSize
-        while (fitSize > sizePx * 0.12f && paint.measureText(text) > maxWidth) {
-            fitSize -= sizePx * 0.02f
-            paint.textSize = fitSize
-        }
-        val baseline = sizePx / 2f - (paint.descent() + paint.ascent()) / 2f
-        canvas.drawText(text, sizePx / 2f, baseline, paint)
         return bitmap
     }
 }

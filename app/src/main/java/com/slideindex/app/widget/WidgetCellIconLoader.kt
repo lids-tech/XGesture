@@ -116,10 +116,11 @@ internal object WidgetCellIconLoader {
     sizePx: Int,
     tintArgb: Int = android.graphics.Color.WHITE,
     withPlate: Boolean = true,
+    fvShape: com.slideindex.app.overlay.layout.FvIconShape? = null,
     onLoaded: (Bitmap) -> Unit,
   ) {
     if (iconKey.isBlank()) return
-    val key = customKey(iconKey, sizePx, tintArgb) + (if (withPlate) "" else ":noplate")
+    val key = customKey(iconKey, sizePx, tintArgb) + (if (withPlate) "" else ":noplate") + ":$fvShape"
     peek(key)?.let { onLoaded(it); return }
     val appContext = context.applicationContext
     android.util.Log.i(
@@ -136,6 +137,7 @@ internal object WidgetCellIconLoader {
           tintArgb = tintArgb,
           withPlate = withPlate,
           action = action,
+          fvShape = fvShape,
         )
       }.getOrNull() ?: return@launch
       cache.put(key, bitmap)

@@ -82,7 +82,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import com.slideindex.app.overlay.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -500,6 +500,33 @@ object ScreenPinManager {
                 mainHandler.post { addPin(context, PinContent.Rich(pinBlocks)) }
             }
         }
+    }
+
+    /**
+     * 收集屏幕上所有钉图里的图片（按钉图创建顺序；富文本钉图里的图片块按块顺序一并收进来）。
+     * 返回的是**拷贝**：关闭/删除钉图会 recycle 原图，直接拿引用拼图会踩到已回收的 Bitmap。
+     *
+     * @param limit 最多取多少张（拼图工具最多 9 格）
+     */
+    fun collectPinnedImageBitmaps(limit: Int = 9): List<Bitmap> {
+        val result = ArrayList<Bitmap>()
+        pins.values.forEach { instance ->
+            if (result.size >= limit) return@forEach
+            val content = instance.content
+            val sources = when (content) {
+                is PinContent.Image -> listOf(content.bitmap)
+                is PinContent.Rich -> content.blocks.filterIsInstance<PinDisplayBlock.Image>().map { it.bitmap }
+                is PinContent.Text -> emptyList()
+            }
+            sources.forEach { source ->
+                if (result.size >= limit || source.isRecycled) return@forEach
+                val copy = runCatching {
+                    source.copy(Bitmap.Config.ARGB_8888, false)
+                }.getOrNull()
+                if (copy != null) result += copy
+            }
+        }
+        return result
     }
 
     fun pinFromStashText(context: Context, text: String) = pinText(context, text)
