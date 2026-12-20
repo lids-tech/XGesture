@@ -1157,7 +1157,41 @@ internal object SettingsSnapshotReader {
                 prefs[SettingsPreferenceKeys.SEARCH_PANEL_PINNED_APPS],
             ),
             ),
+            circleToSearch = readCircleToSearchSettings(prefs),
         ).withResolvedHandleEdgeWidths()
+    }
+
+    private fun readCircleToSearchSettings(prefs: Preferences): CircleToSearchSettings {
+        val defaults = CircleToSearchSettings.defaultsForDevice()
+        val storedService = prefs[SettingsPreferenceKeys.CIRCLE_TO_SEARCH_TRIGGER_SERVICE]
+        return CircleToSearchSettings(
+            defaultTriggerDelayMs = prefs[SettingsPreferenceKeys.CIRCLE_TO_SEARCH_DEFAULT_TRIGGER_DELAY_MS]
+                ?: defaults.defaultTriggerDelayMs,
+            tileTriggerDelayMs = prefs[SettingsPreferenceKeys.CIRCLE_TO_SEARCH_TILE_TRIGGER_DELAY_MS]
+                ?: defaults.tileTriggerDelayMs,
+            vibrate = prefs[SettingsPreferenceKeys.CIRCLE_TO_SEARCH_VIBRATE] ?: defaults.vibrate,
+            asyncTrigger = prefs[SettingsPreferenceKeys.CIRCLE_TO_SEARCH_ASYNC_TRIGGER]
+                ?: defaults.asyncTrigger,
+            triggerService = CircleToSearchTriggerService.fromOrdinal(storedService)
+                ?.takeIf { it.isSupported() } ?: defaults.triggerService,
+            triggerByLongPressGesture =
+                prefs[SettingsPreferenceKeys.CIRCLE_TO_SEARCH_GESTURE_TRIGGER]
+                    ?: defaults.triggerByLongPressGesture,
+            triggerByLongPressHome =
+                prefs[SettingsPreferenceKeys.CIRCLE_TO_SEARCH_HOME_TRIGGER]
+                    ?: defaults.triggerByLongPressHome,
+            deviceSpoof = prefs[SettingsPreferenceKeys.CIRCLE_TO_SEARCH_DEVICE_SPOOF]
+                ?: defaults.deviceSpoof,
+            spoofManufacturer =
+                prefs[SettingsPreferenceKeys.CIRCLE_TO_SEARCH_SPOOF_MANUFACTURER]
+                    ?: defaults.spoofManufacturer,
+            spoofBrand = prefs[SettingsPreferenceKeys.CIRCLE_TO_SEARCH_SPOOF_BRAND]
+                ?: defaults.spoofBrand,
+            spoofModel = prefs[SettingsPreferenceKeys.CIRCLE_TO_SEARCH_SPOOF_MODEL]
+                ?: defaults.spoofModel,
+            spoofDevice = prefs[SettingsPreferenceKeys.CIRCLE_TO_SEARCH_SPOOF_DEVICE]
+                ?: defaults.spoofDevice,
+        ).normalized()
     }
 
     private fun readAggregatedImageSearchEngines(prefs: Preferences): List<AggregatedImageSearchEngineConfig> {
@@ -1723,6 +1757,8 @@ internal object SettingsSnapshotReader {
             suppressCornerWheel = prefs[LEGACY_EXCLUDED_APP_SUPPRESS_CORNER_WHEEL] ?: true,
             suppressFloatBall = prefs[LEGACY_EXCLUDED_APP_SUPPRESS_FLOAT_BALL] ?: true,
             suppressMultiTouch = true,
+            // 旧版没有按应用隐藏 Dock；升级后不能因为缺默认值就改变旧数据行为。
+            suppressDock = false,
         )
     }
 
@@ -1734,6 +1770,8 @@ internal object SettingsSnapshotReader {
             suppressCornerWheel = flags[1] == "1",
             suppressFloatBall = flags[2] == "1",
             suppressMultiTouch = flags.getOrNull(3)?.let { it == "1" } ?: true,
+            suppressPhysicalKey = flags.getOrNull(4)?.let { it == "1" } ?: true,
+            suppressDock = flags.getOrNull(5)?.let { it == "1" } ?: false,
         )
     }
 
