@@ -536,7 +536,7 @@ class WidgetPopupCardLayout(
             pageSwitcher.footer,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                (WidgetPanelLayoutMetrics.DEFAULT_INDICATOR_HEIGHT_DP * density).roundToInt(),
+                (WidgetPanelPageSwitcher.FOOTER_HEIGHT_DP * density).roundToInt(),
             ),
         )
 
@@ -911,6 +911,12 @@ class WidgetPopupCardLayout(
 
     private fun updateDots() {
         pageSwitcher.update(pages, currentPageIndex)
+        // 多页时页脚包含全部底部留白；不要在胶囊下再叠一层面板内边距。
+        val container = pageSwitcher.footer.parent as LinearLayout
+        val bottomPadding = if (pages.size > 1) 0 else (PANEL_PADDING_DP * density).roundToInt()
+        if (container.paddingBottom != bottomPadding) {
+            container.setPadding(container.paddingLeft, container.paddingTop, container.paddingRight, bottomPadding)
+        }
     }
 
     fun updatePages(updated: List<WidgetPanelPage>) {

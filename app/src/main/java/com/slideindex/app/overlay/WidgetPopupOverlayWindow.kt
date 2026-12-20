@@ -27,6 +27,7 @@ import com.slideindex.app.widget.WidgetPanelDefaults
 import com.slideindex.app.widget.WidgetPanelGridLogic
 import com.slideindex.app.widget.WidgetPanelLayoutMetrics
 import com.slideindex.app.widget.WidgetPanelPage
+import com.slideindex.app.widget.WidgetPanelPageSwitcher
 import com.slideindex.app.widget.WidgetClickClosePolicy
 import com.slideindex.app.widget.WidgetPopupCardLayout
 import com.slideindex.app.widget.WidgetPopupHost
@@ -202,6 +203,7 @@ object WidgetPopupOverlayWindow {
       density = density,
       pageCount = effectivePages.size,
       screenHeightPx = hostContext.resources.displayMetrics.heightPixels,
+      indicatorHeightDp = WidgetPanelPageSwitcher.FOOTER_HEIGHT_DP - WidgetPanelLayoutMetrics.DEFAULT_PANEL_PADDING_DP,
     )
 
     // 窗口复用：dismiss 时只隐藏、不销毁窗口。每次"新建→销毁"窗口，实测都会在
@@ -829,6 +831,7 @@ object WidgetPopupOverlayWindow {
       density = density,
       pageCount = pageCount,
       screenHeightPx = ctx.resources.displayMetrics.heightPixels,
+      indicatorHeightDp = WidgetPanelPageSwitcher.FOOTER_HEIGHT_DP - WidgetPanelLayoutMetrics.DEFAULT_PANEL_PADDING_DP,
     )
     // 编辑态会多出「编辑模式」那行 header，computePanelBox 没为它留高度：
     // 这里按卡片量出来的实际占位补高，否则 header 一显示就把底部页码点挤出卡片被裁掉。

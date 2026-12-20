@@ -56,7 +56,7 @@ internal class WidgetPanelPageSwitcher(
             setOnClickListener { showMenu() }
         }
         footer.visibility = View.GONE
-        footer.addView(capsule, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(28f), Gravity.CENTER))
+        footer.addView(capsule, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(CAPSULE_HEIGHT_DP), Gravity.CENTER))
         overlay.apply {
             visibility = View.GONE
             // 高于编辑按钮；没展开时为 GONE，不参与触摸分发。
@@ -74,7 +74,7 @@ internal class WidgetPanelPageSwitcher(
         }
         overlay.addView(menu, FrameLayout.LayoutParams(dp(200f), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             topMargin = dp(10f)
-            bottomMargin = dp(12f + FOOTER_HEIGHT_DP + 2f)
+            bottomMargin = dp((FOOTER_HEIGHT_DP + CAPSULE_HEIGHT_DP) / 2f + 6f)
         })
     }
 
@@ -176,5 +176,6 @@ internal class WidgetPanelPageSwitcher(
 
     companion object {
         const val FOOTER_HEIGHT_DP = 36f
+        private const val CAPSULE_HEIGHT_DP = 28f
     }
 }
