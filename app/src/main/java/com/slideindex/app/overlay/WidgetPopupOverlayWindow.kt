@@ -679,7 +679,10 @@ object WidgetPopupOverlayWindow {
     root.isFocusableInTouchMode = true
     root.requestFocus()
     backHandler?.detach()
-    backHandler = OverlayViewBackHandler(root, ::dismiss).also { it.attach() }
+    backHandler = OverlayViewBackHandler(root) {
+      // 页选择列表属于当前面板的一层 UI：返回先收它，不关闭整个面板。
+      if (cardLayout?.handleBack() != true) dismiss()
+    }.also { it.attach() }
   }
 
   private fun deactivateBackHandling() {

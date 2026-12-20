@@ -245,6 +245,7 @@ class WidgetPopupCardLayout(
   }
 
   fun releaseAllPageViews() {
+    pageSwitcher.dismissMenu()
     // RecyclerView 除了 children 与 RecycledViewPool，还有内部 mCachedViews（detached ViewHolder）
     // 缓存：hideSurface 后它仍攥着 itemView → ScrollView → WidgetCanvasLayout → 全部卡片。
     // 顺序很关键：必须在 adapter 置空前把每个页 ScrollView 的内容树整棵摘掉，
@@ -352,7 +353,7 @@ class WidgetPopupCardLayout(
   private val recyclerContainer: FrameLayout
     private val recyclerView: RecyclerView
     private val adapter: WidgetPageAdapter
-    private val dotsLayout: LinearLayout
+    private val pageSwitcher: WidgetPanelPageSwitcher
     private val fabContainer: LinearLayout
     private val tidyFab: ImageView
     private val addFab: ImageView
@@ -363,6 +364,9 @@ class WidgetPopupCardLayout(
 
     private val density = resources.displayMetrics.density
     private var cornerRadiusPx = OverlayMaterialSpec.DEFAULT.cornerRadiusPx(density)
+
+    /** 返回优先收起页列表，其次才关闭整个小组件面板。 */
+    fun handleBack(): Boolean = pageSwitcher.dismissMenu()
 
     /**
      * 当前页几何变化（切页、列数/单元宽度/可见行数改动）时回调，
@@ -527,13 +531,14 @@ class WidgetPopupCardLayout(
             }
         })
 
-        dotsLayout = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            val topPad = (8f * density).roundToInt()
-            setPadding(0, topPad, 0, 0)
-        }
-        contentContainer.addView(dotsLayout)
+        pageSwitcher = WidgetPanelPageSwitcher(context, ::selectPageById)
+        contentContainer.addView(
+            pageSwitcher.footer,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (WidgetPanelLayoutMetrics.DEFAULT_INDICATOR_HEIGHT_DP * density).roundToInt(),
+            ),
+        )
 
         fabContainer = LinearLayout(context).apply {
             // 横排而不是竖排：竖着叠三个 44dp 的圆会挡住约 2.5 行格子，
@@ -607,6 +612,7 @@ class WidgetPopupCardLayout(
 
         updateHeader()
         updateDots()
+        addView(pageSwitcher.overlay, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         applyPageMetrics(pages.getOrElse(currentPageIndex) { WidgetPanelPage() })
     }
 
@@ -726,6 +732,7 @@ class WidgetPopupCardLayout(
 
     fun updateSettings(newSettings: AppSettings) {
         settings = newSettings
+        pageSwitcher.update(pages, currentPageIndex)
         // 「显示图标名称」已改为每个面板独立控制（见 WidgetPanelPage.showLabels），
         // 不再有全局开关需要同步。
         applyCardBackground()
@@ -754,6 +761,7 @@ class WidgetPopupCardLayout(
     }
 
     fun setEditMode(enabled: Boolean) {
+        pageSwitcher.dismissMenu()
         if (editMode == enabled) return
         editMode = enabled
         if (enabled) {
@@ -902,30 +910,7 @@ class WidgetPopupCardLayout(
     }
 
     private fun updateDots() {
-        dotsLayout.removeAllViews()
-        if (pages.size <= 1) {
-            dotsLayout.visibility = View.GONE
-            return
-        }
-        dotsLayout.visibility = View.VISIBLE
-        for (i in 0 until pages.size) {
-            val dot = View(context).apply {
-                val isSelected = i == currentPageIndex
-                val w = (if (isSelected) 12f else 6f) * density
-                val h = 6f * density
-                val dotColor = if (isSelected) 0xB3FFFFFF.toInt() else 0x40FFFFFF
-                background = GradientDrawable().apply {
-                    cornerRadius = 3f * density
-                    setColor(dotColor)
-                }
-                val lp = LinearLayout.LayoutParams(w.roundToInt(), h.roundToInt()).apply {
-                    marginStart = (3f * density).roundToInt()
-                    marginEnd = (3f * density).roundToInt()
-                }
-                layoutParams = lp
-            }
-            dotsLayout.addView(dot)
-        }
+        pageSwitcher.update(pages, currentPageIndex)
     }
 
     fun updatePages(updated: List<WidgetPanelPage>) {
