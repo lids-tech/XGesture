@@ -74,7 +74,8 @@ internal class WidgetPanelPageSwitcher(
         }
         overlay.addView(menu, FrameLayout.LayoutParams(dp(200f), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             topMargin = dp(10f)
-            bottomMargin = dp((FOOTER_HEIGHT_DP + CAPSULE_HEIGHT_DP) / 2f + 6f)
+            bottomMargin = dp(WidgetPanelLayoutMetrics.DEFAULT_PANEL_PADDING_DP) +
+                dp(CAPSULE_HEIGHT_DP + CAPSULE_VERTICAL_INSET_DP + 6f)
         })
     }
 
@@ -175,7 +176,8 @@ internal class WidgetPanelPageSwitcher(
     private fun dp(value: Float) = (value * density).roundToInt()
 
     companion object {
-        const val FOOTER_HEIGHT_DP = 36f
-        private const val CAPSULE_HEIGHT_DP = 28f
+        private const val CAPSULE_HEIGHT_DP = 24f
+        private const val CAPSULE_VERTICAL_INSET_DP = 2f
+        const val FOOTER_HEIGHT_DP = CAPSULE_HEIGHT_DP + 2 * CAPSULE_VERTICAL_INSET_DP
     }
 }

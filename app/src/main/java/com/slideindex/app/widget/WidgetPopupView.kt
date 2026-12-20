@@ -911,12 +911,6 @@ class WidgetPopupCardLayout(
 
     private fun updateDots() {
         pageSwitcher.update(pages, currentPageIndex)
-        // 多页时页脚包含全部底部留白；不要在胶囊下再叠一层面板内边距。
-        val container = pageSwitcher.footer.parent as LinearLayout
-        val bottomPadding = if (pages.size > 1) 0 else (PANEL_PADDING_DP * density).roundToInt()
-        if (container.paddingBottom != bottomPadding) {
-            container.setPadding(container.paddingLeft, container.paddingTop, container.paddingRight, bottomPadding)
-        }
     }
 
     fun updatePages(updated: List<WidgetPanelPage>) {
@@ -1139,7 +1133,7 @@ class WidgetPopupCardLayout(
     ) : RecyclerView.ViewHolder(scrollView)
 
     companion object {
-        private const val PANEL_PADDING_DP = 12f
+        private const val PANEL_PADDING_DP = WidgetPanelLayoutMetrics.DEFAULT_PANEL_PADDING_DP
         private const val PANEL_INNER_PADDING_DP = 4f
         /** 「已整理 · 撤销」气泡停留时长。 */
         private const val UNDO_TIMEOUT_MS = 3000L
