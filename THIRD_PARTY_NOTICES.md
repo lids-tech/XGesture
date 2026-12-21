@@ -74,8 +74,8 @@ XGesture（`com.slideindex.app`）在 [GNU Affero General Public License v3.0](L
 - **Copyright:** parallelcc and contributors
 - **License:** [GNU General Public License v3.0](app/src/main/assets/licenses/GPL-3.0.txt)
 - **Source:** https://github.com/parallelcc/MiCTS
-- **Used in:** 「即圈即搜」动作的触发逻辑（`app/.../circle/CircleToSearchTrigger.kt`）、LSPosed 适配层（`app/.../xposed/circle/CircleToSearchModuleHooker.kt`）、配置快照字段（`app/.../xposed/bridge/ModuleHookCircleToSearchPolicy.kt`）与对应设置项（`feature/settings/.../CircleToSearchSettings.kt`）
-- **Modifications:** 改为 XGesture 的动作执行链路与现有 LibXposed 102 模块接入；配置改走主 DataStore 与现有 JSON 快照/热重载通道；只保留即圈即搜触发和平台适配，不包含 MiCTS 的独立设置应用外壳；新增 `CircleToSearchTileService` 以使用对应的磁贴延迟设置
+- **Used in:** 「即圈即搜」动作的触发逻辑（`app/.../circle/CircleToSearchTrigger.kt`）、LSPosed 适配层（`app/.../xposed/circle/CircleToSearchModuleHooker.kt`）、配置快照字段（`app/.../xposed/bridge/ModuleHookCircleToSearchPolicy.kt`）、对应设置项（`feature/settings/.../CircleToSearchSettings.kt`）与动作图标（`core/design/.../CircleToSearchActionIcon.kt`）
+- **Modifications:** 改为 XGesture 的动作执行链路与现有 LibXposed 102 模块接入；配置改走主 DataStore 与现有 JSON 快照/热重载通道；只保留即圈即搜触发和平台适配，不包含 MiCTS 的独立设置应用外壳；新增 `CircleToSearchTileService` 以使用对应的磁贴延迟设置；动作图标矢量取自 MiCTS 的 `ic_launcher_foreground.xml` 并折算为 24×24 单色前景，颜色交给现有图标 tint
 
 ---
 
@@ -237,6 +237,16 @@ XGesture（`com.slideindex.app`）在 [GNU Affero General Public License v3.0](L
 - **Source:** https://github.com/aiya000/Android-ScreenShot-Dachshund
 - **Used in:** 长截图编辑与拼接核心（`app/.../longshot/port/`：捕获状态机、像素行匹配、接缝模型、PNG 写入、编辑与调整页面等 17 个文件）；单元测试 `JoinerTest` / `CaptureSessionTest` 由其测试裁剪改编；服务与浮层集成层（`LongScreenshotController`、`LongScreenshotOverlay`）为行为对齐改写
 - **Modifications:** 以 Kotlin 集成至 XGesture 的无障碍服务与手势动作；仅调整包名、资源引用与一处全限定类型名；编辑/调整页 UI 另由本项目迁移至 Miuix
+
+---
+
+## Taskbar Android / Floating Dock（仅参考资料）
+
+- **Copyright:** alkisstam and contributors
+- **Source:** https://github.com/alkisstam/taskbarandroid
+- **Used in:** Dock 栏的交互与布局思路；「快速分享」「系统扫码」动作的外部入口候选清单（`QuickShareActionLauncher` / `QrScanActionLauncher`）
+- **Modifications:** 以本项目 Kotlin 结构与 Compose 实现独立重写；仅参考行为、交互和外部 action 入口顺序，未复制其源码
+- **Note:** 该仓库没有项目级 `LICENSE` / `COPYING`（GitHub API 返回 `license: null`），`LICENSES.md` 仅列出 AndroidX、Compose 等第三方库的 Apache-2.0 声明。**不能把该项目当作 GPL / Apache 授权代码；后续若需移植其源码，必须先取得作者明确许可。**
 
 ---
 

@@ -13,7 +13,6 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.Choreographer
-import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -220,6 +219,23 @@ internal class DockOverlayManager(
             updateTouchWindowHitBox()
             ensureAnimatorRunning()
         }
+    }
+
+    /**
+     * 应用内语言切换后重建全部 Dock Compose 窗口。
+     *
+     * Dock 主窗与工具栏只在挂载时取一次 themedContext；旧 ComposeView 会继续持有切换前的
+     * Configuration，导致长按菜单等资源仍显示旧语言。这里摘掉整组窗口，激活态下再用新
+     * context 重挂，保留折叠/展开态。
+     */
+    fun recreateForLocaleChange() {
+        if (!windowsAttached) return
+        val wasActive = overlayActive
+        hide(removeWindow = true, animated = false)
+        renderState.appMenuState = null
+        appMenuActionBounds = emptyMap()
+        appMenuEverHovered = false
+        if (wasActive) show(animated = false)
     }
 
     fun show(animated: Boolean = true) {
@@ -440,17 +456,19 @@ internal class DockOverlayManager(
         val owner = OverlayComposeOwner()
         val composeView = OverlayCompose.createComposeView(themedCtx, owner).apply {
             setContent {
-                DockOverlayContent(
-                    state = renderState,
-                    onDismissAppMenu = { dismissAppMenu() },
-                    onAppMenuExitComplete = {
-                        if (!renderState.appMenuVisible) {
-                            renderState.appMenuState = null
-                        }
-                    },
-                    onAppMenuAction = { menu, action -> handleAppMenuAction(menu, action) },
-                    onAppMenuBoundsChanged = { appMenuActionBounds = it },
-                )
+                DockPhysicalLayout {
+                    DockOverlayContent(
+                        state = renderState,
+                        onDismissAppMenu = { dismissAppMenu() },
+                        onAppMenuExitComplete = {
+                            if (!renderState.appMenuVisible) {
+                                renderState.appMenuState = null
+                            }
+                        },
+                        onAppMenuAction = { menu, action -> handleAppMenuAction(menu, action) },
+                        onAppMenuBoundsChanged = { appMenuActionBounds = it },
+                    )
+                }
             }
         }
         val root = FrameLayout(themedCtx).apply {
@@ -547,7 +565,7 @@ internal class DockOverlayManager(
             baseFlags,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
+            gravity = DockWindowGravity.TOP_LEFT
             windowAnimations = 0
             setTitle(title)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
