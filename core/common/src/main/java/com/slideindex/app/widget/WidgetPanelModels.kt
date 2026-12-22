@@ -239,7 +239,29 @@ data class WidgetPanelItem(
     val labelColorArgb: Long = 0L,
     /** [ITEM_TYPE_COMPONENT] 的组件类型，例如 "hot_news"。旧数据为空串。 */
     val componentType: String = "",
-)
+    /** 堆叠槽位 ID（空串表示未堆叠）；同槽位条目共享同一 x/y/span 并横向轮播。 */
+    val stackId: String = "",
+    /** 堆叠内顺序（越小越靠前）。 */
+    val stackOrder: Int = 0,
+    /** 是否禁用堆叠循环翻页（默认 false = 允许循环）。 */
+    val stackLoopDisabled: Boolean = false,
+    /** 格子单击动作覆盖（空串表示使用默认目标）。 */
+    val clickActionPayload: String = "",
+    /** 格子长按动作覆盖（空串表示跟随单击动作）。 */
+    val longPressActionPayload: String = "",
+    /** 单击窗口模式：0=跟随设置，1=全屏，5=小窗。 */
+    val clickLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
+    /** 长按窗口模式：0=跟随设置，1=全屏，5=小窗。 */
+    val longPressLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
+) {
+    val isStacked: Boolean get() = stackId.isNotBlank()
+
+    companion object {
+        const val LAUNCH_MODE_FOLLOW_GLOBAL = 0
+        const val LAUNCH_MODE_FULLSCREEN = 1
+        const val LAUNCH_MODE_FREEFORM = 5
+    }
+}
 
 /**
  * 该格子是否有「长按二级菜单」。
@@ -428,6 +450,41 @@ object WidgetPanelCodec {
         )
     }
 
+    private const val PAYLOAD_ESC_PREFIX = "esc:"
+
+    private fun sanitizeField(value: String): String =
+        value
+            .replace(PAGE_SEP, "")
+            .replace(FIELD_SEP, "")
+            .replace(ITEM_SEP, "")
+            .replace(EXT_SEP, "")
+
+    /**
+     * `QuickLauncherItemCodec.encodeActionPayload` 内部使用 `\u001C..\u001F` 作为分隔符，
+     * 直接存进同分隔符的 [WidgetPanelCodec] 会被吞掉导致动作解码失败；
+     * 这里用可逆转义完整保留所有控制分隔符。
+     */
+    private fun escapeActionPayload(value: String): String {
+        if (value.isEmpty()) return ""
+        val escaped = value
+            .replace("%", "%25")
+            .replace(EXT_SEP, "%1C")
+            .replace(ITEM_SEP, "%1D")
+            .replace(FIELD_SEP, "%1E")
+            .replace(PAGE_SEP, "%1F")
+        return "$PAYLOAD_ESC_PREFIX$escaped"
+    }
+
+    private fun unescapeActionPayload(raw: String): String {
+        if (!raw.startsWith(PAYLOAD_ESC_PREFIX)) return raw
+        return raw.removePrefix(PAYLOAD_ESC_PREFIX)
+            .replace("%1F", PAGE_SEP)
+            .replace("%1E", FIELD_SEP)
+            .replace("%1D", ITEM_SEP)
+            .replace("%1C", EXT_SEP)
+            .replace("%25", "%")
+    }
+
     private fun encodeItem(item: WidgetPanelItem): String =
         listOf(
             item.appWidgetId.toString(),
@@ -435,12 +492,12 @@ object WidgetPanelCodec {
             item.y.toString(),
             item.spanX.toString(),
             item.spanY.toString(),
-            item.label,
+            sanitizeField(item.label),
             item.itemType,
-            item.packageName,
-            item.className,
-            item.intentUri,
-            item.shortcutId,
+            sanitizeField(item.packageName),
+            sanitizeField(item.className),
+            escapeActionPayload(item.intentUri),
+            sanitizeField(item.shortcutId),
             item.cloneUserId.toString(),
             // ⚠️ 必须转义：快捷方式动作的 payload 里带 \u001D（LABEL_SEP）/\u001F（LIST_SEP），
             // 和页面的 ITEM_SEP / PAGE_SEP 撞字符 → 存盘再读出来时动作被切断、
@@ -452,7 +509,14 @@ object WidgetPanelCodec {
             item.containerColorArgb.toString(),
             item.iconColorArgb.toString(),
             item.labelColorArgb.toString(),
-            item.componentType,
+            sanitizeField(item.componentType),
+            sanitizeField(item.stackId),
+            item.stackOrder.toString(),
+            item.stackLoopDisabled.toString(),
+            escapeActionPayload(item.clickActionPayload),
+            escapeActionPayload(item.longPressActionPayload),
+            item.clickLaunchMode.toString(),
+            item.longPressLaunchMode.toString(),
         ).joinToString(FIELD_SEP)
 
     private fun decodeItem(raw: String): WidgetPanelItem? {
@@ -467,24 +531,38 @@ object WidgetPanelCodec {
         val itemType = parts.getOrNull(6).takeUnless { it.isNullOrEmpty() } ?: ITEM_TYPE_WIDGET
         val packageName = parts.getOrNull(7).orEmpty()
         val className = parts.getOrNull(8).orEmpty()
-        val intentUri = parts.getOrNull(9).orEmpty()
+        // 旧 fork 的 19 段保留自定义字段；上游的 20 段从第 13 段直接存组件和堆叠。
+        // 合并格式在旧 fork 字段后追加 7 段，避免旧备份的字段被错读。
+        val mergedFormat = parts.size >= 26
+        val upstreamFormat = parts.size == 20
+        val intentUri = parts.getOrNull(9).orEmpty().let { if (mergedFormat) unescapeActionPayload(it) else it }
         val shortcutId = parts.getOrNull(10).orEmpty()
         val cloneUserId = parts.getOrNull(11)?.toIntOrNull()?.coerceAtLeast(0) ?: 0
-        val subActions = WidgetPanelFieldCodec.decode(parts.getOrNull(12).orEmpty())
+        val hasCustomFields = mergedFormat || parts.size == 19
+        val subActions = WidgetPanelFieldCodec.decode(if (hasCustomFields) parts[12] else "")
             .split(SUB_ACTION_SEP)
             .filter { it.isNotBlank() }
             .take(MAX_SUB_ACTIONS)
+        val componentIndex = if (hasCustomFields) 18 else 12
+        fun extra(offset: Int): String? = if (mergedFormat || upstreamFormat) parts.getOrNull(componentIndex + offset) else null
         return WidgetPanelItem(
             appWidgetId = id, x = x, y = y, spanX = spanX, spanY = spanY, label = label,
             itemType = itemType, packageName = packageName, className = className,
             intentUri = intentUri, shortcutId = shortcutId, cloneUserId = cloneUserId,
             subActions = subActions,
-            subMenu = WidgetPanelSubMenuConfig.decode(parts.getOrNull(13)),
-            iconKey = parts.getOrNull(14).orEmpty(),
-            containerColorArgb = parts.getOrNull(15)?.toLongOrNull() ?: 0L,
-            iconColorArgb = parts.getOrNull(16)?.toLongOrNull() ?: 0L,
-            labelColorArgb = parts.getOrNull(17)?.toLongOrNull() ?: 0L,
-            componentType = parts.getOrNull(18).orEmpty(),
+            subMenu = WidgetPanelSubMenuConfig.decode(if (hasCustomFields) parts[13] else null),
+            iconKey = if (hasCustomFields) parts[14] else "",
+            containerColorArgb = if (hasCustomFields) parts[15].toLongOrNull() ?: 0L else 0L,
+            iconColorArgb = if (hasCustomFields) parts[16].toLongOrNull() ?: 0L else 0L,
+            labelColorArgb = if (hasCustomFields) parts[17].toLongOrNull() ?: 0L else 0L,
+            componentType = parts.getOrNull(componentIndex).orEmpty(),
+            stackId = extra(1).orEmpty(),
+            stackOrder = extra(2)?.toIntOrNull() ?: 0,
+            stackLoopDisabled = extra(3)?.toBooleanStrictOrNull() ?: false,
+            clickActionPayload = unescapeActionPayload(extra(4).orEmpty()),
+            longPressActionPayload = unescapeActionPayload(extra(5).orEmpty()),
+            clickLaunchMode = extra(6)?.toIntOrNull() ?: WidgetPanelItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+            longPressLaunchMode = extra(7)?.toIntOrNull() ?: WidgetPanelItem.LAUNCH_MODE_FOLLOW_GLOBAL,
         )
     }
 
