@@ -968,6 +968,8 @@ class WidgetCardContainer(
    * 以 60dp 单元格为基准算缩放系数 `scale`：
    * - 有标签：图标 `35×scale`、间距 `6×scale`、横向 padding `8×scale`、纵向 0、标签约 `-4×scale` 上移；
    * - 无标签：图标 `48×scale`、四边 padding `6×scale`。
+   * - 1×1 窄格（短边 < 60dp）：图标恢复旧版「几乎占满格子」观感——格子短边 − 2dp，
+   *   左右各留 1dp 居中，优先保住图标；名称放不下则隐藏。较大格与多跨格仍走上游 scale 逻辑。
    */
   private fun applyAppCellSizing(cardWidthPx: Int, cardHeightPx: Int) {
     val icon = appIconView ?: return
@@ -991,6 +993,12 @@ class WidgetCardContainer(
     )
     val labelHeightPx = label.measuredHeight
     var showLabel = showAppLabels && label.text.isNotEmpty() && labelHeightPx > 0
+    // 1×1 窄格（九列等小格）：上游 35dp×scale 只有格子约 58% 宽；恢复旧版近满格图标，
+    // 不再显示被压缩到极小字号的名称。阈值 60dp 是上游 scale=1 的基准单元格。
+    val isSingleCell = item.spanX.coerceAtLeast(1) == 1 && item.spanY.coerceAtLeast(1) == 1
+    val singleCellEdgeToEdge = isSingleCell &&
+      minOf(cardWidthPx, cardHeightPx) < (60f * density).roundToInt()
+    if (singleCellEdgeToEdge) showLabel = false
     // 原先 6dp×scale 占位再 translationY=-4dp×scale 只改绘制不改占位，导致视觉整体偏上；
     // 直接使用真实视觉间距 2dp×scale 并将 translationY 归零，保证上下对称居中。
     val gapPx = (2f * scale * density).roundToInt()
@@ -1007,16 +1015,27 @@ class WidgetCardContainer(
       }
     }
     if (!showLabel) {
-      val noLabelPad = (6f * scale * density).roundToInt()
-      val maxNoLabelIcon = minOf(
-        (cardWidthPx - noLabelPad * 2).coerceAtLeast(1),
-        (cardHeightPx - noLabelPad * 2).coerceAtLeast(1),
-      )
-      iconSizePx = minOf((48f * scale * density).roundToInt(), maxNoLabelIcon).coerceAtLeast(1)
-      if (content.paddingLeft != noLabelPad || content.paddingTop != noLabelPad ||
-        content.paddingRight != noLabelPad || content.paddingBottom != noLabelPad
-      ) {
-        content.setPadding(noLabelPad, noLabelPad, noLabelPad, noLabelPad)
+      if (singleCellEdgeToEdge) {
+        // 点阵仍在格子下方作视觉分隔；左右各留 1dp，避免整块底板零间距相贴。
+        val edgeInsetPx = density.roundToInt().coerceAtLeast(1)
+        iconSizePx = (minOf(cardWidthPx, cardHeightPx) - edgeInsetPx * 2).coerceAtLeast(1)
+        if (content.paddingLeft != 0 || content.paddingTop != 0 ||
+          content.paddingRight != 0 || content.paddingBottom != 0
+        ) {
+          content.setPadding(0, 0, 0, 0)
+        }
+      } else {
+        val noLabelPad = (6f * scale * density).roundToInt()
+        val maxNoLabelIcon = minOf(
+          (cardWidthPx - noLabelPad * 2).coerceAtLeast(1),
+          (cardHeightPx - noLabelPad * 2).coerceAtLeast(1),
+        )
+        iconSizePx = minOf((48f * scale * density).roundToInt(), maxNoLabelIcon).coerceAtLeast(1)
+        if (content.paddingLeft != noLabelPad || content.paddingTop != noLabelPad ||
+          content.paddingRight != noLabelPad || content.paddingBottom != noLabelPad
+        ) {
+          content.setPadding(noLabelPad, noLabelPad, noLabelPad, noLabelPad)
+        }
       }
       label.translationY = 0f
     } else {
