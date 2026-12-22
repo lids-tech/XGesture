@@ -72,6 +72,7 @@ class WidgetCardContainer(
   var onEditSubActions: (() -> Unit)? = null
   var onEditItem: (() -> Unit)? = null
   var onStackManage: ((stackId: String) -> Unit)? = null
+  var onCycleStack: (() -> Unit)? = null
   var onInteractionActiveChange: ((Boolean) -> Unit)? = null
 
   private val scalableFrame: ScalableFrameLayout
@@ -88,6 +89,7 @@ class WidgetCardContainer(
       ?.apply { setTint(Color.WHITE) }
   }
   private val stackManageButton: View
+  private val stackIndexButton: android.widget.TextView
   private var stackCount: Int = 1
   private var stackActiveIndex: Int = 0
   private var stackTargetHighlighted: Boolean = false
@@ -920,16 +922,22 @@ class WidgetCardContainer(
       },
     )
 
-    // 12.7 堆叠管理钮：编辑态且当前槽位已堆叠（count > 1）时显示于左上角。
-    val stackBadgeVisible = (20 * density).roundToInt()
-    val stackBadgeInset = (hitBtnSize - stackBadgeVisible) / 2
+    // 12.7 堆叠管理蓝色胶囊钮（层叠图标 + 数量）：编辑态且当前槽位已堆叠（count > 1）时显示于左上角。
+    val stackPillW = (44 * density).roundToInt()
+    val stackPillH = (26 * density).roundToInt()
+    val stackPillVertInset = (3 * density).roundToInt()
+    val stackPillHorzInset = (2 * density).roundToInt()
     stackManageButton = View(context).apply {
       background = android.graphics.drawable.InsetDrawable(
         GradientDrawable().apply {
-          shape = GradientDrawable.OVAL
-          setColor(0xCC1E293B.toInt())
+          shape = GradientDrawable.RECTANGLE
+          cornerRadius = 11f * density
+          setColor(0xFF2563EB.toInt())
         },
-        stackBadgeInset,
+        stackPillHorzInset,
+        stackPillVertInset,
+        stackPillHorzInset,
+        stackPillVertInset,
       )
       contentDescription = "管理堆叠"
       setWillNotDraw(false)
@@ -939,8 +947,33 @@ class WidgetCardContainer(
     }
     addView(
       stackManageButton,
-      LayoutParams(hitBtnSize, hitBtnSize).apply {
+      LayoutParams(stackPillW, stackPillH).apply {
         gravity = Gravity.TOP or Gravity.START
+        topMargin = (2 * density).roundToInt()
+        marginStart = (2 * density).roundToInt()
+      },
+    )
+
+    // 12.7 编辑态中下部「1/2」圆形指示钮：点击可切换查看堆叠内下一张组件。
+    val indexBtnSize = (28 * density).roundToInt()
+    stackIndexButton = android.widget.TextView(context).apply {
+      background = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(0xBF000000.toInt())
+      }
+      setTextColor(Color.WHITE)
+      setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10f)
+      typeface = android.graphics.Typeface.DEFAULT_BOLD
+      gravity = Gravity.CENTER
+      includeFontPadding = false
+      contentDescription = "切换堆叠组件"
+      setOnClickListener { onCycleStack?.invoke() }
+    }
+    addView(
+      stackIndexButton,
+      LayoutParams(indexBtnSize, indexBtnSize).apply {
+        gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        bottomMargin = (10 * density).roundToInt()
       },
     )
 
@@ -1166,7 +1199,12 @@ class WidgetCardContainer(
       item.itemType == ITEM_TYPE_SHORTCUT ||
       item.itemType == ITEM_TYPE_ACTION
     editPencilButton.visibility = if (enabled && isAppLike) VISIBLE else GONE
-    stackManageButton.visibility = if (enabled && stackCount > 1 && item.isStacked) VISIBLE else GONE
+    val showStackChrome = enabled && stackCount > 1 && item.isStacked
+    stackManageButton.visibility = if (showStackChrome) VISIBLE else GONE
+    stackIndexButton.visibility = if (showStackChrome) VISIBLE else GONE
+    if (showStackChrome) {
+      stackIndexButton.text = "${stackActiveIndex + 1}/$stackCount"
+    }
     if (isAppLike) {
       configureButton.visibility = GONE
     } else {
@@ -1187,7 +1225,12 @@ class WidgetCardContainer(
     val changed = stackActiveIndex != activeIndex || stackCount != count
     stackActiveIndex = activeIndex.coerceAtLeast(0)
     stackCount = count.coerceAtLeast(1)
-    stackManageButton.visibility = if (editModeEnabled && stackCount > 1 && item.isStacked) VISIBLE else GONE
+    val showStackChrome = editModeEnabled && stackCount > 1 && item.isStacked
+    stackManageButton.visibility = if (showStackChrome) VISIBLE else GONE
+    stackIndexButton.visibility = if (showStackChrome) VISIBLE else GONE
+    if (showStackChrome) {
+      stackIndexButton.text = "${stackActiveIndex + 1}/$stackCount"
+    }
     if (changed) invalidate()
   }
 
@@ -1308,11 +1351,14 @@ class WidgetCardContainer(
   }
 
   fun isTouchOnChrome(localX: Float, localY: Float): Boolean {
+    // 1×1 格子里中央铅笔钮可能与右上删除/右下缩放的热区重叠；命中铅笔钮时优先走编辑/长按拖动。
+    if (isTouchOnEditPencil(localX, localY)) return false
     if (deleteButton.isVisible && isPointInView(deleteButton, localX, localY)) return true
     if (resizeHandle.isVisible && isPointInView(resizeHandle, localX, localY)) return true
     if (configureButton.isVisible && isPointInView(configureButton, localX, localY)) return true
     if (subActionsButton.isVisible && isPointInView(subActionsButton, localX, localY)) return true
     if (stackManageButton.isVisible && isPointInView(stackManageButton, localX, localY)) return true
+    if (stackIndexButton.isVisible && isPointInView(stackIndexButton, localX, localY)) return true
     return false
   }
 
@@ -1670,15 +1716,41 @@ class WidgetCardContainer(
   }
 
   private fun drawStackBadgeIcon(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+    val iconCx = cx - 7f * density
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       color = Color.WHITE
       style = Paint.Style.STROKE
-      strokeWidth = 1.2f * density
+      strokeWidth = 1.25f * density
       strokeCap = Paint.Cap.ROUND
       strokeJoin = Paint.Join.ROUND
     }
-    canvas.drawRoundRect(cx - r * 0.9f, cy - r * 0.9f, cx + r * 0.4f, cy + r * 0.4f, 1.5f * density, 1.5f * density, paint)
-    canvas.drawRoundRect(cx - r * 0.3f, cy - r * 0.3f, cx + r * 0.9f, cy + r * 0.9f, 1.5f * density, 1.5f * density, paint)
+    canvas.drawRoundRect(
+      iconCx - r * 0.85f,
+      cy - r * 0.85f,
+      iconCx + r * 0.35f,
+      cy + r * 0.35f,
+      1.4f * density,
+      1.4f * density,
+      paint,
+    )
+    canvas.drawRoundRect(
+      iconCx - r * 0.25f,
+      cy - r * 0.25f,
+      iconCx + r * 0.85f,
+      cy + r * 0.85f,
+      1.4f * density,
+      1.4f * density,
+      paint,
+    )
+    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.WHITE
+      textSize = 10.5f * density
+      typeface = android.graphics.Typeface.DEFAULT_BOLD
+      textAlign = Paint.Align.CENTER
+    }
+    val fm = textPaint.fontMetrics
+    val baseline = cy - (fm.ascent + fm.descent) / 2f
+    canvas.drawText(stackCount.toString(), cx + 7f * density, baseline, textPaint)
   }
 
   /** 12.7：最多 7 个指示点，当前点 9×3dp 白 78%，其余 3×3dp 白 30%，距底边约 6dp。 */
@@ -1789,12 +1861,13 @@ class WidgetCardContainer(
           val candidateSpanY = ((newH + step - 1) / step).coerceIn(1, maxSpanY)
           val page = parent.currentPage ?: return true
           if (WidgetPanelGridLogic.isAreaFree(
-              page,
-              item.x,
-              item.y,
-              candidateSpanX,
-              candidateSpanY,
-              item.appWidgetId,
+              page = page,
+              x = item.x,
+              y = item.y,
+              spanX = candidateSpanX,
+              spanY = candidateSpanY,
+              ignoreWidgetId = item.appWidgetId,
+              ignoreStackId = item.stackId.takeIf { it.isNotBlank() },
             )
           ) {
             previewSpanX = candidateSpanX
