@@ -104,6 +104,16 @@ fun BuiltinComponentLiveContent(
                     modifier = Modifier.fillMaxSize(),
                     isPreview = isPreview,
                 )
+            BuiltinComponentCatalog.TYPE_BRIGHTNESS_VOLUME ->
+                com.slideindex.app.widget.component.brightnessvolume.BrightnessVolumeCard(
+                    modifier = Modifier.fillMaxSize(),
+                    isPreview = isPreview,
+                )
+            BuiltinComponentCatalog.TYPE_CARRIER_USAGE ->
+                com.slideindex.app.widget.component.carrier.CarrierUsageCard(
+                    modifier = Modifier.fillMaxSize(),
+                    isPreview = isPreview,
+                )
             else -> HotNewsCard(
                 componentType = componentType,
                 modifier = Modifier.fillMaxSize(),

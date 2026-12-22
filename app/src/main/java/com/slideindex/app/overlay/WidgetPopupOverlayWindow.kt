@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
@@ -191,6 +192,8 @@ object WidgetPopupOverlayWindow {
       ?: return false
     val density = hostContext.resources.displayMetrics.density
     val screenWidthPx = hostContext.resources.displayMetrics.widthPixels
+    val screenHeightPx = hostContext.resources.displayMetrics.heightPixels
+    val isPortrait = hostContext.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
     val effectivePages = WidgetPanelDefaults.effectivePages(settings.widgetPanelPages)
     // 动作可以指定「打开哪一页」；取不到（空串/页已删）就退回第一页。
     val initialPageIndex = effectivePages
@@ -202,7 +205,8 @@ object WidgetPopupOverlayWindow {
       page = initialPage,
       density = density,
       pageCount = effectivePages.size,
-      screenHeightPx = hostContext.resources.displayMetrics.heightPixels,
+      screenHeightPx = screenHeightPx,
+      isPortrait = isPortrait,
       indicatorHeightDp = WidgetPanelPageSwitcher.EXTRA_PANEL_HEIGHT_DP,
     )
 
@@ -253,9 +257,11 @@ object WidgetPopupOverlayWindow {
       // 各页的列数/单元宽度/可见行数/上边距可以不同，切页或改设置时按当前页重算整卡尺寸。
       card.onPageMetricsChanged = { page -> applyCardBoxForPage(page) }
     }
+    // 复用与新建两条路径都要绑定当前的设置页回调（复用保留的卡片会捕获上一次的闭包）。
+    card.onOpenPageSettings = { pageId -> openPageSettings(hostContext, pageId) }
 
     val cardLp = FrameLayout.LayoutParams(initialBox.widthPx, initialBox.heightPx).apply {
-      gravity = if (initialBox.leftMarginPx > 0) {
+      gravity = if (initialBox.leftMarginPx > 0 || initialPage.hasLayoutPercentOverrides) {
         Gravity.TOP or Gravity.START
       } else {
         Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -266,10 +272,10 @@ object WidgetPopupOverlayWindow {
     if (reused) {
       card.layoutParams = cardLp
     } else {
-      root.addView(card, cardLp)
+      root.attachCard(card, cardLp)
     }
 
-        // HUD 由面板根布局（WidgetPopupRootLayout.dispatchDraw）直接绘制：
+    // HUD 由面板根布局（WidgetPopupRootLayout.dispatchDraw）直接绘制：
     // 不再放 ComposeView —— 浮层窗口没有 ViewTreeLifecycleOwner，塞 ComposeView 会闪退。
 
     val params = buildLayoutParams(hostContext)
@@ -683,8 +689,30 @@ object WidgetPopupOverlayWindow {
     backHandler?.detach()
     backHandler = OverlayViewBackHandler(root) {
       // 页选择列表属于当前面板的一层 UI：返回先收它，不关闭整个面板。
-      if (cardLayout?.handleBack() != true) dismiss()
+      if (cardLayout?.handleBack() != true) handleBackPressed()
     }.also { it.attach() }
+  }
+
+  private fun handleBackPressed() {
+    val card = cardLayout
+    when {
+      card?.isAdjustLayoutMode == true -> card.cancelAdjustLayoutMode(exitEdit = false)
+      card?.isEditMode == true -> card.setEditMode(false)
+      else -> dismiss()
+    }
+  }
+
+  private fun openPageSettings(context: Context, pageId: Long) {
+    val intent = Intent(context, com.slideindex.app.MainActivity::class.java).apply {
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+      putExtra(
+        com.slideindex.app.MainActivity.EXTRA_NAV_ROUTE,
+        "${com.slideindex.app.MainActivity.NAV_ROUTE_WIDGET_PANEL_EDIT_PREFIX}$pageId",
+      )
+    }
+    runCatching { context.startActivity(intent) }
+      .onFailure { Log.w(TAG, "openPageSettings failed", it) }
+    dismiss()
   }
 
   private fun deactivateBackHandling() {
@@ -821,23 +849,41 @@ object WidgetPopupOverlayWindow {
   private fun applyCardBoxForPage(page: WidgetPanelPage) {
     val card = cardLayout ?: return
     val ctx = appContext ?: return
-    val density = ctx.resources.displayMetrics.density
+    val dm = ctx.resources.displayMetrics
+    val density = dm.density
+    val isPortrait = ctx.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
     val pageCount = WidgetPanelDefaults
       .effectivePages(currentSettings?.widgetPanelPages ?: emptyList())
       .size
-    val box = WidgetPanelLayoutMetrics.computePanelBox(
-      screenWidthPx = ctx.resources.displayMetrics.widthPixels,
-      page = page,
-      density = density,
-      pageCount = pageCount,
-      screenHeightPx = ctx.resources.displayMetrics.heightPixels,
-      indicatorHeightDp = WidgetPanelPageSwitcher.EXTRA_PANEL_HEIGHT_DP,
-    )
-    // 编辑态会多出「编辑模式」那行 header，computePanelBox 没为它留高度：
-    // 这里按卡片量出来的实际占位补高，否则 header 一显示就把底部页码点挤出卡片被裁掉。
+    val smoothCellDp = card.smoothPinchCellWidthDp
+    val smoothLeftDp = card.smoothPinchLeftDp
+    val smoothTopDp = card.smoothPinchTopDp
+    val box = if (smoothCellDp != null && smoothLeftDp != null && smoothTopDp != null) {
+      val cellPx = (smoothCellDp * density).roundToInt()
+      val panelPadPx = (WidgetPanelLayoutMetrics.DEFAULT_PANEL_PADDING_DP * density).roundToInt()
+      val gridPadPx = (WidgetPanelLayoutMetrics.DEFAULT_PANEL_INNER_PADDING_DP * density).roundToInt()
+      val indicatorPx = if (pageCount > 1) (WidgetPanelPageSwitcher.EXTRA_PANEL_HEIGHT_DP * density).roundToInt() else 0
+      val hintPx = if (page.items.isEmpty()) (WidgetPanelLayoutMetrics.DEFAULT_HINT_HEIGHT_DP * density).roundToInt() else 0
+      WidgetPanelLayoutMetrics.PanelBox(
+        widthPx = cellPx * page.columnCount.coerceAtLeast(1) + panelPadPx * 2 + gridPadPx * 2,
+        heightPx = panelPadPx * 2 + page.visibleRowCount.coerceAtLeast(1) * cellPx + gridPadPx * 2 + indicatorPx + hintPx,
+        topMarginPx = (smoothTopDp * density).roundToInt().coerceAtLeast(0),
+        leftMarginPx = (smoothLeftDp * density).roundToInt().coerceAtLeast(0),
+      )
+    } else {
+      WidgetPanelLayoutMetrics.computePanelBox(
+        screenWidthPx = dm.widthPixels,
+        page = page,
+        density = density,
+        pageCount = pageCount,
+        screenHeightPx = dm.heightPixels,
+        isPortrait = isPortrait,
+        indicatorHeightDp = WidgetPanelPageSwitcher.EXTRA_PANEL_HEIGHT_DP,
+      )
+    }
     val boxHeightPx = box.heightPx + card.editHeaderExtraHeightPx()
     val lp = card.layoutParams as? FrameLayout.LayoutParams ?: return
-    val targetGravity = if (box.leftMarginPx > 0) {
+    val targetGravity = if (box.leftMarginPx > 0 || page.hasLayoutPercentOverrides) {
       Gravity.TOP or Gravity.START
     } else {
       Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -942,7 +988,6 @@ object WidgetPopupOverlayWindow {
         )
         cardLayout?.let { card ->
           val pages = WidgetPanelDefaults.effectivePages(latest.widgetPanelPages)
-            .map { WidgetPanelGridLogic.fitPageToGrid(it) }
           card.updatePages(pages)
           card.updateSettings(latest)
         }

@@ -378,6 +378,18 @@ private fun BuiltinComponentDrawerSettingsBody(
             contentPadding = contentPadding,
             onSettingChanged = onSettingChanged,
         )
+        BuiltinComponentCatalog.TYPE_BRIGHTNESS_VOLUME ->
+            com.slideindex.app.widget.component.brightnessvolume.BrightnessVolumeSettingsBody(
+                modifier = modifier,
+                contentPadding = contentPadding,
+                onSettingChanged = onSettingChanged,
+            )
+        BuiltinComponentCatalog.TYPE_CARRIER_USAGE ->
+            com.slideindex.app.widget.component.carrier.CarrierUsageSettingsBody(
+                modifier = modifier,
+                contentPadding = contentPadding,
+                onSettingChanged = onSettingChanged,
+            )
         BuiltinComponentCatalog.TYPE_CLIPBOARD -> {
             LazyColumn(
                 modifier = modifier,

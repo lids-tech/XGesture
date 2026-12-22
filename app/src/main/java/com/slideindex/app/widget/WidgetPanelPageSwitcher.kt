@@ -34,6 +34,8 @@ internal class WidgetPanelPageSwitcher(
     private data class Entry(val id: Long, val name: String)
     private var entries = emptyList<Entry>()
     private var currentId: Long? = null
+    /** 上游的「调整布局」模式会临时点阵化网格；期间页切换不可用，避免草稿跨页提交。 */
+    private var hiddenByAdjustMode = false
 
     init {
         title.apply {
@@ -86,7 +88,7 @@ internal class WidgetPanelPageSwitcher(
         if (next != entries || currentId != nextId) dismissMenu()
         entries = next
         currentId = nextId
-        footer.visibility = if (entries.size > 1) View.VISIBLE else View.GONE
+        footer.visibility = if (entries.size > 1 && !hiddenByAdjustMode) View.VISIBLE else View.GONE
         val name = next.getOrNull(index)?.name.orEmpty()
         title.text = name
         title.maxWidth = dp(118f)
@@ -101,6 +103,13 @@ internal class WidgetPanelPageSwitcher(
             14f,
             dark,
         )
+    }
+
+    fun setHiddenByAdjustMode(hidden: Boolean) {
+        if (hiddenByAdjustMode == hidden) return
+        hiddenByAdjustMode = hidden
+        if (hidden) dismissMenu()
+        footer.visibility = if (!hidden && entries.size > 1) View.VISIBLE else View.GONE
     }
 
     /** 返回、点外或选页时只关闭这一层。 */

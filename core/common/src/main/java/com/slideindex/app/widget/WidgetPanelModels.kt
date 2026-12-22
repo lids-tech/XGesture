@@ -278,14 +278,41 @@ data class WidgetPanelPage(
      * 每个面板（页）独立控制；旧数据没有这个字段时按 true 解析（等同旧版全局开关默认开）。
      */
     val showLabels: Boolean = true,
+    /** 格子宽度占屏幕短边的百分比（8..40）；[UNSET_PERCENT] 表示沿用 [cellWidthDp]。 */
+    val cellWidthPercent: Int = UNSET_PERCENT,
+    /** 左边距占屏宽的百分比（0..100）；[UNSET_PERCENT] 表示沿用 [marginLeftDp]。 */
+    val marginLeftPercent: Int = UNSET_PERCENT,
+    /** 上边距占屏高的百分比（0..100）；[UNSET_PERCENT] 表示沿用 [marginTopDp]。 */
+    val marginTopPercent: Int = UNSET_PERCENT,
+    /** 横屏可见行数独立覆盖；[UNSET_PERCENT] 表示跟随竖屏 [visibleRowCount]。 */
+    val landDisplayRowCount: Int = UNSET_PERCENT,
+    /** 横屏格子宽度百分比覆盖；[UNSET_PERCENT] 表示跟随竖屏。 */
+    val landCellWidthPercent: Int = UNSET_PERCENT,
+    /** 横屏左边距百分比覆盖；[UNSET_PERCENT] 表示跟随竖屏。 */
+    val landMarginLeftPercent: Int = UNSET_PERCENT,
+    /** 横屏上边距百分比覆盖；[UNSET_PERCENT] 表示跟随竖屏。 */
+    val landMarginTopPercent: Int = UNSET_PERCENT,
 ) {
     /** 真正生效的左边距：0 = 居中。 */
     val resolvedMarginLeftDp: Int
         get() = if (marginLeftDp == LEGACY_CENTERED_MARGIN_LEFT_DP) 0 else marginLeftDp.coerceIn(0, 500)
 
+    /** 是否有任意百分比或横屏覆盖字段被显式设置。 */
+    val hasLayoutPercentOverrides: Boolean
+        get() = cellWidthPercent != UNSET_PERCENT ||
+            marginLeftPercent != UNSET_PERCENT ||
+            marginTopPercent != UNSET_PERCENT ||
+            landDisplayRowCount != UNSET_PERCENT ||
+            landCellWidthPercent != UNSET_PERCENT ||
+            landMarginLeftPercent != UNSET_PERCENT ||
+            landMarginTopPercent != UNSET_PERCENT
+
     companion object {
         /** 旧数据里 `marginLeftDp` 的隐式默认值，语义等同「居中」。 */
         const val LEGACY_CENTERED_MARGIN_LEFT_DP = 18
+
+        /** 百分比/横屏覆盖字段的未设置哨兵值。 */
+        const val UNSET_PERCENT = -1
     }
 }
 
@@ -300,6 +327,7 @@ object WidgetPanelCodec {
     private const val PAGE_SEP = "\u001F"
     private const val FIELD_SEP = "\u001E"
     private const val ITEM_SEP = "\u001D"
+    private const val EXT_SEP = "\u001C"
 
     fun encodePage(page: WidgetPanelPage): String {
         val header = listOf(
@@ -316,28 +344,43 @@ object WidgetPanelCodec {
             page.showLabels.toString(),
         ).joinToString(FIELD_SEP)
         val items = page.items.joinToString(ITEM_SEP) { encodeItem(it) }
-        return if (items.isEmpty()) header else "$header$FIELD_SEP$items"
+        val body = if (items.isEmpty()) header else "$header$FIELD_SEP$items"
+        if (!page.hasLayoutPercentOverrides) return body
+        val ext = listOf(
+            page.cellWidthPercent.toString(),
+            page.marginLeftPercent.toString(),
+            page.marginTopPercent.toString(),
+            page.landDisplayRowCount.toString(),
+            page.landCellWidthPercent.toString(),
+            page.landMarginLeftPercent.toString(),
+            page.landMarginTopPercent.toString(),
+        ).joinToString(FIELD_SEP)
+        return "$body$EXT_SEP$ext"
     }
 
     fun decodePage(raw: String): WidgetPanelPage? {
+        val extIndex = raw.indexOf(EXT_SEP)
+        val body = if (extIndex >= 0) raw.substring(0, extIndex) else raw
+        val extRaw = if (extIndex >= 0) raw.substring(extIndex + 1) else null
+
         var cursor = 0
         fun nextHeaderField(): String? {
-            if (cursor > raw.length) return null
-            val sep = raw.indexOf(FIELD_SEP, cursor)
+            if (cursor > body.length) return null
+            val sep = body.indexOf(FIELD_SEP, cursor)
             return if (sep < 0) {
-                raw.substring(cursor).also { cursor = raw.length }
+                body.substring(cursor).also { cursor = body.length }
             } else {
-                raw.substring(cursor, sep).also { cursor = sep + 1 }
+                body.substring(cursor, sep).also { cursor = sep + 1 }
             }
         }
 
         val id = nextHeaderField()?.toLongOrNull() ?: return null
         val name = nextHeaderField() ?: return null
         val columns = nextHeaderField()?.toIntOrNull()?.coerceIn(2, 20) ?: return null
-        val rows = nextHeaderField()?.toIntOrNull()?.coerceIn(3, 40) ?: return null
+        val rows = nextHeaderField()?.toIntOrNull()?.coerceIn(2, 60) ?: return null
         val alpha = nextHeaderField()?.toFloatOrNull()?.coerceIn(0f, 1f) ?: 0.55f
         val blur = nextHeaderField()?.toBooleanStrictOrNull() ?: true
-        val visibleRows = nextHeaderField()?.toIntOrNull()?.coerceIn(1, 40) ?: 6
+        val visibleRows = nextHeaderField()?.toIntOrNull()?.coerceIn(1, 60) ?: 6
         val cellWidth = nextHeaderField()?.toIntOrNull()?.coerceIn(20, 200) ?: 62
         val marginLeft = nextHeaderField()?.toIntOrNull()?.coerceIn(0, 500) ?: 18
         val marginTop = nextHeaderField()?.toIntOrNull()?.coerceIn(0, 500) ?: 100
@@ -350,12 +393,18 @@ object WidgetPanelCodec {
             cursor = afterHeaderCursor
             true
         }
-        val itemsRaw = if (cursor < raw.length) raw.substring(cursor) else ""
+        val itemsRaw = if (cursor < body.length) body.substring(cursor) else ""
         val items = if (itemsRaw.isNotBlank()) {
             itemsRaw.split(ITEM_SEP).mapNotNull { decodeItem(it) }
         } else {
             emptyList()
         }
+        val extParts = extRaw?.split(FIELD_SEP).orEmpty()
+        fun extInt(index: Int, min: Int, max: Int): Int {
+            val v = extParts.getOrNull(index)?.toIntOrNull() ?: return WidgetPanelPage.UNSET_PERCENT
+            return if (v == WidgetPanelPage.UNSET_PERCENT) WidgetPanelPage.UNSET_PERCENT else v.coerceIn(min, max)
+        }
+
         return WidgetPanelPage(
             id = id,
             name = name,
@@ -369,6 +418,13 @@ object WidgetPanelCodec {
             overlayAlpha = alpha,
             blurEnabled = blur,
             showLabels = showLabels,
+            cellWidthPercent = extInt(0, 8, 40),
+            marginLeftPercent = extInt(1, 0, 100),
+            marginTopPercent = extInt(2, 0, 100),
+            landDisplayRowCount = extInt(3, 1, 60),
+            landCellWidthPercent = extInt(4, 8, 40),
+            landMarginLeftPercent = extInt(5, 0, 100),
+            landMarginTopPercent = extInt(6, 0, 100),
         )
     }
 

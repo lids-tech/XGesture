@@ -26,6 +26,12 @@ object BuiltinComponentCatalog {
     /** 拼图工具：多图拼版 / 长图拼接（移植 combine-images 的能力）。 */
     const val TYPE_PHOTO_COLLAGE = "photo_collage"
 
+    /** 亮度音量：双胶囊滑条（亮度 + 媒体音量 + 自动亮度/铃声模式切换）。 */
+    const val TYPE_BRIGHTNESS_VOLUME = "brightness_volume"
+
+    /** 话费流量：三网统一（中国联通 / 中国电信 / 中国移动），三层竖滑卡片。 */
+    const val TYPE_CARRIER_USAGE = "carrier_usage"
+
     val ALL: List<BuiltinComponentSpec> = listOf(
         BuiltinComponentSpec(
             type = TYPE_APP_LAUNCHER,
@@ -67,6 +73,16 @@ object BuiltinComponentCatalog {
             titleRes = R.string.builtin_component_photo_collage_title,
             subtitleRes = R.string.builtin_component_photo_collage_desc,
         ),
+        BuiltinComponentSpec(
+            type = TYPE_BRIGHTNESS_VOLUME,
+            titleRes = R.string.brightness_volume_title,
+            subtitleRes = R.string.builtin_component_brightness_volume_desc,
+        ),
+        BuiltinComponentSpec(
+            type = TYPE_CARRIER_USAGE,
+            titleRes = R.string.carrier_usage_title,
+            subtitleRes = R.string.builtin_component_carrier_usage_desc,
+        ),
     )
 
     fun find(type: String): BuiltinComponentSpec? = ALL.firstOrNull { it.type == type }
@@ -78,6 +94,8 @@ object BuiltinComponentCatalog {
         TYPE_AI_TRANSLATION -> 4 to 3
         // 拼图需要一片预览区 + 版式/滑条/底色，给 4×4。
         TYPE_PHOTO_COLLAGE -> 4 to 4
+        TYPE_BRIGHTNESS_VOLUME -> 4 to 2
+        TYPE_CARRIER_USAGE -> 4 to 2
         else -> 4 to 2
     }
 

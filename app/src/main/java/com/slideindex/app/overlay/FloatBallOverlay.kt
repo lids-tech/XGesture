@@ -1087,6 +1087,10 @@ object FloatBallOverlay : PickGuardSession {
             }
 
             fun onStart(touchDownX: Float, touchDownY: Float, fingerX: Float, fingerY: Float) {
+                if (isDragging && dragOriginatedFromLine) return
+                if (slopPhaseBallFollowActive && slopPhaseFromLineStrip) {
+                    cancelSlopPhaseBallFollow()
+                }
                 if (!slopPhaseBallFollowActive) {
                     activeSideAtDragStart = null
                     dragOriginatedFromLine = false
@@ -1105,7 +1109,7 @@ object FloatBallOverlay : PickGuardSession {
             }
 
             fun onDrag(fingerX: Float, fingerY: Float) {
-                onFingerDrag(fingerX, fingerY)
+                onFingerDrag(fingerX, fingerY, fromLineStrip = false)
                 onDragMoved()
             }
 
@@ -1243,14 +1247,16 @@ object FloatBallOverlay : PickGuardSession {
                     prepareLineDrag(touchDownX, touchDownY, fingerX, fingerY)
                 },
                 onDrag = { fingerX, fingerY ->
-                    onFingerDrag(fingerX, fingerY)
+                    onFingerDrag(fingerX, fingerY, fromLineStrip = true)
                     onDragMoved()
                 },
                 onDragEnd = {
+                    if (isDragging && !dragOriginatedFromLine) return@bindDragCallbacks
                     // 与球侧一致：换边在 finishDrag 里于取词提交之后执行。
                     completeDragGesture()
                 },
                 onDragCancel = {
+                    if (isDragging && !dragOriginatedFromLine) return@bindDragCallbacks
                     when {
                         lineDragEndedWithGesture -> {
                             lineDragEndedWithGesture = false
@@ -1656,7 +1662,7 @@ object FloatBallOverlay : PickGuardSession {
         val view = displayView ?: touchHost ?: lineTouchHost ?: return false
         val state = sceneState ?: return false
         val settings = state.settingsState.value
-        if (!settings.floatBallEnabled || captureSuppressed || passthroughRestorePending) return false
+        if (!settings.floatBallEnabled || captureSuppressed || passthroughRestorePending || isDragging) return false
         val isLandscape = isLandscapeLayout()
         if (FloatBallLayout.isKeyboardTriggerDisabled(settings, isLandscape)) return false
         val metrics = view.resources.displayMetrics
@@ -2340,7 +2346,7 @@ object FloatBallOverlay : PickGuardSession {
         restorePassiveOverlayLayout(
             settings = settings,
             fixZOrder = false,
-            deferLineRestore = true,
+            deferLineRestore = false,
             skipBallLayout = true
         )
         releaseAllTouchCaptures()
@@ -2596,8 +2602,8 @@ object FloatBallOverlay : PickGuardSession {
     internal fun restoreDockPosition(settings: AppSettings) =
         FloatBallDragFinish.restoreDockPosition(settings)
 
-    internal fun onFingerDrag(fingerX: Float, fingerY: Float) =
-        FloatBallDragFinish.onFingerDrag(fingerX, fingerY)
+    internal fun onFingerDrag(fingerX: Float, fingerY: Float, fromLineStrip: Boolean = false) =
+        FloatBallDragFinish.onFingerDrag(fingerX, fingerY, fromLineStrip)
 
     internal fun finishDrag(settings: AppSettings) =
         FloatBallDragFinish.finishDrag(settings)
@@ -2617,8 +2623,8 @@ object FloatBallOverlay : PickGuardSession {
     ) =
         FloatBallDragFinish.showCursorPickPreview(screenX, screenY)
 
-    internal fun prepareLineDragStateForSlop() =
-        FloatBallDragFinish.prepareLineDragStateForSlop()
+    internal fun prepareLineDragStateForSlop(touchDownX: Float? = null) =
+        FloatBallDragFinish.prepareLineDragStateForSlop(touchDownX)
 
     private fun revertLineDragStateForSlop() {
         if (!slopPhaseFromLineStrip) return
@@ -2688,15 +2694,17 @@ object FloatBallOverlay : PickGuardSession {
         )
         // 按下点不在球身上（从线条/边缘拖出来）时，球应当**出现在手指处**，而不是带着
         // 「球心 − 按下点」的摇杆偏移（按线条时那个偏移能有 200px，球就会一直在手指上方）。
-        val pressOnBall =
+        // 线侧拖出时 ballCenterX 已直接设为 touchDownX，必须显式排除，避免恒误判为 pressOnBall=true。
+        val pressOnBall = !dragOriginatedFromLine && !fromEdgeGesture &&
             kotlin.math.abs(touchDownX - ballCenterX) <= ballSize.widthPx / 2f &&
-                kotlin.math.abs(touchDownY - ballCenterY) <= ballSize.heightPx / 2f
+            kotlin.math.abs(touchDownY - ballCenterY) <= ballSize.heightPx / 2f
         val effectiveCenterX = if (pressOnBall) ballCenterX else touchDownX
         val effectiveCenterY = if (pressOnBall) ballCenterY else touchDownY
         val pickDockSide = when {
             fromEdgeGesture -> if (fingerX < screenWidth / 2f) FloatBallSide.LEFT else FloatBallSide.RIGHT
             // 按在球上：用球停靠的那一侧；按在线上/其它地方：用按下点所在侧的边，
             // 保证「球从哪算、红十字就从哪算」，不会一边手指、一边对侧。
+            dragOriginatedFromLine -> if (touchDownX < screenWidth / 2f) FloatBallSide.LEFT else FloatBallSide.RIGHT
             pressOnBall -> effectiveActiveSide(settings)
             else -> if (touchDownX < screenWidth / 2f) FloatBallSide.LEFT else FloatBallSide.RIGHT
         }
@@ -2727,12 +2735,16 @@ object FloatBallOverlay : PickGuardSession {
     ) {
         val view = displayView ?: return
         val settings = settingsState?.value ?: return
+        if (isDragging && dragOriginatedFromLine != fromLineStrip) return
+        if (slopPhaseBallFollowActive && slopPhaseFromLineStrip != fromLineStrip) {
+            cancelSlopPhaseBallFollow()
+        }
         if (!slopPhaseBallFollowActive) {
             // 对齐 FV：没有拖动死区。按下那一刻（位移为 0）什么都不做；
             // 手指一离开按下点就建立会话、球立刻跟手（不再等死区走满）。
             if (fingerX == touchDownX && fingerY == touchDownY) return
             if (fromLineStrip) {
-                prepareLineDragStateForSlop()
+                prepareLineDragStateForSlop(touchDownX)
             } else {
                 // 对齐 FV：球拖动全程**不改窗口尺寸**。
                 // 收到 ACTION_DOWN 的窗口会持续收到后续 MOVE（手指移出窗口也一样），
@@ -2765,7 +2777,7 @@ object FloatBallOverlay : PickGuardSession {
         flushDragChromeLayout()
     }
 
-    private fun cancelSlopPhaseBallFollow() {
+    internal fun cancelSlopPhaseBallFollow() {
         slopPreviewProgress = 0f
         if (!slopPhaseBallFollowActive) return
         slopPhaseBallFollowActive = false
