@@ -1001,8 +1001,11 @@ class WidgetCardContainer(
    * 以 60dp 单元格为基准算缩放系数 `scale`：
    * - 有标签：图标 `35×scale`、间距 `6×scale`、横向 padding `8×scale`、纵向 0、标签约 `-4×scale` 上移；
    * - 无标签：图标 `48×scale`、四边 padding `6×scale`。
-   * - 1×1 窄格（短边 < 60dp）：图标恢复旧版「几乎占满格子」观感——格子短边 − 2dp，
-   *   左右各留 1dp 居中，优先保住图标；名称放不下则隐藏。较大格与多跨格仍走上游 scale 逻辑。
+   * - 1×1 窄格（短边 < 41dp）：图标恢复旧版「几乎占满格子」观感——格子短边 − 2dp，
+   *   左右各留 1dp 居中，优先保住图标；名称放不下则隐藏。
+   * - 1×1 带名称格（短边 ≥ 41dp）：压缩留白让图标和名称更大——左右 padding `2×scale`、
+   *   图标目标 `48×scale`、名称字号 `max(9sp, 10sp×scale)`，仍由 fit 约束防裁切。
+   *   多跨格保持上游 scale 逻辑。
    */
   private fun applyAppCellSizing(cardWidthPx: Int, cardHeightPx: Int) {
     val icon = appIconView ?: return
@@ -1016,27 +1019,35 @@ class WidgetCardContainer(
     // 直接使用卡片短边而非单格宽，使 2×2 等大跨格 App/动作图标自动等比放大。
     val scale = (minOf(cardWidthPx, cardHeightPx) / (60f * density)).coerceAtLeast(0.4f)
 
-    val labelWithGapHorizontalPad = (8f * scale * density).roundToInt()
+    val isSingleCell = item.spanX.coerceAtLeast(1) == 1 && item.spanY.coerceAtLeast(1) == 1
+    val singleCellEdgeToEdge = isSingleCell &&
+      minOf(cardWidthPx, cardHeightPx) < (41f * density).roundToInt()
+    // 1×1 且短边 ≥ 41dp 的带名称格：缩小左右 padding、放大图标与名称，再由 fit 约束收口。
+    val compactSingleCellLabel = isSingleCell && !singleCellEdgeToEdge
+    val labelHorizontalPadDp = if (compactSingleCellLabel) 2f else 8f
+    val labelWithGapHorizontalPad = (labelHorizontalPadDp * scale * density).roundToInt()
     val maxLabelWidthPx = (cardWidthPx - labelWithGapHorizontalPad * 2).coerceAtLeast(1)
-    // 对齐一墨 e62.java:4956 k16.u(f10 * 8.0f)：标签字号按 8sp × scale 计算，必须在 measure 前更新。
-    label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 8f * scale)
+    // 单格带名称时给字号设 9sp 下限，避免 41–59dp 格子上的名称缩到看不清；多跨格沿用 8sp×scale。
+    val labelTextSizeSp = if (compactSingleCellLabel) {
+      maxOf(9f, 10f * scale)
+    } else {
+      8f * scale
+    }
+    label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, labelTextSizeSp)
     label.measure(
       MeasureSpec.makeMeasureSpec(maxLabelWidthPx, MeasureSpec.AT_MOST),
       MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
     )
     val labelHeightPx = label.measuredHeight
     var showLabel = showAppLabels && label.text.isNotEmpty() && labelHeightPx > 0
-    // 1×1 窄格（九列等小格）：上游 35dp×scale 只有格子约 58% 宽；恢复旧版近满格图标，
-    // 不再显示被压缩到极小字号的名称。阈值 60dp 是上游 scale=1 的基准单元格。
-    val isSingleCell = item.spanX.coerceAtLeast(1) == 1 && item.spanY.coerceAtLeast(1) == 1
-    val singleCellEdgeToEdge = isSingleCell &&
-      minOf(cardWidthPx, cardHeightPx) < (60f * density).roundToInt()
+    // 小于 41dp 的 1×1 窄格（九列等小格）：图标恢复近满格并隐藏名称。
     if (singleCellEdgeToEdge) showLabel = false
     // 原先 6dp×scale 占位再 translationY=-4dp×scale 只改绘制不改占位，导致视觉整体偏上；
     // 直接使用真实视觉间距 2dp×scale 并将 translationY 归零，保证上下对称居中。
     val gapPx = (2f * scale * density).roundToInt()
     val minIconPx = (20 * density).roundToInt()
-    var iconSizePx = (35f * scale * density).roundToInt().coerceAtLeast(1)
+    val targetIconDp = if (compactSingleCellLabel) 48f else 35f
+    var iconSizePx = (targetIconDp * scale * density).roundToInt().coerceAtLeast(1)
 
     if (showLabel) {
       val fitPx = cardHeightPx - gapPx - labelHeightPx
