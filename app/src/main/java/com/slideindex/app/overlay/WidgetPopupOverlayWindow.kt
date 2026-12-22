@@ -207,7 +207,7 @@ object WidgetPopupOverlayWindow {
       pageCount = effectivePages.size,
       screenHeightPx = screenHeightPx,
       isPortrait = isPortrait,
-      indicatorHeightDp = WidgetPanelPageSwitcher.EXTRA_PANEL_HEIGHT_DP,
+      indicatorHeightDp = WidgetPanelPageSwitcher.FOOTER_HEIGHT_DP,
     )
 
     // 窗口复用：dismiss 时只隐藏、不销毁窗口。每次"新建→销毁"窗口，实测都会在
@@ -862,7 +862,7 @@ object WidgetPopupOverlayWindow {
       val cellPx = (smoothCellDp * density).roundToInt()
       val panelPadPx = (WidgetPanelLayoutMetrics.DEFAULT_PANEL_PADDING_DP * density).roundToInt()
       val gridPadPx = (WidgetPanelLayoutMetrics.DEFAULT_PANEL_INNER_PADDING_DP * density).roundToInt()
-      val indicatorPx = if (pageCount > 1) (WidgetPanelPageSwitcher.EXTRA_PANEL_HEIGHT_DP * density).roundToInt() else 0
+      val indicatorPx = if (pageCount > 1) (WidgetPanelPageSwitcher.FOOTER_HEIGHT_DP * density).roundToInt() else 0
       val hintPx = if (page.items.isEmpty()) (WidgetPanelLayoutMetrics.DEFAULT_HINT_HEIGHT_DP * density).roundToInt() else 0
       WidgetPanelLayoutMetrics.PanelBox(
         widthPx = cellPx * page.columnCount.coerceAtLeast(1) + panelPadPx * 2 + gridPadPx * 2,
@@ -878,7 +878,7 @@ object WidgetPopupOverlayWindow {
         pageCount = pageCount,
         screenHeightPx = dm.heightPixels,
         isPortrait = isPortrait,
-        indicatorHeightDp = WidgetPanelPageSwitcher.EXTRA_PANEL_HEIGHT_DP,
+        indicatorHeightDp = WidgetPanelPageSwitcher.FOOTER_HEIGHT_DP,
       )
     }
     val boxHeightPx = box.heightPx + card.editHeaderExtraHeightPx()
