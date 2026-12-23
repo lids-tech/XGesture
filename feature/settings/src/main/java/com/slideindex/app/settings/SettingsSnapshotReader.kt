@@ -395,6 +395,8 @@ internal object SettingsSnapshotReader {
                 prefs[SettingsPreferenceKeys.LAUNCHER_SHORTCUT_MENU_DISABLED] ?: emptySet(),
             ),
             themeColorArgb = prefs[SettingsPreferenceKeys.THEME_COLOR] ?: 0xFF6750A4.toInt(),
+            cmfSeedArgb = prefs[SettingsPreferenceKeys.THEME_CMF_SEED]
+                ?: AppSettings.DEFAULT_CMF_SEED_COLOR,
             themePaletteStyleId = prefs[SettingsPreferenceKeys.THEME_PALETTE_STYLE]
                 ?: ThemePaletteStyle.TONAL_SPOT.id,
             themeModeId = prefs[SettingsPreferenceKeys.THEME_MODE] ?: AppThemeMode.SYSTEM.id,
@@ -412,7 +414,7 @@ internal object SettingsSnapshotReader {
                 prefs[SettingsPreferenceKeys.GLOBAL_ICON_FILL_SCALE]
                     ?: IconFillScaleLimits.DEFAULT_SCALE,
             ),
-            hideShortcutBadge = prefs[SettingsPreferenceKeys.HIDE_SHORTCUT_BADGE] ?: false,
+            showShortcutBadge = prefs[SettingsPreferenceKeys.SHOW_SHORTCUT_BADGE] ?: true,
             uiDensityScale = UiDensityScaleLimits.normalize(
                 prefs[SettingsPreferenceKeys.UI_DENSITY_SCALE] ?: UiDensityScaleLimits.DEFAULT_SCALE,
             ),

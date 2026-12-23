@@ -1023,6 +1023,8 @@ object QuickWheelLayoutEngine {
      *
      * @param style 该级样式；偏移按屏幕坐标直接施加，不做逐容器裁剪（由调用方决定锚点是否越界）。
      * @param rectCorner 矩形形态下"网格哪个角贴住锚点"（= 矩形版方向选择）；圆形忽略。
+     * @param reverseTraversalOverride 显式指定圆形是否反向遍历（整圆方向退化时由一级继承）；
+     *   null = 按自身 [sectorMask] 求解；非圆形无效。
      */
     fun layoutRing(
         slotCount: Int,
@@ -1035,6 +1037,7 @@ object QuickWheelLayoutEngine {
         sectorMask: Int = SECTOR_ALL,
         rectCorner: QuickWheelRectCorner = QuickWheelRectCorner.CENTER_TOP,
         appendAddSlot: Boolean = false,
+        reverseTraversalOverride: Boolean? = null,
     ): List<QuickWheelPlacedSlot> {
         if (slotCount <= 0 && !appendAddSlot) return emptyList()
         val safeDensity = if (density > 0f) density else 1f
@@ -1051,7 +1054,8 @@ object QuickWheelLayoutEngine {
         // 偏移的正值语义是"沿扩散方向向屏内推入"，扩散方向由扇区 / 贴角决定 → 先定符号再加。
         val (offsetMirrorX, offsetMirrorY) = offsetMirror(shape, sectorMask, rectCorner)
         // 圆形：弧段朝左 / 朝上时把扇区遍历方向倒过来（= 镜像排布），见 shouldReverseTraversal。
-        val reverseTraversal = shape == QuickWheelShape.CIRCLE && shouldReverseTraversal(sectorMask)
+        val reverseTraversal = shape == QuickWheelShape.CIRCLE &&
+            (reverseTraversalOverride ?: shouldReverseTraversal(sectorMask))
         val traversalSpanDeg = Math.toDegrees(sectorAngleRad(sectorMask)).toFloat()
 
         // 矩形：网格整体按"贴住锚点的那个角"平移（圆形不用）。
@@ -1397,6 +1401,13 @@ object QuickWheelLayoutEngine {
             primaryShape = primaryShape,
             sectorMask = primaryMask,
         )
+        // 只有圆形一级才有扇区镜像方向。RECT 一级按 rectCorner 排布，primaryMask 不参与方向判断，
+        // 不能拿它覆盖二级的遍历方向（否则 RECT 一级 + 圆形二级的左右镜像会被打乱）。
+        val primaryReverseTraversal = if (primaryShape == QuickWheelShape.CIRCLE) {
+            shouldReverseTraversal(primaryMask)
+        } else {
+            null
+        }
         val primary = layoutRing(
             slotCount = primaryCount,
             shape = primaryShape,
@@ -1462,6 +1473,16 @@ object QuickWheelLayoutEngine {
                     sectorMask = mask,
                     rectCorner = corner,
                     appendAddSlot = appendSecondaryAddSlot,
+                    // 整圆二级方向退化，继承圆形一级的镜像方向；非整圆有自己明确的弧段方向，
+                    // RECT 一级也没有可继承的扇区方向（此时 primaryReverseTraversal 为 null）。
+                    reverseTraversalOverride = if (
+                        secondaryShape == QuickWheelShape.CIRCLE &&
+                        mask == SECTOR_ALL
+                    ) {
+                        primaryReverseTraversal
+                    } else {
+                        null
+                    },
                 )
             }
 

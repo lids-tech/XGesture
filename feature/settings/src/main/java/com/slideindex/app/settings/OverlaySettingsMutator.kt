@@ -23,6 +23,10 @@ class OverlaySettingsMutator @Inject constructor(
 ) {
     suspend fun setThemeColor(argb: Int) = editor.edit { it[SettingsPreferenceKeys.THEME_COLOR] = argb }
 
+    suspend fun setCmfSeedArgb(argb: Int) = editor.edit {
+        it[SettingsPreferenceKeys.THEME_CMF_SEED] = argb
+    }
+
     suspend fun setDynamicColorEnabled(enabled: Boolean) =
         editor.edit { it[SettingsPreferenceKeys.DYNAMIC_COLOR_ENABLED] = enabled }
 
@@ -54,8 +58,8 @@ class OverlaySettingsMutator @Inject constructor(
         it[SettingsPreferenceKeys.GLOBAL_ICON_FILL_SCALE] = IconFillScaleLimits.normalize(scale)
     }
 
-    suspend fun setHideShortcutBadge(hidden: Boolean) = editor.edit {
-        it[SettingsPreferenceKeys.HIDE_SHORTCUT_BADGE] = hidden
+    suspend fun setShowShortcutBadge(shown: Boolean) = editor.edit {
+        it[SettingsPreferenceKeys.SHOW_SHORTCUT_BADGE] = shown
     }
 
     suspend fun setSearchPanelIconShape(shape: PanelIconShape) = editor.edit {

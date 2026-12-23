@@ -129,11 +129,53 @@ class QuickWheelEditorChromePlacementTest {
 
     @Test
     fun `placement only depends on the slots it is given`() {
-        // 编辑层固定用「一级容器」调用本函数（展开二级时不重算），这里锁定"只按传入容器算"。
+        // 当前层级要避让哪些容器由调用方通过 slotsToAvoid 决定；这里锁定"只按传入容器算"。
         val result = place(
             slots = listOf(slot(x = 540f, y = 1_200f, size = 120f)),
             wheelCenterY = 1_200f,
         )
         assertEquals(1_200f + 60f + gap, result.pillsTop, 0.5f)
+    }
+
+    @Test
+    fun `secondary slots also block the pill row`() {
+        // 修复点：编辑二级时，二级容器也必须参与「空白占位 / 删除」的避让。
+        val secondaryTop = 340f
+        val primaryOnly = place(
+            slots = listOf(slot(x = 540f, y = 300f)),
+            wheelCenterY = 300f,
+        )
+        val primaryAndSecondary = place(
+            slots = listOf(
+                slot(x = 540f, y = 300f),
+                slot(x = 540f, y = secondaryTop),
+            ),
+            wheelCenterY = 300f,
+        )
+        assertEquals(362f, primaryOnly.pillsTop, 0.5f)
+        assertEquals(198f, primaryAndSecondary.pillsTop, 0.5f)
+    }
+
+    @Test
+    fun `avoided slots include secondary containers only while editing secondary`() {
+        val primary = listOf(slot(x = 540f, y = 300f))
+        val secondary = listOf(slot(x = 540f, y = 340f))
+
+        assertEquals(
+            primary,
+            QuickWheelEditorChromePlacement.slotsToAvoid(
+                primarySlots = primary,
+                secondarySlots = secondary,
+                editingSecondary = false,
+            ),
+        )
+        assertEquals(
+            primary + secondary,
+            QuickWheelEditorChromePlacement.slotsToAvoid(
+                primarySlots = primary,
+                secondarySlots = secondary,
+                editingSecondary = true,
+            ),
+        )
     }
 }

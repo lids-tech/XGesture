@@ -408,6 +408,7 @@ class SettingsRepository @Inject constructor(
     ) = edge.setSlotConfig(side, trigger, action, triggerMode, handleId, landscape)
 
     suspend fun setThemeColor(argb: Int) = overlay.setThemeColor(argb)
+    suspend fun setCmfSeedArgb(argb: Int) = overlay.setCmfSeedArgb(argb)
     suspend fun setOverlayShadowEnabled(enabled: Boolean) = overlay.setOverlayShadowEnabled(enabled)
     suspend fun setDynamicColorEnabled(enabled: Boolean) = overlay.setDynamicColorEnabled(enabled)
     suspend fun setThemePaletteStyle(style: ThemePaletteStyle) = overlay.setThemePaletteStyle(style)
@@ -417,7 +418,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setIconPlateMode(mode: IconPlateMode) = overlay.setIconPlateMode(mode)
     suspend fun setGlobalIconShape(shape: FvIconShape) = overlay.setGlobalIconShape(shape)
     suspend fun setGlobalIconFillScale(scale: Float) = overlay.setGlobalIconFillScale(scale)
-    suspend fun setHideShortcutBadge(hidden: Boolean) = overlay.setHideShortcutBadge(hidden)
+    suspend fun setShowShortcutBadge(shown: Boolean) = overlay.setShowShortcutBadge(shown)
     suspend fun setSearchPanelIconShape(shape: PanelIconShape) = overlay.setSearchPanelIconShape(shape)
     suspend fun setQuickLauncherIconShape(shape: PanelIconShape) = overlay.setQuickLauncherIconShape(shape)
     suspend fun setWidgetPanelIconShape(shape: PanelIconShape) = overlay.setWidgetPanelIconShape(shape)
