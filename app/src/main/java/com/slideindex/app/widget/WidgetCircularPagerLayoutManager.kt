@@ -125,6 +125,37 @@ class WidgetCircularPagerLayoutManager : RecyclerView.LayoutManager() {
         requestLayout()
     }
 
+    /**
+     * 胶囊选页等程序化切页走这里。
+     *
+     * RecyclerView 默认的 smoothScrollToPosition 会调用 LayoutManager 的这个钩子；
+     * 本 LayoutManager 之前没覆盖它，导致 `recyclerView.smoothScrollToPosition(index)`
+     * 只打日志、页面完全不动（手势滑动走 onFling/handleFling 不受影响）。
+     */
+    override fun smoothScrollToPosition(
+        recyclerView: RecyclerView,
+        state: RecyclerView.State,
+        position: Int,
+    ) {
+        val count = itemCount
+        if (count == 0) return
+        val target = position.coerceIn(0, count - 1)
+        val pageW = width
+        if (count <= 1 || pageW <= 0) {
+            scrollToPosition(target)
+            return
+        }
+        val deltaPages = shortestPageDelta(pagePosition, target.toFloat(), count)
+        val deltaPx = (deltaPages * pageW).roundToInt()
+        if (abs(deltaPx) <= 1) {
+            pagePosition = target.toFloat()
+            requestLayout()
+            onPageSettled?.invoke(target)
+            return
+        }
+        recyclerView.smoothScrollBy(deltaPx, 0, SNAP_INTERPOLATOR, SNAP_DURATION_MS)
+    }
+
     override fun onScrollStateChanged(state: Int) {
         super.onScrollStateChanged(state)
         when (state) {
