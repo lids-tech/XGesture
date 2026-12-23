@@ -820,6 +820,7 @@ private fun WidgetPanelGridEditor(
                 onInteractionActiveChange = onGridInteractionActiveChange
                 appLabelsVisible = showLabels
                 appIconPaddingDp = page.iconPaddingDp
+                hostViewScope = com.slideindex.app.widget.WidgetPopupHost.EDITOR_SCOPE
                 bindIfNeeded(page, ctx)
                 editMode = true
               }
@@ -842,6 +843,7 @@ private fun WidgetPanelGridEditor(
               view.onInteractionActiveChange = onGridInteractionActiveChange
               view.appLabelsVisible = showLabels
               view.appIconPaddingDp = page.iconPaddingDp
+              view.hostViewScope = com.slideindex.app.widget.WidgetPopupHost.EDITOR_SCOPE
               view.bindIfNeeded(page, view.context)
               view.editMode = true
             },

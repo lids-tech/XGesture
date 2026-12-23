@@ -43,6 +43,7 @@ class WidgetCardContainer(
   context: Context,
   initialItem: WidgetPanelItem,
   hostView: AppWidgetHostView?,
+  private val hostViewScope: String = WidgetPopupHost.OVERLAY_SCOPE,
 ) : FrameLayout(context) {
 
   var item: WidgetPanelItem = initialItem
@@ -693,7 +694,7 @@ class WidgetCardContainer(
       // 同步做完反而让首帧就是完整面板。
       val selfHostView = runCatching {
         WidgetPopupHost.startListening(context)
-        WidgetPopupHost.obtainHostView(context, item.appWidgetId)
+        WidgetPopupHost.obtainHostView(context, item.appWidgetId, hostViewScope)
       }.getOrNull()
       if (selfHostView != null && item.itemType == ITEM_TYPE_WIDGET) {
         scalableFrame.visibility = VISIBLE
@@ -1219,7 +1220,7 @@ class WidgetCardContainer(
   private fun ensureHostViewAttached() {
     if (scalableFrame.isNotEmpty()) return
     if (!hostEverBound) return
-    val hostView = WidgetPopupHost.obtainHostView(context, item.appWidgetId) ?: return
+    val hostView = WidgetPopupHost.obtainHostView(context, item.appWidgetId, hostViewScope) ?: return
     loadingPlaceholder.visibility = GONE
     scalableFrame.visibility = VISIBLE
     scalableFrame.bindWidget(hostView, item.appWidgetId, layoutSpanX(), layoutSpanY())

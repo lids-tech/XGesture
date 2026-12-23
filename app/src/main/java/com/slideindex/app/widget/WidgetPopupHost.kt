@@ -14,6 +14,11 @@ import android.view.ViewGroup
  */
 object WidgetPopupHost {
   private const val TAG = "WidgetPopupHost"
+  /** 悬浮面板与设置页底部预览必须使用独立宿主视图缓存，避免争抢同一个 AppWidgetHostView。 */
+  const val OVERLAY_SCOPE = "overlay"
+  const val EDITOR_SCOPE = "editor"
+
+  private data class HostViewKey(val scope: String, val appWidgetId: Int)
 
   @Volatile
   private var host: SlideIndexAppWidgetHost? = null
@@ -21,7 +26,7 @@ object WidgetPopupHost {
   @Volatile
   private var listening = false
 
-  private val cachedHostViews = java.util.concurrent.ConcurrentHashMap<Int, AppWidgetHostView>()
+  private val cachedHostViews = java.util.concurrent.ConcurrentHashMap<HostViewKey, AppWidgetHostView>()
 
   fun appWidgetHost(context: Context): SlideIndexAppWidgetHost {
     val appContext = context.applicationContext
@@ -57,20 +62,26 @@ object WidgetPopupHost {
     appWidgetHost(context).allocateAppWidgetId()
 
   fun deleteAppWidgetId(context: Context, appWidgetId: Int) {
-    cachedHostViews.remove(appWidgetId)?.let { view ->
-      runCatching { (view.parent as? ViewGroup)?.removeView(view) }
+    cachedHostViews.entries.filter { it.key.appWidgetId == appWidgetId }.forEach { entry ->
+      cachedHostViews.remove(entry.key)
+      runCatching { (entry.value.parent as? ViewGroup)?.removeView(entry.value) }
     }
     runCatching { appWidgetHost(context).deleteAppWidgetId(appWidgetId) }
       .onFailure { Log.w(TAG, "deleteAppWidgetId($appWidgetId) failed", it) }
   }
 
-  fun obtainHostView(context: Context, appWidgetId: Int): AppWidgetHostView? {
-    cachedHostViews[appWidgetId]?.let { cached ->
+  fun obtainHostView(
+    context: Context,
+    appWidgetId: Int,
+    scope: String = OVERLAY_SCOPE,
+  ): AppWidgetHostView? {
+    val key = HostViewKey(scope, appWidgetId)
+    cachedHostViews[key]?.let { cached ->
       WidgetPanelProbe.hostViewObtained(appWidgetId, fromCache = true)
       (cached.parent as? ViewGroup)?.removeView(cached)
       return cached
     }
-    val created = createView(context, appWidgetId) as? AppWidgetHostView
+    val created = createView(context, appWidgetId, scope) as? AppWidgetHostView
     WidgetPanelProbe.hostViewObtained(appWidgetId, fromCache = false)
     return created
   }
@@ -83,11 +94,11 @@ object WidgetPopupHost {
    * RemoteViews 上——表现就是“面板里看得见内容，但点行只开 app / 点了没反应”。
    * 每次面板会话重建宿主视图，是目前最稳的解法。
    */
-  fun clearCachedHostViews() {
-    val views = cachedHostViews.values.toList()
-    cachedHostViews.clear()
-    views.forEach { view ->
-      runCatching { (view.parent as? ViewGroup)?.removeView(view) }
+  fun clearCachedHostViews(scope: String? = null) {
+    val entries = cachedHostViews.entries.filter { scope == null || it.key.scope == scope }
+    entries.forEach { entry ->
+      cachedHostViews.remove(entry.key)
+      runCatching { (entry.value.parent as? ViewGroup)?.removeView(entry.value) }
     }
   }
 
@@ -104,17 +115,22 @@ object WidgetPopupHost {
    * ⚠️ 必须在主线程调（View 创建不是线程安全的），调用方用 handler 调度。
    * 已在缓存里的 id 直接跳过。
    */
-  fun prewarmHostViews(context: Context, pages: List<com.slideindex.app.widget.WidgetPanelPage>) {
+  fun prewarmHostViews(
+    context: Context,
+    pages: List<com.slideindex.app.widget.WidgetPanelPage>,
+    scope: String = OVERLAY_SCOPE,
+  ) {
     val appContext = context.applicationContext
+    val keys = cachedHostViews.keys
     pages.asSequence()
       .flatMap { it.items.asSequence() }
       .filter { it.itemType == com.slideindex.app.widget.ITEM_TYPE_WIDGET && it.appWidgetId > 0 }
       .map { it.appWidgetId }
       .distinct()
-      .filterNot { cachedHostViews.containsKey(it) }
+      .filterNot { HostViewKey(scope, it) in keys }
       .forEach { id ->
         // createView 内部会把建好的视图写进 cachedHostViews。
-        runCatching { createView(appContext, id) }
+        runCatching { createView(appContext, id, scope) }
           .onFailure { Log.w(TAG, "prewarm($id) failed: ${it.message}") }
       }
   }
@@ -153,7 +169,11 @@ object WidgetPopupHost {
     if (count > 0) Log.i(TAG, "refreshWidgets: 已请求刷新 $count 个小组件")
   }
 
-  fun createView(context: Context, appWidgetId: Int): View? {
+  fun createView(
+    context: Context,
+    appWidgetId: Int,
+    scope: String = OVERLAY_SCOPE,
+  ): View? {
     val manager = appWidgetManager(context)
     val info = manager.getAppWidgetInfo(appWidgetId)
     if (info == null) {
@@ -165,7 +185,7 @@ object WidgetPopupHost {
       .onFailure { Log.e(TAG, "createView($appWidgetId) failed", it) }
       .getOrNull()
       ?.also { view ->
-        cachedHostViews[appWidgetId] = view
+        cachedHostViews[HostViewKey(scope, appWidgetId)] = view
       }
   }
 

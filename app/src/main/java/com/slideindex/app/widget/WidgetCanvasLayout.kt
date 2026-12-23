@@ -134,6 +134,9 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       requestLayout()
     }
 
+  /** AppWidgetHostView 缓存作用域：悬浮面板与设置页预览必须隔离，避免争抢同一个宿主视图。 */
+  var hostViewScope: String = WidgetPopupHost.OVERLAY_SCOPE
+
   internal var canvasPage: WidgetPanelPage? = null
   internal var dragStartPage: WidgetPanelPage? = null
   internal var canvasHostContext: Context? = null
@@ -293,6 +296,14 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       com.slideindex.app.overlay.panels.PanelRuntimeHooks.settingsSnapshot
         ?.invoke(context)
         ?.shellCommands
+    }.getOrNull().orEmpty()
+
+  /** 当前「我的直达」目录（二级菜单里的 LaunchShortcut 按 payloadKey 回查真实快捷方式图标）。 */
+  private fun currentActivityShortcuts(): List<com.slideindex.app.activity.ActivityShortcut> =
+    runCatching {
+      com.slideindex.app.overlay.panels.PanelRuntimeHooks.settingsSnapshot
+        ?.invoke(context)
+        ?.activityShortcuts
     }.getOrNull().orEmpty()
   internal fun subMenuItemCenter(state: SubMenuState, index: Int): Pair<Float, Float> {
     // 排列顺序：**从右往左、从下往上**（第一个动作在右下角，往左铺满一行后向上换行）。
@@ -469,7 +480,14 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
         val tint = iconTints[index].takeIf { it != 0 }
           ?: config.iconColorArgb.toInt().takeIf { it != 0 }
           ?: autoIconTintFor(index)
-        WidgetPanelSubActions.icon(context, item, iconPx, tint, currentShellCommands())
+        WidgetPanelSubActions.icon(
+          context,
+          item,
+          iconPx,
+          tint,
+          currentShellCommands(),
+          currentActivityShortcuts(),
+        )
       },
       itemRadiusPx = itemRadius,
       stepXPx = stepX,
@@ -979,11 +997,11 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
     // 同步做的好处是窗口首帧就是完整面板，不会出现"小组件位置先空白一下"。
     // 真正影响呼出速度的是图标解析，那部分已经全部挪到后台线程。
     val hostView = if (item.itemType == ITEM_TYPE_WIDGET) {
-      WidgetPopupHost.obtainHostView(hostContext, item.appWidgetId)
+      WidgetPopupHost.obtainHostView(hostContext, item.appWidgetId, hostViewScope)
     } else {
       null
     }
-    val container = WidgetCardContainer(context, item, hostView).apply {
+    val container = WidgetCardContainer(context, item, hostView, hostViewScope).apply {
       onDelete = {
         val current = this.item
         val page = canvasPage

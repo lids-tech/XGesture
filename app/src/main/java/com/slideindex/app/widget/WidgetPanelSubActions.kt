@@ -133,6 +133,7 @@ object WidgetPanelSubActions {
         sizePx: Int,
         tintArgb: Int = DEFAULT_ICON_TINT_ARGB,
         shellCommands: List<com.slideindex.app.shell.ShellCommand> = emptyList(),
+        activityShortcuts: List<com.slideindex.app.activity.ActivityShortcut> = emptyList(),
     ): Bitmap? {
         if (item.iconKey.isNotBlank()) {
             runCatching {
@@ -162,6 +163,7 @@ object WidgetPanelSubActions {
                 action = item.action,
                 sizePx = sizePx,
                 tintArgb = tintArgb,
+                activityShortcuts = activityShortcuts,
                 plateFallback = false,
             )
         }.getOrNull()

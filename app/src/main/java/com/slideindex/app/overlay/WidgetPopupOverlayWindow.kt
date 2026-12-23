@@ -170,9 +170,8 @@ object WidgetPopupOverlayWindow {
       return false
     }
 
-    // 每次打开面板都重建宿主视图：跨会话复用 AppWidgetHostView 会让集合型
-    // 小组件的行级点击绑定失效（表现为“看得见、点不动 / 只开 app”）。
-    WidgetPopupHost.clearCachedHostViews()
+    // 宿主视图在 dismiss 时已按 OVERLAY_SCOPE 清理；这里保留 finalizeCleanup 预热的缓存，
+    // 让下一次呼出直接命中，避免首帧空白。不要全局清空，否则会把预热一并丢掉。
     WidgetClickClosePolicy.mode = WidgetClickClosePolicy.modeFromSetting(
       settings.widgetPanelCloseOnClickMode,
     )
@@ -223,14 +222,13 @@ object WidgetPopupOverlayWindow {
     if (reused && retainedRoot != null && retainedCard != null) {
       root = retainedRoot
       card = retainedCard
+      // 复用窗口先保持隐藏：旧 surface buffer / 旧尺寸不能在本次重新绑定与布局更新前露出来。
+      root.visibility = View.GONE
       // 复用分支：ViewTree owner（rootComposeOwner）跟着 root 一起留着，这里不重建；
       // 内置组件的 ComposeView 复用时要找得到 owner，否则下一次 attach 直接崩。
       // 重装设置与页数据（releaseAllPageViews 已把 adapter/页数据拆掉）。
       // 镜像跟着本次呼出侧重设：不变的话左边呼出会沿用上次右边的非镜像布局。
       card.rebindForReuse(settings, initialPageIndex, mirrored = side == PanelSide.LEFT)
-      root.visibility = View.VISIBLE
-      // hideForExternalDrag 会把 alpha 降到 0 且不改 isVisible；复用窗口时补回不透明。
-      root.alpha = 1f
     } else {
       root = WidgetPopupRootLayout(hostContext, onDismissOutside = { dismiss() })
       // 内置组件卡片是 ComposeView，挂在原生视图树里；Compose 的 recomposer 会从窗口根视图
@@ -275,6 +273,17 @@ object WidgetPopupOverlayWindow {
       root.attachCard(card, cardLp)
     }
 
+    // 先设置首帧的 alpha/translation，再更新窗口参数/挂载，避免新内容先以不透明旧帧出现。
+    val openAnimation = settings.widgetPanelOpenAnimation
+    if (openAnimation) {
+      root.alpha = 0f
+      root.translationY = settings.widgetPanelOpenAnimationTranslateDp *
+        root.resources.displayMetrics.density
+    } else {
+      root.alpha = 1f
+      root.translationY = 0f
+    }
+
     // HUD 由面板根布局（WidgetPopupRootLayout.dispatchDraw）直接绘制：
     // 不再放 ComposeView —— 浮层窗口没有 ViewTreeLifecycleOwner，塞 ComposeView 会闪退。
 
@@ -303,6 +312,10 @@ object WidgetPopupOverlayWindow {
       }
       return false
     }
+    if (reused) {
+      // 新窗口默认可见；复用窗口到这里才放出来，且首帧 alpha 已在上面设好。
+      root.visibility = View.VISIBLE
+    }
     Log.d(
       TAG,
       "show: window added in ${(System.nanoTime() - showStartNs) / 1_000_000}ms items=${effectivePages.sumOf { it.items.size }}",
@@ -311,16 +324,18 @@ object WidgetPopupOverlayWindow {
     // 缩放期间卡片还在分帧逐个加进来，每加一张都会重排整层，再叠加缩放会把
     // 文字糊掉、观感"一顿一顿"；alpha/translation 走 RenderNode，最顺滑。
     // 参数与开关都来自设置（关掉 = 与上游一致：直接出现）。
-    if (settings.widgetPanelOpenAnimation) {
-      root.alpha = 0f
-      root.translationY = settings.widgetPanelOpenAnimationTranslateDp *
-        root.resources.displayMetrics.density
-      root.animate()
-        .alpha(1f)
-        .translationY(0f)
-        .setDuration(settings.widgetPanelOpenAnimationMs.toLong())
-        .setInterpolator(android.view.animation.DecelerateInterpolator())
-        .start()
+    if (openAnimation) {
+      // 等下一帧真正完成首帧绘制后再开始淡入，避免复用窗口先把旧画面亮一帧。
+      root.postOnAnimation {
+        if (rootLayout === root && isVisible) {
+          root.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(settings.widgetPanelOpenAnimationMs.toLong())
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .start()
+        }
+      }
     }
 
     windowManager = wm
@@ -357,15 +372,13 @@ object WidgetPopupOverlayWindow {
 
     // 首帧绘制后再挂毛玻璃（取 ViewRootImpl 里的 BackgroundBlurDrawable）。
     // 复用窗口时 card 与它的模糊 drawable 一直活着，不必重复挂。
-    if (!reused) {
-      root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
-        override fun onPreDraw(): Boolean {
-          root.viewTreeObserver.removeOnPreDrawListener(this)
-          card.ensureBackgroundBlurAttached()
-          return true
-        }
-      })
-    }
+    root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+      override fun onPreDraw(): Boolean {
+        root.viewTreeObserver.removeOnPreDrawListener(this)
+        card.ensureBackgroundBlurAttached()
+        return true
+      }
+    })
 
     root.post {
       activateBackHandling()
@@ -534,7 +547,7 @@ object WidgetPopupOverlayWindow {
       // 内容树照旧拆掉（几百次 removeView，很轻）：否则 RecyclerView/adapter/
       // ViewHolder 池会把整棵卡片树继续攥在进程里（实测 1500+ 张 WidgetCardContainer）。
       cardLayout?.releaseAllPageViews()
-      com.slideindex.app.widget.WidgetPopupHost.clearCachedHostViews()
+      com.slideindex.app.widget.WidgetPopupHost.clearCachedHostViews(WidgetPopupHost.OVERLAY_SCOPE)
       // 先取消 root 自己的入场动画（ViewPropertyAnimator 会强引用 root）。
       runCatching { root.animate().cancel() }
       // ⚠️ 窗口复用：不再 removeViewImmediate 销毁窗口（root 本身保留，card 留在 root 里，
@@ -588,6 +601,7 @@ object WidgetPopupOverlayWindow {
     if (root != null) {
       runCatching { root.animate().cancel() }
       runCatching { cardLayout?.releaseAllPageViews() }
+      WidgetPopupHost.clearCachedHostViews(WidgetPopupHost.OVERLAY_SCOPE)
       runCatching { root.removeAllViews() }
       // 挂载器记账（若登记过）与窗口一起摘掉；没有登记（例如复用路径从未 attach）时
       // detach 返回 false，此时再按 WindowManager 直接摘一次。
@@ -961,6 +975,7 @@ object WidgetPopupOverlayWindow {
             WidgetPopupHost.prewarmHostViews(
               prewarmCtx,
               com.slideindex.app.widget.WidgetPanelDefaults.effectivePages(prewarmPages),
+              WidgetPopupHost.OVERLAY_SCOPE,
             )
           }
         },
