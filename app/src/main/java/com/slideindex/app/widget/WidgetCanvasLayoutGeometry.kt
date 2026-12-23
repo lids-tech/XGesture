@@ -177,7 +177,6 @@ internal object WidgetCanvasLayoutGeometry {
         val newHoverX = layout.logicalColumnOf(kotlin.math.round(topLeftX / step).toInt(), item.spanX)
             .coerceIn(0, (layout.pageColumnCount - item.spanX).coerceAtLeast(0))
         val candidateHoverY = kotlin.math.round(topLeftY / step).toInt().coerceAtLeast(0)
-        layout.ensureBufferRowsBelow(candidateHoverY + item.spanY)
         val newHoverY = candidateHoverY.coerceIn(0, (layout.pageRowCount - item.spanY).coerceAtLeast(0))
         if (layout.hoverCellX != newHoverX || layout.hoverCellY != newHoverY) {
             layout.hoverCellX = newHoverX

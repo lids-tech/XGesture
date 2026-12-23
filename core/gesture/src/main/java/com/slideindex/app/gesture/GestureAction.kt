@@ -360,6 +360,9 @@ enum class GestureActionType(val id: Int) {
     /** 「最小化 Dock 栏」：Dock 内点击收起为边缘胶囊，全局触发在展开/收起间切换。 */
     TOGGLE_DOCK(150),
 
+    /** 「Dock 栏开关」：切换 Dock 总开关（enabled），与设置页的“启用 Dock 栏”同语义。 */
+    TOGGLE_DOCK_ENABLED(171),
+
     /** 「应用抽屉」：弹出悬浮应用网格抽屉，支持搜索与小窗/全屏启动。 */
     DOCK_APP_DRAWER(151),
 
@@ -1051,6 +1054,12 @@ sealed class GestureAction {
         override val payload: String = ""
     }
 
+    /** 「Dock 栏开关」：持久化切换 Dock 总开关，不碰折叠/展开状态。 */
+    data object ToggleDockEnabled : GestureAction() {
+        override val type = GestureActionType.TOGGLE_DOCK_ENABLED
+        override val payload: String = ""
+    }
+
     /** 「应用抽屉」：弹出悬浮应用网格抽屉。 */
     data object DockAppDrawer : GestureAction() {
         override val type = GestureActionType.DOCK_APP_DRAWER
@@ -1117,7 +1126,11 @@ sealed class GestureAction {
                 actions
                     .filter { it.type != GestureActionType.NONE && it !is Composite }
                     .joinToString(CHILD_SEP.toString()) { child ->
-                        val body = child.payload
+                        // 复用 QuickLauncherItemCodec 的正文编码：LaunchApp 会把 cloneUserId 与
+                        // LaunchWindowMode 一并编进正文。直接用 child.payload 只有包名，
+                        // 小窗形态会在组合保存时被静默丢弃，运行时回落 FOLLOW_GLOBAL（全屏）。
+                        val body = com.slideindex.app.launcher.QuickLauncherItemCodec
+                            .encodeActionBody(child)
                         "${child.type.id}$FIELD_SEP${body.length}$FIELD_SEP$body"
                     }
 
@@ -1145,7 +1158,9 @@ sealed class GestureAction {
                     val childType = GestureActionType.fromStoredId(typeId)
                         ?: return@mapNotNull null
                     if (childType == GestureActionType.COMPOSITE) return@mapNotNull null
-                    from(childType, body)
+                    // 与 encodeChildren 同源：LaunchApp 的 clone/启动形态后缀在这里解析回来。
+                    com.slideindex.app.launcher.QuickLauncherItemCodec
+                        .decodeActionBody(childType, body)
                 }
                 return Composite(children)
             }
@@ -1974,6 +1989,7 @@ sealed class GestureAction {
                 GestureActionType.EDIT_TOOLBAR -> EditToolbar
                 GestureActionType.MOVE_CURSOR -> MoveCursor(CursorMovement.entries.firstOrNull { it.name == payload } ?: CursorMovement.NEXT_CHARACTER)
                 GestureActionType.TOGGLE_DOCK -> ToggleDock
+                GestureActionType.TOGGLE_DOCK_ENABLED -> ToggleDockEnabled
                 GestureActionType.DOCK_APP_DRAWER -> DockAppDrawer
                 GestureActionType.SHAKE_MENU -> OpenShakeMenu(payload)
                 GestureActionType.WIDGET_POPUP_OVERLAY -> WidgetPopupOverlay(payload)

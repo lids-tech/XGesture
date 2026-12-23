@@ -66,6 +66,11 @@ fun InteractionAppearanceSettingsScreen(
     onIconPlateModeChange: (com.slideindex.app.settings.IconPlateMode) -> Unit = {},
     onGlobalIconShapeChange: (FvIconShape) -> Unit = {},
     onGlobalIconFillScaleChange: (Float) -> Unit = {},
+    onHideShortcutBadgeChange: (Boolean) -> Unit = {},
+    showToggleStateDots: Boolean = false,
+    onShowToggleStateDotsChange: (Boolean) -> Unit = {},
+    showToggleStateToast: Boolean = true,
+    onShowToggleStateToastChange: (Boolean) -> Unit = {},
     iconPlateMode: com.slideindex.app.settings.IconPlateMode = com.slideindex.app.settings.IconPlateMode.SYSTEM_DARK,
     onOpenHapticSettings: () -> Unit,
     onSwipeDismissEnabledChange: (Boolean) -> Unit,
@@ -272,6 +277,39 @@ fun InteractionAppearanceSettingsScreen(
                         }
                     )
                 }
+                add(
+                    settingsCardScopeItem("hide-shortcut-badge") {
+                        SettingSwitchRow(
+                            title = stringResource(R.string.hide_shortcut_badge_title),
+                            subtitle = stringResource(R.string.hide_shortcut_badge_summary),
+                            checked = settings.hideShortcutBadge,
+                            enabled = true,
+                            onCheckedChange = onHideShortcutBadgeChange,
+                        )
+                    }
+                )
+                add(
+                    settingsCardScopeItem("show-toggle-state-dots") {
+                        SettingSwitchRow(
+                            title = stringResource(R.string.show_toggle_state_dots_title),
+                            subtitle = stringResource(R.string.show_toggle_state_dots_desc),
+                            checked = showToggleStateDots,
+                            enabled = true,
+                            onCheckedChange = onShowToggleStateDotsChange,
+                        )
+                    }
+                )
+                add(
+                    settingsCardScopeItem("show-toggle-state-toast") {
+                        SettingSwitchRow(
+                            title = stringResource(R.string.show_toggle_state_toast_title),
+                            subtitle = stringResource(R.string.show_toggle_state_toast_desc),
+                            checked = showToggleStateToast,
+                            enabled = true,
+                            onCheckedChange = onShowToggleStateToastChange,
+                        )
+                    }
+                )
             },
         )
 

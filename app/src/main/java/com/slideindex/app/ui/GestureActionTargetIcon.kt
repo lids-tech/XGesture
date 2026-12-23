@@ -50,11 +50,17 @@ fun GestureActionTargetIcon(
         action is GestureAction.LaunchShortcut ||
         action is GestureAction.ExecuteShellCommand
     if (!needsBitmap) {
-        Icon(
-            imageVector = gestureActionIcon(action, outlined = true),
-            contentDescription = contentDescription,
-            modifier = Modifier.size(size),
-        )
+        Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = gestureActionIcon(action, outlined = true),
+                contentDescription = contentDescription,
+                modifier = Modifier.size(size),
+            )
+            com.slideindex.app.overlay.ToggleStateDotTopLeft(
+                action = action,
+                modifier = Modifier.align(Alignment.TopStart),
+            )
+        }
         return
     }
 
