@@ -365,16 +365,9 @@ object WidgetPopupOverlayWindow {
     // （步数 / 天气这类只在 provider 自己的周期里更新）。
     // ⚠️ 放到后台线程：每个小组件都要 getAppWidgetInfo + sendBroadcast（binder），
     // 在 show() 里同步做会让"有小组件时呼出变慢"。
-    // 小组件刷新不要抢在呼出首帧：provider 重建 RemoteViews 时会让面板内容整体跳一下。
-    // 等入场动画结束后再刷新（关闭动画时立即刷新），既保留数据更新，又避免首帧闪烁。
-    val refreshDelayMs = if (openAnimation) settings.widgetPanelOpenAnimationMs.toLong() + 80L else 0L
-    mainHandler.postDelayed({
-      if (isVisible && rootLayout === root) {
-        Thread {
-          WidgetPopupHost.refreshWidgets(hostContext.applicationContext, effectivePages)
-        }.apply { isDaemon = true }.start()
-      }
-    }, refreshDelayMs)
+    Thread {
+      WidgetPopupHost.refreshWidgets(hostContext.applicationContext, effectivePages)
+    }.apply { isDaemon = true }.start()
     SlideIndexAccessibilityService.refreshTriggerVisuals()
 
     // 首帧绘制后再挂毛玻璃（取 ViewRootImpl 里的 BackgroundBlurDrawable）。
