@@ -314,6 +314,13 @@ data class WidgetPanelPage(
     val landMarginLeftPercent: Int = UNSET_PERCENT,
     /** 横屏上边距百分比覆盖；[UNSET_PERCENT] 表示跟随竖屏。 */
     val landMarginTopPercent: Int = UNSET_PERCENT,
+    /**
+     * 1×1 单格图标相对格子边缘的内边距（dp，0..10）。
+     *
+     * 关闭「显示图标名称」时图标会铺满扣除该内边距后的内容盒；开启名称时同一内容盒
+     * 参与现有紧凑公式的缩放与 fit 约束。多跨格不使用该值。旧数据缺省为 1dp。
+     */
+    val iconPaddingDp: Int = DEFAULT_ICON_PADDING_DP,
 ) {
     /** 真正生效的左边距：0 = 居中。 */
     val resolvedMarginLeftDp: Int
@@ -335,6 +342,9 @@ data class WidgetPanelPage(
 
         /** 百分比/横屏覆盖字段的未设置哨兵值。 */
         const val UNSET_PERCENT = -1
+
+        const val DEFAULT_ICON_PADDING_DP = 1
+        const val MAX_ICON_PADDING_DP = 10
     }
 }
 
@@ -367,7 +377,8 @@ object WidgetPanelCodec {
         ).joinToString(FIELD_SEP)
         val items = page.items.joinToString(ITEM_SEP) { encodeItem(it) }
         val body = if (items.isEmpty()) header else "$header$FIELD_SEP$items"
-        if (!page.hasLayoutPercentOverrides) return body
+        val iconPadding = page.iconPaddingDp.coerceIn(0, WidgetPanelPage.MAX_ICON_PADDING_DP)
+        if (!page.hasLayoutPercentOverrides && iconPadding == WidgetPanelPage.DEFAULT_ICON_PADDING_DP) return body
         val ext = listOf(
             page.cellWidthPercent.toString(),
             page.marginLeftPercent.toString(),
@@ -376,6 +387,7 @@ object WidgetPanelCodec {
             page.landCellWidthPercent.toString(),
             page.landMarginLeftPercent.toString(),
             page.landMarginTopPercent.toString(),
+            iconPadding.toString(),
         ).joinToString(FIELD_SEP)
         return "$body$EXT_SEP$ext"
     }
@@ -447,6 +459,9 @@ object WidgetPanelCodec {
             landCellWidthPercent = extInt(4, 8, 40),
             landMarginLeftPercent = extInt(5, 0, 100),
             landMarginTopPercent = extInt(6, 0, 100),
+            iconPaddingDp = extParts.getOrNull(7)?.toIntOrNull()
+                ?.coerceIn(0, WidgetPanelPage.MAX_ICON_PADDING_DP)
+                ?: WidgetPanelPage.DEFAULT_ICON_PADDING_DP,
         )
     }
 

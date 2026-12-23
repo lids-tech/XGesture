@@ -110,6 +110,8 @@ class WidgetCardContainer(
   private var appLabelView: android.widget.TextView? = null
   /** 是否显示名称（由 [WidgetCanvasLayout.appLabelsVisible] 下发）。 */
   private var showAppLabels: Boolean = true
+  /** 1×1 单格图标内边距（dp，由 [WidgetCanvasLayout.appIconPaddingDp] 下发）。 */
+  private var iconPaddingDp: Int = WidgetPanelPage.DEFAULT_ICON_PADDING_DP
   /** 内置 Compose 组件宿主（非系统 AppWidget 时替代 [scalableFrame]）。 */
   private var componentComposeView: View? = null
   /** 面板窗口的 Compose 生命周期宿主；挂上 ViewTree 后缓存，不在面板里时为 null。 */
@@ -992,6 +994,14 @@ class WidgetCardContainer(
     requestLayout()
   }
 
+  /** 当前页「图标内边距」变化时由画布下发；只影响 1×1 单格。 */
+  fun setIconPaddingDp(value: Int) {
+    val clamped = value.coerceIn(0, WidgetPanelPage.MAX_ICON_PADDING_DP)
+    if (iconPaddingDp == clamped) return
+    iconPaddingDp = clamped
+    requestLayout()
+  }
+
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
     // 必须在测量子视图之前算好格内尺寸与留白（对齐一墨 e62.java 10.1 / 10.3）。
     val w = MeasureSpec.getSize(widthMeasureSpec)
@@ -1006,11 +1016,12 @@ class WidgetCardContainer(
    * 以 60dp 单元格为基准算缩放系数 `scale`：
    * - 有标签：图标 `35×scale`、间距 `6×scale`、横向 padding `8×scale`、纵向 0、标签约 `-4×scale` 上移；
    * - 无标签：图标 `48×scale`、四边 padding `6×scale`。
-   * - 1×1 窄格（短边 < 41dp）：图标恢复旧版「几乎占满格子」观感——格子短边 − 2dp，
-   *   左右各留 1dp 居中，优先保住图标；名称放不下则隐藏。
-   * - 1×1 带名称格（短边 ≥ 41dp）：压缩留白让图标和名称更大——左右 padding `2×scale`、
-   *   图标目标 `48×scale`、名称字号 `max(9sp, 10sp×scale)`，仍由 fit 约束防裁切。
-   *   多跨格保持上游 scale 逻辑。
+   * - 1×1 单格：先按页面「图标内边距」`iconPaddingDp` 扣出内容盒。
+   *   - 关闭「显示图标名称」：所有尺寸都让图标铺满内容盒（近满格）。
+   *   - 开启名称且短边 < 41dp：仍铺满内容盒并隐藏名称（放不下）。
+   *   - 开启名称且短边 ≥ 41dp：在内容盒内走紧凑公式——左右 padding `2×scale`、
+   *     图标目标 `48×scale`、名称字号 `max(9sp, 10sp×scale)`，仍由 fit 约束防裁切。
+   * - 多跨格保持上游 scale 逻辑，不受 `iconPaddingDp` 影响。
    */
   private fun applyAppCellSizing(cardWidthPx: Int, cardHeightPx: Int) {
     val icon = appIconView ?: return
@@ -1019,19 +1030,29 @@ class WidgetCardContainer(
     if (cardWidthPx <= 0 || cardHeightPx <= 0) return
 
     val spanX = item.spanX.coerceAtLeast(1)
-    val cellWidthPx = (cardWidthPx / spanX).coerceAtLeast(1)
+    val spanY = item.spanY.coerceAtLeast(1)
+    val isSingleCell = spanX == 1 && spanY == 1
+    val cellShortSidePx = minOf(cardWidthPx, cardHeightPx)
+    val paddingPx = if (isSingleCell) {
+      (iconPaddingDp.coerceIn(0, WidgetPanelPage.MAX_ICON_PADDING_DP) * density).roundToInt()
+    } else {
+      0
+    }
+    val contentWidthPx = (cardWidthPx - paddingPx * 2).coerceAtLeast(1)
+    val contentHeightPx = (cardHeightPx - paddingPx * 2).coerceAtLeast(1)
     // 12.6：图标缩放跟随 min(spanX, spanY) * min(cellW, cellH) / 60dp，
     // 直接使用卡片短边而非单格宽，使 2×2 等大跨格 App/动作图标自动等比放大。
-    val scale = (minOf(cardWidthPx, cardHeightPx) / (60f * density)).coerceAtLeast(0.4f)
+    // 1×1 单格以扣除内边距后的内容盒为基准；多跨格仍以卡片短边为基准。
+    val scale = (minOf(contentWidthPx, contentHeightPx) / (60f * density)).coerceAtLeast(0.4f)
 
-    val isSingleCell = item.spanX.coerceAtLeast(1) == 1 && item.spanY.coerceAtLeast(1) == 1
     val singleCellEdgeToEdge = isSingleCell &&
-      minOf(cardWidthPx, cardHeightPx) < (41f * density).roundToInt()
-    // 1×1 且短边 ≥ 41dp 的带名称格：缩小左右 padding、放大图标与名称，再由 fit 约束收口。
+      (!showAppLabels || cellShortSidePx < (41f * density).roundToInt())
+    // 1×1 且开启名称、短边 ≥ 41dp：在内容盒内缩小左右 padding、放大图标与名称，再由 fit 约束收口。
     val compactSingleCellLabel = isSingleCell && !singleCellEdgeToEdge
     val labelHorizontalPadDp = if (compactSingleCellLabel) 2f else 8f
     val labelWithGapHorizontalPad = (labelHorizontalPadDp * scale * density).roundToInt()
-    val maxLabelWidthPx = (cardWidthPx - labelWithGapHorizontalPad * 2).coerceAtLeast(1)
+    val labelOuterHorizontalPad = paddingPx + labelWithGapHorizontalPad
+    val maxLabelWidthPx = (cardWidthPx - labelOuterHorizontalPad * 2).coerceAtLeast(1)
     // 单格带名称时给字号设 9sp 下限，避免 41–59dp 格子上的名称缩到看不清；多跨格沿用 8sp×scale。
     val labelTextSizeSp = if (compactSingleCellLabel) {
       maxOf(9f, 10f * scale)
@@ -1045,7 +1066,7 @@ class WidgetCardContainer(
     )
     val labelHeightPx = label.measuredHeight
     var showLabel = showAppLabels && label.text.isNotEmpty() && labelHeightPx > 0
-    // 小于 41dp 的 1×1 窄格（九列等小格）：图标恢复近满格并隐藏名称。
+    // 关闭名称或小于 41dp 的 1×1 窄格：图标铺满内容盒并隐藏名称。
     if (singleCellEdgeToEdge) showLabel = false
     // 原先 6dp×scale 占位再 translationY=-4dp×scale 只改绘制不改占位，导致视觉整体偏上；
     // 直接使用真实视觉间距 2dp×scale 并将 translationY 归零，保证上下对称居中。
@@ -1055,7 +1076,7 @@ class WidgetCardContainer(
     var iconSizePx = (targetIconDp * scale * density).roundToInt().coerceAtLeast(1)
 
     if (showLabel) {
-      val fitPx = cardHeightPx - gapPx - labelHeightPx
+      val fitPx = contentHeightPx - gapPx - labelHeightPx
       if (fitPx < minIconPx) {
         // 格子确实放不下标签：宁可只画图标，也不让文字被裁。
         showLabel = false
@@ -1065,13 +1086,24 @@ class WidgetCardContainer(
     }
     if (!showLabel) {
       if (singleCellEdgeToEdge) {
-        // 点阵仍在格子下方作视觉分隔；左右各留 1dp，避免整块底板零间距相贴。
-        val edgeInsetPx = density.roundToInt().coerceAtLeast(1)
-        iconSizePx = (minOf(cardWidthPx, cardHeightPx) - edgeInsetPx * 2).coerceAtLeast(1)
-        if (content.paddingLeft != 0 || content.paddingTop != 0 ||
-          content.paddingRight != 0 || content.paddingBottom != 0
+        // 点阵仍在格子下方作视觉分隔；默认 1dp 内边距，用户可在页面设置里调小到 0dp。
+        iconSizePx = minOf(contentWidthPx, contentHeightPx).coerceAtLeast(1)
+        if (content.paddingLeft != paddingPx || content.paddingTop != paddingPx ||
+          content.paddingRight != paddingPx || content.paddingBottom != paddingPx
         ) {
-          content.setPadding(0, 0, 0, 0)
+          content.setPadding(paddingPx, paddingPx, paddingPx, paddingPx)
+        }
+      } else if (isSingleCell) {
+        // 开启名称但当前格子放不下名称：仍在内容盒内走无标签的 48×scale 公式。
+        val noLabelPad = (6f * scale * density).roundToInt()
+        val innerWidthPx = (contentWidthPx - noLabelPad * 2).coerceAtLeast(1)
+        val innerHeightPx = (contentHeightPx - noLabelPad * 2).coerceAtLeast(1)
+        iconSizePx = minOf((48f * scale * density).roundToInt(), innerWidthPx, innerHeightPx).coerceAtLeast(1)
+        val totalPad = paddingPx + noLabelPad
+        if (content.paddingLeft != totalPad || content.paddingTop != totalPad ||
+          content.paddingRight != totalPad || content.paddingBottom != totalPad
+        ) {
+          content.setPadding(totalPad, totalPad, totalPad, totalPad)
         }
       } else {
         val noLabelPad = (6f * scale * density).roundToInt()
@@ -1088,10 +1120,11 @@ class WidgetCardContainer(
       }
       label.translationY = 0f
     } else {
-      if (content.paddingLeft != labelWithGapHorizontalPad || content.paddingTop != 0 ||
-        content.paddingRight != labelWithGapHorizontalPad || content.paddingBottom != 0
+      val outerPad = paddingPx + labelWithGapHorizontalPad
+      if (content.paddingLeft != outerPad || content.paddingTop != paddingPx ||
+        content.paddingRight != outerPad || content.paddingBottom != paddingPx
       ) {
-        content.setPadding(labelWithGapHorizontalPad, 0, labelWithGapHorizontalPad, 0)
+        content.setPadding(outerPad, paddingPx, outerPad, paddingPx)
       }
       val labelLp = label.layoutParams as? android.widget.LinearLayout.LayoutParams
       if (labelLp != null && labelLp.topMargin != gapPx) {

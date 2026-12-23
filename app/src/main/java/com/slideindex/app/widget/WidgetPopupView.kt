@@ -1950,6 +1950,7 @@ class WidgetPopupCardLayout(
                 onDismiss()
             }
             canvas.appLabelsVisible = page.showLabels
+            canvas.appIconPaddingDp = page.iconPaddingDp
             // 呼出入场动画开关：关掉时与上游一致（一帧建完，无分帧淡入）。
             // 切页（selectPageById）到这里来的 bind 不分帧，页面一次建完。
             val suppressChunk = suppressChunkedBindPageId == page.id.toString()

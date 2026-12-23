@@ -1,6 +1,7 @@
 package com.slideindex.app.widget
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WidgetPanelCodecCloneTargetTest {
@@ -69,5 +70,34 @@ class WidgetPanelCodecCloneTargetTest {
         val item = decoded?.items?.single()
         assertEquals("com.ss.android.ugc.aweme", item?.packageName)
         assertEquals(0, item?.cloneUserId)
+    }
+
+    @Test
+    fun roundTrip_preservesIconPadding_andDefaultsLegacyExt() {
+        val page = WidgetPanelPage(
+            id = 11L,
+            cellWidthPercent = 18,
+            marginLeftPercent = 10,
+            marginTopPercent = 20,
+            landDisplayRowCount = 4,
+            landCellWidthPercent = 15,
+            landMarginLeftPercent = 25,
+            landMarginTopPercent = 12,
+            iconPaddingDp = 0,
+        )
+        val encoded = WidgetPanelCodec.encodePage(page)
+        assertEquals(0, WidgetPanelCodec.decodePage(encoded)?.iconPaddingDp)
+
+        // 旧版扩展段只有 7 项：第 8 项缺失时回退默认 1dp。
+        val legacyExt = encoded.substringBefore("\u001C") +
+            "\u001C" +
+            encoded.substringAfter("\u001C").split("\u001E").take(7).joinToString("\u001E")
+        assertEquals(1, WidgetPanelCodec.decodePage(legacyExt)?.iconPaddingDp)
+
+        // 没有百分比覆盖时，只要改了图标内边距也必须写入扩展段。
+        val noOverride = WidgetPanelPage(id = 12L, iconPaddingDp = 0)
+        val noOverrideEncoded = WidgetPanelCodec.encodePage(noOverride)
+        assertTrue(noOverrideEncoded.contains("\u001C"))
+        assertEquals(0, WidgetPanelCodec.decodePage(noOverrideEncoded)?.iconPaddingDp)
     }
 }

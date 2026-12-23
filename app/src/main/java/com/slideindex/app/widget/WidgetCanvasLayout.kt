@@ -122,6 +122,18 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       }
     }
 
+  /** 当前页 1×1 单格的图标内边距（dp），由 [WidgetPanelPage.iconPaddingDp] 下发。 */
+  var appIconPaddingDp: Int = WidgetPanelPage.DEFAULT_ICON_PADDING_DP
+    set(value) {
+      val clamped = value.coerceIn(0, WidgetPanelPage.MAX_ICON_PADDING_DP)
+      if (field == clamped) return
+      field = clamped
+      for (i in 0 until childCount) {
+        (getChildAt(i) as? WidgetCardContainer)?.setIconPaddingDp(clamped)
+      }
+      requestLayout()
+    }
+
   internal var canvasPage: WidgetPanelPage? = null
   internal var dragStartPage: WidgetPanelPage? = null
   internal var canvasHostContext: Context? = null
@@ -1008,6 +1020,7 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       layoutParams = LayoutParams(0, 0)
     }
     container.setAppLabelsVisible(appLabelsVisible)
+    container.setIconPaddingDp(appIconPaddingDp)
     addView(container)
     container.post { container.updateScalableTargetFromContainer() }
     return container

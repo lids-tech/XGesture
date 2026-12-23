@@ -496,6 +496,21 @@ private fun WidgetPanelGridEditor(
         updatePage(page.copy(showLabels = checked))
       },
     )
+    SettingsSliderRow(
+      title = "图标内边距",
+      value = page.iconPaddingDp.toFloat().coerceIn(0f, WidgetPanelPage.MAX_ICON_PADDING_DP.toFloat()),
+      valueRange = 0f..WidgetPanelPage.MAX_ICON_PADDING_DP.toFloat(),
+      steps = WidgetPanelPage.MAX_ICON_PADDING_DP - 1,
+      enabled = true,
+      label = "${page.iconPaddingDp}dp",
+      onValueChange = { dp ->
+        updatePage(
+          latestPages[pageIndex].copy(
+            iconPaddingDp = dp.roundToInt().coerceIn(0, WidgetPanelPage.MAX_ICON_PADDING_DP),
+          ),
+        )
+      },
+    )
     if (isPortraitTab) {
       SettingsSliderRow(
         title = "列数",
@@ -804,6 +819,7 @@ private fun WidgetPanelGridEditor(
                 onEditSubActions = { tapped -> subActionEditorItem = tapped }
                 onInteractionActiveChange = onGridInteractionActiveChange
                 appLabelsVisible = showLabels
+                appIconPaddingDp = page.iconPaddingDp
                 bindIfNeeded(page, ctx)
                 editMode = true
               }
@@ -825,6 +841,7 @@ private fun WidgetPanelGridEditor(
               view.onEditSubActions = { tapped -> subActionEditorItem = tapped }
               view.onInteractionActiveChange = onGridInteractionActiveChange
               view.appLabelsVisible = showLabels
+              view.appIconPaddingDp = page.iconPaddingDp
               view.bindIfNeeded(page, view.context)
               view.editMode = true
             },
