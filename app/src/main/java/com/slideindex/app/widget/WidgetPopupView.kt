@@ -833,7 +833,8 @@ class WidgetPopupCardLayout(
       .toMutableList()
     currentPageIndex = pageIndex.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
     currentPageId = pages.getOrNull(currentPageIndex)?.id?.toString()
-    suppressChunkedBindPageId = null
+    // 呼出首屏必须一次建完：分帧建卡会在窗口淡入期间先显示空画布/半页，观感就是闪一下。
+    suppressChunkedBindPageId = currentPageId
     if (recyclerView.parent == null) {
       recyclerContainer.addView(
         recyclerView,
@@ -1070,6 +1071,8 @@ class WidgetPopupCardLayout(
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
         )
 
+        // 首次呼出也一次建完首屏，避免分帧建卡造成空画布/半页闪烁。
+        suppressChunkedBindPageId = currentPageId
         adapter = WidgetPageAdapter()
         recyclerView.adapter = adapter
         // 页从 RecyclerView 缓存里回来时不会重新 onBind：编辑态必须在这里补一次，
@@ -1187,7 +1190,7 @@ class WidgetPopupCardLayout(
         }
 
         if (blurActive) {
-            setupBackgroundBlur(
+            val blurAttached = setupBackgroundBlur(
                 view = this,
                 cornerRadiusPx = finalCornerRadius,
                 blurRadiusPx = blurRadiusPx,
@@ -1199,6 +1202,14 @@ class WidgetPopupCardLayout(
                 cornerRadiusPx = finalCornerRadius,
                 density = density,
             )
+            if (!blurAttached) {
+                // 窗口刚复用/刚挂上时可能拿不到 blur drawable；首帧立即用实色兜底，
+                // 不能留 transparent 背景，否则面板会先透明一下再出现（呼出闪动）。
+                background = GradientDrawable().apply {
+                    setColor(spec.solidFallbackColor(isDark))
+                    cornerRadius = finalCornerRadius
+                }
+            }
             post {
                 val bg = background
                 if (!isBackgroundBlurDrawable(bg)) {
