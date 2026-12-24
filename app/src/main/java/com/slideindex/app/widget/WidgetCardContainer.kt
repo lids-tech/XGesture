@@ -12,6 +12,7 @@ import com.slideindex.app.widget.component.openHotNewsItem
 import android.annotation.SuppressLint
 import android.appwidget.AppWidgetHostView
 import android.content.Context
+import com.slideindex.app.R
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -167,11 +168,14 @@ class WidgetCardContainer(
     if (item.itemType == ITEM_TYPE_APP || item.itemType == ITEM_TYPE_SHORTCUT || item.itemType == ITEM_TYPE_ACTION) {
       loadingPlaceholder.visibility = GONE
       scalableFrame.visibility = GONE
+      val overrideClickAction = item.clickActionPayload
+        .takeIf { it.isNotBlank() }
+        ?.let { com.slideindex.app.launcher.QuickLauncherItemCodec.parseActionPayload(it) }
       // 动作是 Shell 命令时，先回查「命令面板」里的条目：
       // 这样格子的**名称和图标**都和命令面板一致（面板按命令文本回查，见 ShellCommandDisplayResolver）。
-      val shellCommand = if (item.itemType == ITEM_TYPE_ACTION) {
-        val parsedAction = com.slideindex.app.launcher.QuickLauncherItemCodec
-          .parseActionPayload(item.intentUri)
+      val shellCommand = if (item.itemType == ITEM_TYPE_ACTION || overrideClickAction != null) {
+        val parsedAction = overrideClickAction
+          ?: com.slideindex.app.launcher.QuickLauncherItemCodec.parseActionPayload(item.intentUri)
         val commandText = (parsedAction as? com.slideindex.app.gesture.GestureAction.ExecuteShellCommand)
           ?.command
         val shellCommands = com.slideindex.app.overlay.panels.PanelRuntimeHooks
@@ -211,7 +215,7 @@ class WidgetCardContainer(
           }
         }.apply {
           if (item.iconColorArgb != 0L &&
-            (item.iconKey.isNotBlank() || item.itemType == ITEM_TYPE_ACTION)
+            (item.iconKey.isNotBlank() || item.itemType == ITEM_TYPE_ACTION || overrideClickAction != null)
           ) {
             setColorFilter(item.iconColorArgb.toInt(), android.graphics.PorterDuff.Mode.SRC_IN)
           }
@@ -222,7 +226,7 @@ class WidgetCardContainer(
           // 图标颜色（编辑器可设）：只给文字 / 矢量图标的“字”着色 —— 渲染时传 tint，
           // 而不是整张位图 SRC_IN（那会把底色也染掉，文字图标就看不见字了）。
           val iconTint = item.iconColorArgb.takeIf { it != 0L }?.toInt()
-          val action = if (item.itemType == ITEM_TYPE_ACTION) {
+          val action = overrideClickAction ?: if (item.itemType == ITEM_TYPE_ACTION) {
             com.slideindex.app.launcher.QuickLauncherItemCodec.parseActionPayload(item.intentUri)
           } else {
             null
@@ -452,7 +456,7 @@ class WidgetCardContainer(
             }
           }
           val wheelAction = when {
-            item.itemType == ITEM_TYPE_ACTION -> action
+            action != null -> action
             // 面板存的是「快速启动器条目」的 payload（包名\u001C快捷id / i: / is: / c:），
             // 统一用 WidgetPanelShortcutAction 还原成可执行动作（与轮盘添加时同一套规则）。
             item.itemType == ITEM_TYPE_SHORTCUT -> WidgetPanelShortcutAction.fromItem(item)
@@ -486,7 +490,7 @@ class WidgetCardContainer(
         // - Shell 命令优先用命令面板里配置的自定义名（我方）；
         // - 组合动作的条目里只存 presetId，标签必须按 id 现查组合库（上游 fe02198aa），
         //   旧数据里存的是「组合动作」这种类型名，光靠 item.label 会一直是错的（也跟不上改名）。
-        val actionForLabel = if (item.itemType == ITEM_TYPE_ACTION) {
+        val actionForLabel = overrideClickAction ?: if (item.itemType == ITEM_TYPE_ACTION) {
           com.slideindex.app.launcher.QuickLauncherItemCodec.parseActionPayload(item.intentUri)
         } else {
           null
@@ -494,6 +498,8 @@ class WidgetCardContainer(
         val shellLabel = shellCommand?.label?.takeIf { it.isNotBlank() }
         val labelText: CharSequence = when {
           shellLabel != null -> shellLabel
+          overrideClickAction != null ->
+            com.slideindex.app.ui.gesturepicker.gestureActionLabelText(context, overrideClickAction)
           actionForLabel is com.slideindex.app.gesture.GestureAction.CompositeRef ->
             com.slideindex.app.ui.gesturepicker.gestureActionLabelText(context, actionForLabel)
           else -> item.label.ifBlank {
@@ -540,6 +546,14 @@ class WidgetCardContainer(
       addView(appView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
         gravity = Gravity.CENTER
       })
+      appView.setOnLongClickListener {
+        val embedded = (parent as? WidgetCanvasLayout)?.embeddedInteractive == true
+        if (embedded && !editModeEnabled && item.longPressActionPayload.isNotBlank()) {
+          performLongPressAction()
+        } else {
+          false
+        }
+      }
       contentClickView = appView
       appView.setOnClickListener {
         if (!editModeEnabled) {
@@ -794,34 +808,45 @@ class WidgetCardContainer(
                 }
               },
             )
-          BuiltinComponentCatalog.TYPE_CUSTOM_WIDGET ->
+          else -> if (BuiltinComponentCatalog.isCustomComponentType(item.componentType)) {
+            val settings = com.slideindex.app.overlay.panels.PanelRuntimeHooks
+              .settingsSnapshot?.invoke(context) ?: com.slideindex.app.settings.AppSettings()
             com.slideindex.app.widget.component.CustomWidgetComponentCard(
-              settings = com.slideindex.app.overlay.panels.PanelRuntimeHooks.settingsSnapshot?.invoke(context)
-                ?: com.slideindex.app.settings.AppSettings(),
+              config = com.slideindex.app.widget.component.resolveCustomWidgetConfig(
+                item.componentType,
+                settings,
+              ),
+              settings = settings,
+              // 小组件面板内一律强制透明、去掉内层竖向滚动并走嵌入模式，确保外层可正常上下滚动/左右切页。
+              scrollable = false,
+              showCardBackground = false,
+              embeddedInPanel = true,
             )
-          else -> HotNewsCard(
-            componentType = item.componentType,
-            // 组件卡片回调统一由本容器延后一拍再执行：它们会关面板（拆掉这个 ComposeView），
-            // 在 pointer 分发栈里同步拆会让 Compose 对已 resume 的手势协程再 resume 一次
-            // （"Already resumed"）。
-            onOpenItem = { item ->
-              postComponentCallback {
-                // 内置详情页与浏览器都走同一条启动入口；发送成功后才收起面板。
-                if (openHotNewsItem(context, item)) {
+          } else {
+            HotNewsCard(
+              componentType = item.componentType,
+              // 组件卡片回调统一由本容器延后一拍再执行：它们会关面板（拆掉这个 ComposeView），
+              // 在 pointer 分发栈里同步拆会让 Compose 对已 resume 的手势协程再 resume 一次
+              // （"Already resumed"）。
+              onOpenItem = { item ->
+                postComponentCallback {
+                  // 内置详情页与浏览器都走同一条启动入口；发送成功后才收起面板。
+                  if (openHotNewsItem(context, item)) {
+                    com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
+                  }
+                }
+              },
+              onOpenFloat = {
+                postComponentCallback {
+                  com.slideindex.app.widget.component.HotNewsFloatOverlayWindow.show(context)
                   com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
                 }
-              }
-            },
-            onOpenFloat = {
-              postComponentCallback {
-                com.slideindex.app.widget.component.HotNewsFloatOverlayWindow.show(context)
-                com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
-              }
-            },
-            onDragStarted = {
-              com.slideindex.app.overlay.WidgetPopupOverlayWindow.hideForExternalDrag()
-            },
-          )
+              },
+              onDragStarted = {
+                com.slideindex.app.overlay.WidgetPopupOverlayWindow.hideForExternalDrag()
+              },
+            )
+          }
         }
       }
       addView(composeView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -919,7 +944,7 @@ class WidgetCardContainer(
         shape = GradientDrawable.OVAL
         setColor(0x99000000.toInt())
       }
-      contentDescription = "编辑"
+      contentDescription = context.getString(R.string.widget_card_edit)
       isClickable = false
       isFocusable = false
     }
@@ -947,7 +972,7 @@ class WidgetCardContainer(
         stackPillHorzInset,
         stackPillVertInset,
       )
-      contentDescription = "管理堆叠"
+      contentDescription = context.getString(R.string.widget_stack_manage)
       setWillNotDraw(false)
       setOnClickListener {
         if (item.isStacked) onStackManage?.invoke(item.stackId)
@@ -974,7 +999,7 @@ class WidgetCardContainer(
       typeface = android.graphics.Typeface.DEFAULT_BOLD
       gravity = Gravity.CENTER
       includeFontPadding = false
-      contentDescription = "切换堆叠组件"
+      contentDescription = context.getString(R.string.widget_stack_next)
       setOnClickListener { onCycleStack?.invoke() }
     }
     addView(

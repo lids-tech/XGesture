@@ -291,8 +291,7 @@ object WidgetPanelMutator {
     val updatedItems = page.items.filterNot {
       it.itemType == ITEM_TYPE_ACTION && it.intentUri == actionPayload
     }
-    val updatedPage = page.copy(items = updatedItems)
-    effective[index] = updatedPage.copy(rowCount = WidgetPanelGridLogic.computeContentRowCount(updatedPage))
+    effective[index] = page.copy(items = updatedItems)
     return effective
   }
 
@@ -308,8 +307,7 @@ object WidgetPanelMutator {
     val updatedItems = page.items.filterNot {
       it.itemType == ITEM_TYPE_APP && it.packageName == packageName && it.cloneUserId == cloneUserId
     }
-    val updatedPage = page.copy(items = updatedItems)
-    effective[index] = updatedPage.copy(rowCount = WidgetPanelGridLogic.computeContentRowCount(updatedPage))
+    effective[index] = page.copy(items = updatedItems)
     return effective
   }
 
@@ -330,8 +328,7 @@ object WidgetPanelMutator {
         (it.shortcutId == shortcutId ||
           (intentUri.isNotBlank() && WidgetPanelFieldCodec.decode(it.intentUri) == intentUri))
     }
-    val updatedPage = page.copy(items = updatedItems)
-    effective[index] = updatedPage.copy(rowCount = WidgetPanelGridLogic.computeContentRowCount(updatedPage))
+    effective[index] = page.copy(items = updatedItems)
     return effective
   }
 
@@ -358,7 +355,7 @@ object WidgetPanelMutator {
   ): List<WidgetPanelPage> {
     val effective = WidgetPanelDefaults.effectivePages(pages).toMutableList()
     val index = pageIndex.coerceIn(0, effective.lastIndex)
-    effective[index] = page.copy(rowCount = WidgetPanelGridLogic.computeContentRowCount(page))
+    effective[index] = page.copy(rowCount = maxOf(page.rowCount, WidgetPanelGridLogic.computeContentRowCount(page)))
     return effective
   }
 

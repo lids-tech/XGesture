@@ -40,7 +40,9 @@ internal object WidgetCanvasLayoutGeometry {
                     append(item.iconColorArgb).append(',')
                     append(item.labelColorArgb).append(':')
                     append(item.subActions.joinToString(",")).append(':')
-                    append(item.subMenu.encode())
+                    append(item.subMenu.encode()).append(':')
+                    append(item.clickActionPayload.hashCode()).append(',')
+                    append(item.longPressActionPayload.hashCode())
                 }
             }
 
@@ -74,7 +76,8 @@ internal object WidgetCanvasLayoutGeometry {
         var structureChanged = false
         for (i in layout.childCount - 1 downTo 0) {
             val child = layout.getChildAt(i) as? WidgetCardContainer ?: continue
-            if (page.items.none { it.appWidgetId == child.item.appWidgetId }) {
+            val next = page.items.firstOrNull { it.appWidgetId == child.item.appWidgetId }
+            if (next == null || next.clickActionPayload != child.item.clickActionPayload) {
                 layout.removeViewAt(i)
                 structureChanged = true
             }

@@ -1196,6 +1196,14 @@ private fun BuiltinComponentGroupSection(
 ) {
   val context = LocalContext.current
   val items = com.slideindex.app.widget.component.BuiltinComponentCatalog.ALL
+  val settings = remember(context) {
+    com.slideindex.app.overlay.panels.PanelRuntimeHooks
+      .settingsSnapshot?.invoke(context) ?: com.slideindex.app.settings.AppSettings()
+  }
+  val customWidgets = remember(settings.customWidgetsJson) {
+    com.slideindex.app.settings.CustomWidgetCodec.decode(settings.customWidgetsJson)
+  }
+  val totalCount = items.size + customWidgets.size
   Column(
     modifier = Modifier
       .fillMaxWidth()
@@ -1223,7 +1231,7 @@ private fun BuiltinComponentGroupSection(
           color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-          text = pluralStringResource(R.plurals.widget_group_count, items.size, items.size),
+          text = pluralStringResource(R.plurals.widget_group_count, totalCount, totalCount),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1243,6 +1251,21 @@ private fun BuiltinComponentGroupSection(
       horizontalArrangement = Arrangement.spacedBy(12.dp),
       contentPadding = PaddingValues(horizontal = 4.dp),
     ) {
+      items(
+        count = customWidgets.size,
+        key = { index -> "custom_${customWidgets[index].id}" },
+      ) { index ->
+        val config = customWidgets[index]
+        CustomWidgetPreviewTile(
+          config = config,
+          settings = settings,
+          onClick = {
+            onSelect(
+              com.slideindex.app.widget.component.BuiltinComponentCatalog.customComponentType(config.id),
+            )
+          },
+        )
+      }
       items(
         count = items.size,
         key = { index -> items[index].type },
@@ -1264,9 +1287,18 @@ private fun BuiltinComponentPickerDetailScreen(
   enableBackHandler: Boolean = true,
   overlayMode: Boolean = false,
 ) {
+  val context = LocalContext.current
   val listHPadding = PickerListOverlayHorizontalPadding
   val items = com.slideindex.app.widget.component.BuiltinComponentCatalog.ALL
-  val itemCountLabel = pluralStringResource(R.plurals.widget_group_count, items.size, items.size)
+  val settings = remember(context) {
+    com.slideindex.app.overlay.panels.PanelRuntimeHooks
+      .settingsSnapshot?.invoke(context) ?: com.slideindex.app.settings.AppSettings()
+  }
+  val customWidgets = remember(settings.customWidgetsJson) {
+    com.slideindex.app.settings.CustomWidgetCodec.decode(settings.customWidgetsJson)
+  }
+  val totalCount = items.size + customWidgets.size
+  val itemCountLabel = pluralStringResource(R.plurals.widget_group_count, totalCount, totalCount)
   SettingsScreenScaffold(
     title = stringResource(R.string.builtin_component_gallery_title),
     onBack = onBack,
@@ -1277,6 +1309,13 @@ private fun BuiltinComponentPickerDetailScreen(
     body = { innerPadding ->
       BuiltinComponentGalleryGrid(
         onSelectComponent = { spec -> onComponentSelected(spec.type) },
+        customWidgets = customWidgets,
+        settings = settings,
+        onSelectCustomWidget = { config ->
+          onComponentSelected(
+            com.slideindex.app.widget.component.BuiltinComponentCatalog.customComponentType(config.id),
+          )
+        },
         modifier = Modifier.fillMaxSize(),
         sectionHeader = itemCountLabel,
         contentPadding = PaddingValues(

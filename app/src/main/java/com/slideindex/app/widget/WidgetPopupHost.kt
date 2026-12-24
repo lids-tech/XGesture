@@ -70,18 +70,27 @@ object WidgetPopupHost {
       .onFailure { Log.w(TAG, "deleteAppWidgetId($appWidgetId) failed", it) }
   }
 
+  /**
+   * 取宿主视图。
+   *
+   * @param scope 悬浮面板 / 设置页预览的缓存命名空间；两边不能共用同一个实例。
+   * @param useCache false = 每次新建独立视图（画廊/自定义组件编辑器的缩略预览用）。
+   */
   fun obtainHostView(
     context: Context,
     appWidgetId: Int,
     scope: String = OVERLAY_SCOPE,
+    useCache: Boolean = true,
   ): AppWidgetHostView? {
     val key = HostViewKey(scope, appWidgetId)
-    cachedHostViews[key]?.let { cached ->
-      WidgetPanelProbe.hostViewObtained(appWidgetId, fromCache = true)
-      (cached.parent as? ViewGroup)?.removeView(cached)
-      return cached
+    if (useCache) {
+      cachedHostViews[key]?.let { cached ->
+        WidgetPanelProbe.hostViewObtained(appWidgetId, fromCache = true)
+        (cached.parent as? ViewGroup)?.removeView(cached)
+        return cached
+      }
     }
-    val created = createView(context, appWidgetId, scope) as? AppWidgetHostView
+    val created = createView(context, appWidgetId, scope, cache = useCache) as? AppWidgetHostView
     WidgetPanelProbe.hostViewObtained(appWidgetId, fromCache = false)
     return created
   }
@@ -93,6 +102,8 @@ object WidgetPopupHost {
    * （日程/邮件这类 `RemoteViewsAdapter`）的行级点击绑定会失效或停在上一代
    * RemoteViews 上——表现就是“面板里看得见内容，但点行只开 app / 点了没反应”。
    * 每次面板会话重建宿主视图，是目前最稳的解法。
+   *
+   * @param scope 只清理该命名空间；null = 全部清理。
    */
   fun clearCachedHostViews(scope: String? = null) {
     val entries = cachedHostViews.entries.filter { scope == null || it.key.scope == scope }
@@ -173,6 +184,7 @@ object WidgetPopupHost {
     context: Context,
     appWidgetId: Int,
     scope: String = OVERLAY_SCOPE,
+    cache: Boolean = true,
   ): View? {
     val manager = appWidgetManager(context)
     val info = manager.getAppWidgetInfo(appWidgetId)
@@ -185,7 +197,9 @@ object WidgetPopupHost {
       .onFailure { Log.e(TAG, "createView($appWidgetId) failed", it) }
       .getOrNull()
       ?.also { view ->
-        cachedHostViews[HostViewKey(scope, appWidgetId)] = view
+        if (cache) {
+          cachedHostViews[HostViewKey(scope, appWidgetId)] = view
+        }
       }
   }
 

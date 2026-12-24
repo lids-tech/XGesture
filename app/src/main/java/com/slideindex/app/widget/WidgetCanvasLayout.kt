@@ -13,6 +13,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import androidx.core.view.NestedScrollingChildHelper
 import androidx.core.view.ViewCompat
+import com.slideindex.app.R
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -897,9 +898,12 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       if (target != null && page != null) {
         val existingCount = if (target.isStacked) WidgetPanelStackLogic.stackItems(page, target.stackId).size else 0
         if (existingCount > 1) {
-          "松手加入堆叠 ($existingCount→${existingCount + 1})"
+          context.getString(R.string.widget_drag_stack_add, existingCount, existingCount + 1)
         } else {
-          "松手叠放到「${target.label.ifBlank { target.componentType.ifBlank { "组件" } }}」"
+          val targetName = target.label.ifBlank {
+            target.componentType.ifBlank { context.getString(R.string.widget_type_component) }
+          }
+          context.getString(R.string.widget_drag_stack_into, targetName)
         }
       } else null
     } else null
@@ -992,15 +996,27 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
     commitPageChange(removedPage)
   }
 
+  /** 为 true 时每次创建独立的 AppWidgetHostView，避免画廊预览/编辑器/浮窗互相抢占同一缓存视图。 */
+  var isolateHostViews: Boolean = false
+
+  /** 为 true 时彻底跳过 View 树触摸分发（用于画廊/添加页缩略预览，避免阻断父列表上下/左右滚动）。 */
+  var previewNoTouch: Boolean = false
+
+  /** 为 true 时作为内嵌只读画布：只放行子图标/小组件点击，不接管滑动、不阻止外层面板滚动/切页。 */
+  var embeddedInteractive: Boolean = false
+
   fun addWidgetCard(hostContext: Context, item: WidgetPanelItem): WidgetCardContainer {
     // 小组件宿主视图在**建卡时同步取**（与上游一致）：binder 量很小，
     // 同步做的好处是窗口首帧就是完整面板，不会出现"小组件位置先空白一下"。
     // 真正影响呼出速度的是图标解析，那部分已经全部挪到后台线程。
     val hostView = if (item.itemType == ITEM_TYPE_WIDGET) {
-      WidgetPopupHost.obtainHostView(hostContext, item.appWidgetId, hostViewScope)
-    } else {
-      null
-    }
+      WidgetPopupHost.obtainHostView(
+        hostContext,
+        item.appWidgetId,
+        hostViewScope,
+        useCache = !isolateHostViews,
+      )
+    } else null
     val container = WidgetCardContainer(context, item, hostView, hostViewScope).apply {
       onDelete = {
         val current = this.item
@@ -1242,6 +1258,7 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
   }
 
   internal fun requestDisallowInterceptAllParents(disallow: Boolean) {
+    if (embeddedInteractive && disallow) return
     var current: android.view.ViewParent? = parent
     while (current != null) {
       current.requestDisallowInterceptTouchEvent(disallow)
@@ -1267,23 +1284,28 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       0
     }
 
-    val desiredCellPx = previewCellWidthDpOverride?.let { smoothDp ->
-      (smoothDp * resources.displayMetrics.density).roundToInt()
-    } ?: canvasPage?.let { page ->
-      val dm = resources.displayMetrics
-      val isPortrait = resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
-      if (page.hasLayoutPercentOverrides && dm.heightPixels > 0) {
-        val resolved = WidgetPanelLayoutMath.resolveMetrics(
-          page = page,
-          screenWidthDp = dm.widthPixels / dm.density,
-          screenHeightDp = dm.heightPixels / dm.density,
-          isPortrait = isPortrait,
-        )
-        (resolved.cellWidthDp * dm.density).roundToInt()
-      } else if (page.cellWidthDp > 0) {
-        (page.cellWidthDp * dm.density).roundToInt()
-      } else 0
-    } ?: 0
+    val desiredCellPx = if (embeddedInteractive) {
+      // 内嵌到外层面板卡片时填满分配到的卡片宽度，避免旧 cellWidthDp 导致右侧留白/与外层点阵错位。
+      0
+    } else {
+      previewCellWidthDpOverride?.let { smoothDp ->
+        (smoothDp * resources.displayMetrics.density).roundToInt()
+      } ?: canvasPage?.let { page ->
+        val dm = resources.displayMetrics
+        val isPortrait = resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        if (page.hasLayoutPercentOverrides && dm.heightPixels > 0) {
+          val resolved = WidgetPanelLayoutMath.resolveMetrics(
+            page = page,
+            screenWidthDp = dm.widthPixels / dm.density,
+            screenHeightDp = dm.heightPixels / dm.density,
+            isPortrait = isPortrait,
+          )
+          (resolved.cellWidthDp * dm.density).roundToInt()
+        } else if (page.cellWidthDp > 0) {
+          (page.cellWidthDp * dm.density).roundToInt()
+        } else 0
+      } ?: 0
+    }
 
     // 固定单元宽度只在放不下时按可用宽度收缩，避免最右一列被容器裁掉。
     currentGridStepPx = WidgetGridMetrics.resolveGridStepPx(
@@ -1382,8 +1404,11 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
 
   // 镜像面板只在「网格列 → 视觉列」这一层换算（[visualColumnOf]）：子 View 的 left 就是视觉位置，
   // 所以触摸坐标**不能再整体翻转**，否则 findTouchTarget / 子 View 命中会被镜像两次，点左却执行右。
-  override fun dispatchTouchEvent(event: MotionEvent): Boolean =
-    touchHandler.dispatchTouchEvent(event)
+  override fun dispatchTouchEvent(event: MotionEvent): Boolean = when {
+    previewNoTouch -> false
+    embeddedInteractive -> superDispatchTouchEvent(event)
+    else -> touchHandler.dispatchTouchEvent(event)
+  }
   override fun onDetachedFromWindow() {
     // 页被重建/摘除时，长按计时器还挂在主线程上：不撤销的话，它会把重建后的新画布直接带进编辑态。
     touchHandler.cancelPendingTimers()
@@ -1391,11 +1416,11 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
   }
 
   override fun onInterceptTouchEvent(event: MotionEvent): Boolean =
-    touchHandler.onInterceptTouchEvent(event)
+    if (embeddedInteractive) false else touchHandler.onInterceptTouchEvent(event)
 
   @SuppressLint("ClickableViewAccessibility") // Canvas drag/resize surface; not a clickable control
   override fun onTouchEvent(event: MotionEvent): Boolean =
-    touchHandler.onTouchEvent(event)
+    if (embeddedInteractive) false else touchHandler.onTouchEvent(event)
 
   override fun dispatchDraw(canvas: Canvas) {
     super.dispatchDraw(canvas)
