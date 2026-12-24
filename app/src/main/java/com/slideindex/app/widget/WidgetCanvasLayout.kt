@@ -911,11 +911,10 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
   }
 
   internal fun findBestStackTargetId(dragging: WidgetCardContainer): Int? {
-    val moving = WidgetPanelStackLogic.RectF(
+    val moving = dragUnitRect(
+      item = dragging.item,
       left = dragging.left + dragging.translationX,
       top = dragging.top + dragging.translationY,
-      right = dragging.right + dragging.translationX,
-      bottom = dragging.bottom + dragging.translationY,
     )
     var bestId: Int? = null
     var bestRatio = 0f
@@ -923,11 +922,10 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       val candidate = getChildAt(i) as? WidgetCardContainer ?: continue
       if (candidate == dragging || candidate.visibility != View.VISIBLE) continue
       if (dragging.item.isStacked && candidate.item.stackId == dragging.item.stackId) continue
-      val targetRect = WidgetPanelStackLogic.RectF(
+      val targetRect = dragUnitRect(
+        item = candidate.item,
         left = candidate.left + candidate.translationX,
         top = candidate.top + candidate.translationY,
-        right = candidate.right + candidate.translationX,
-        bottom = candidate.bottom + candidate.translationY,
       )
       val ratio = WidgetPanelStackLogic.computeStackOverlapRatio(moving, targetRect) ?: continue
       if (ratio > bestRatio) {
@@ -936,6 +934,39 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       }
     }
     return bestId
+  }
+
+  /**
+   * 叠放命中判定用的矩形：堆叠按整组并集包围框，单卡就是自己的格子范围。
+   * 不能只拿堆叠当前显示的那张小卡去判定，否则大堆叠很容易被判断成没有叠到。
+   */
+  private fun dragUnitRect(
+    item: WidgetPanelItem,
+    left: Float,
+    top: Float,
+  ): WidgetPanelStackLogic.RectF {
+    val step = currentGridStepPx
+    val bounds = if (item.isStacked) {
+      canvasPage?.let { WidgetPanelStackLogic.stackBounds(it, item.stackId) }
+    } else {
+      null
+    }
+    if (bounds == null || step <= 0) {
+      return WidgetPanelStackLogic.RectF(
+        left = left,
+        top = top,
+        right = left + item.spanX * step,
+        bottom = top + item.spanY * step,
+      )
+    }
+    val unionLeft = left + (bounds.left - item.x) * step
+    val unionTop = top + (bounds.top - item.y) * step
+    return WidgetPanelStackLogic.RectF(
+      left = unionLeft,
+      top = unionTop,
+      right = unionLeft + bounds.spanX * step,
+      bottom = unionTop + bounds.spanY * step,
+    )
   }
 
   fun dissolveStackAndCommit(stackId: String) {
@@ -1540,15 +1571,41 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
         maxRowLimit = rowLimit,
         ignoreStackId = item.stackId.takeIf { it.isNotBlank() },
       )
-      val canDrop = directlyFree ||
-        (previewLeftCell == (unionBounds?.left ?: item.x) && previewTopCell == (unionBounds?.top ?: item.y)) ||
-        // 本 fork 落位仍走「插入并顺延」，预览可放置判定必须与真实提交一致。
-        WidgetPanelGridLogic.moveItemInsert(page, item, hoverCellX, hoverCellY) != page
+      val samePlace = previewLeftCell == (unionBounds?.left ?: item.x) &&
+        previewTopCell == (unionBounds?.top ?: item.y)
+      val resolvedPage = if (directlyFree || samePlace) {
+        null
+      } else {
+        // 本 fork 落位仍走「插入并顺延」，预览框必须按同一条规则计算最终落点。
+        WidgetPanelGridLogic.moveItemInsert(page, item, hoverCellX, hoverCellY)
+      }
+      val canDrop = directlyFree || samePlace || resolvedPage != page
+      var drawLeftCell = previewLeftCell
+      var drawTopCell = previewTopCell
+      var drawSpanX = previewSpanX
+      var drawSpanY = previewSpanY
+      if (resolvedPage != null && resolvedPage != page) {
+        // 兜底重排时拖动项最终可能不在悬停那一格；预览框画在真正会落下的位置。
+        val movedBounds = if (item.isStacked) {
+          WidgetPanelStackLogic.stackBounds(resolvedPage, item.stackId)
+        } else {
+          resolvedPage.items.firstOrNull { it.appWidgetId == item.appWidgetId }?.let { moved ->
+            WidgetPanelStackLogic.GridRect(moved.x, moved.y, moved.x + moved.spanX, moved.y + moved.spanY)
+          }
+        }
+        if (movedBounds != null) {
+          drawLeftCell = movedBounds.left
+          drawTopCell = movedBounds.top
+          drawSpanX = movedBounds.spanX
+          drawSpanY = movedBounds.spanY
+        }
+      }
       dragPreviewPaint.color = if (canDrop) 0x664CAF50 else 0x66F44336
-      val left = paddingLeft + visualColumnOf(previewLeftCell, previewSpanX) * step
-      val top = paddingTop + previewTopCell * step
-      val right = left + previewSpanX * step
-      val bottom = top + previewSpanY * step
+      // 镜像面板按视觉列绘制（与子 View 的 left 一致），非镜像 visualColumnOf 就是原列。
+      val left = paddingLeft + visualColumnOf(drawLeftCell, drawSpanX) * step
+      val top = paddingTop + drawTopCell * step
+      val right = left + drawSpanX * step
+      val bottom = top + drawSpanY * step
       dragPreviewRect.set(left, top, right, bottom)
       canvas.drawRoundRect(dragPreviewRect, cornerRadius, cornerRadius, dragPreviewPaint)
     }

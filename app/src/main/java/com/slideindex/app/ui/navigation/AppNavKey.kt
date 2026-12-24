@@ -481,6 +481,12 @@ sealed interface AppNavKey : NavKey {
     val pinned: Boolean,
     val pinCurrentApp: Boolean,
 ) : AppNavKey
+/** 共享动作选择器在宿主没有专用路由时，用来打开「模拟按键」配置页的通用路由。 */
+@Serializable data class SimulateKeyEventActionConfig(
+    val keyCode: Int,
+    val keyName: String,
+    val isLongPress: Boolean,
+) : AppNavKey
     @Serializable data class QuickWheelSlotEditor(
         val wheelId: String,
         /** `C` 中心容器 / `0:<i>` 一级 / `0:<i>>1:<j>` 二级。 */
@@ -701,6 +707,21 @@ sealed interface AppNavKey : NavKey {
     @Serializable data object SearchPanel : AppNavKey
     @Serializable data object SearchPanelPresentationLayout : AppNavKey
     @Serializable data object SearchPanelPinnedApps : AppNavKey
+    @Serializable data object SearchPanelPinnedActionPick : AppNavKey
+    @Serializable data object SearchPanelPinnedActionMyShortcuts : AppNavKey
+    @Serializable data object SearchPanelPinnedActionPresetShortcuts : AppNavKey
+    @Serializable data object SearchPanelPinnedActionPickApp : AppNavKey
+    @Serializable data class SearchPanelPinnedActionPickActivity(
+        val appPackageName: String,
+    ) : AppNavKey
+    @Serializable data class SearchPanelPinnedActionShellCommand(
+        val initialCommand: String = "",
+    ) : AppNavKey
+    @Serializable data class SearchPanelPinnedActionSimulateKeyEvent(
+        val initialKeyCode: Int = 0,
+        val initialKeyName: String = "",
+        val initialIsLongPress: Boolean = false,
+    ) : AppNavKey
     @Serializable data object SearchPanelFileSearch : AppNavKey
     @Serializable data object SearchPanelAppSearch : AppNavKey
     @Serializable data object SearchPanelShortcutSearch : AppNavKey
