@@ -915,22 +915,12 @@ class WidgetPopupCardLayout(
 
     internal fun openItemEditor(pageIndex: Int, editedItem: WidgetPanelItem) {
         val page = pages.getOrNull(pageIndex) ?: return
-        val intent = android.content.Intent(
-            hostContext,
-            com.slideindex.app.MainActivity::class.java,
-        ).apply {
-            // 从浮层（无障碍服务）拉起设置页：清空旧任务后以新 Intent 重建 MainActivity，
-            // 保证 EXTRA_NAV_ROUTE 走 onCreate 的初始路由（旧实例 onNewIntent 在部分场景不触发）。
-            addFlags(
-                android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
-                    android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK,
+        com.slideindex.app.util.MainActivityLaunch
+            .startRoute(
+                hostContext,
+                "${com.slideindex.app.MainActivity.NAV_ROUTE_WIDGET_PANEL_ITEM_EDIT_PREFIX}" +
+                    "${page.id}:${editedItem.appWidgetId}",
             )
-            putExtra(
-                com.slideindex.app.MainActivity.EXTRA_NAV_ROUTE,
-                "${com.slideindex.app.MainActivity.NAV_ROUTE_WIDGET_PANEL_ITEM_EDIT_PREFIX}${page.id}:${editedItem.appWidgetId}",
-            )
-        }
-        runCatching { hostContext.startActivity(intent) }
         onDismiss()
     }
 

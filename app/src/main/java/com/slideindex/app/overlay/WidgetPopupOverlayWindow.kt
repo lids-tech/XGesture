@@ -703,19 +703,11 @@ object WidgetPopupOverlayWindow {
   }
 
   private fun openPageSettings(context: Context, pageId: Long) {
-    val intent = Intent(context, com.slideindex.app.MainActivity::class.java).apply {
-      // 从浮层拉起设置页时清空旧任务，让新 MainActivity 通过 onCreate 的初始路由进入，
-      // 避免已有实例 onNewIntent 未落到 WidgetPanelEdit 的路由问题。
-      addFlags(
-        Intent.FLAG_ACTIVITY_NEW_TASK or
-          Intent.FLAG_ACTIVITY_CLEAR_TASK,
-      )
-      putExtra(
-        com.slideindex.app.MainActivity.EXTRA_NAV_ROUTE,
+    com.slideindex.app.util.MainActivityLaunch
+      .startRoute(
+        context,
         "${com.slideindex.app.MainActivity.NAV_ROUTE_WIDGET_PANEL_EDIT_PREFIX}$pageId",
       )
-    }
-    runCatching { context.startActivity(intent) }
       .onFailure { Log.w(TAG, "openPageSettings failed", it) }
     dismiss()
   }
