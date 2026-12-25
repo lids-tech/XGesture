@@ -435,6 +435,10 @@ fun MainNavHost(
             if (savedBottomNavTab != extensionTab) {
                 savedBottomNavTab = extensionTab
             }
+            // 路由可能是从面板/浮层通过 onNewIntent 送进来的；目标 tab 若尚未合成，
+            // 只改 savedBottomNavTab 会被 pager 的 visitedTabs 过滤掉（表现为点击没跳转）。
+            visitedTabs.add(MainBottomNavDestination.Extension)
+            deferredTabSelection = null
             val target = AppNavKey.WidgetPanelItemEdit(pageId, appWidgetId)
             if (extensionBackStack.lastOrNull() != target) {
                 extensionBackStack.clear()
@@ -451,6 +455,8 @@ fun MainNavHost(
             if (savedBottomNavTab != extensionTab) {
                 savedBottomNavTab = extensionTab
             }
+            visitedTabs.add(MainBottomNavDestination.Extension)
+            deferredTabSelection = null
             val target = AppNavKey.WidgetPanelEdit(pageId)
             if (extensionBackStack.lastOrNull() != target) {
                 extensionBackStack.clear()

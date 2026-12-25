@@ -108,6 +108,7 @@ fun WidgetPanelSettingsScreen(
   onPreviewWidget: (Long) -> Unit = {},
   /** 从列表页点进来的面板 id：0 = 沿用上次选中（直接走页签入口的旧路径）。 */
   initialPageId: Long = 0L,
+  onEditItem: ((com.slideindex.app.widget.WidgetPanelItem) -> Unit)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   androidx.compose.runtime.LaunchedEffect(initialPageId, uiState.pages) {
@@ -134,6 +135,7 @@ fun WidgetPanelSettingsScreen(
     onGridInteractionActiveChange = viewModel::setGridInteractionActive,
     onPreviewWidget = onPreviewWidget,
     showPageManagement = true,
+    onEditItem = onEditItem,
   )
 }
 
@@ -207,6 +209,7 @@ fun WidgetPanelSettingsContent(
   onGridInteractionActiveChange: (Boolean) -> Unit = {},
   /** 从列表页进来时隐藏页签/新建/删除：那些已经在列表页做完。 */
   showPageManagement: Boolean = true,
+  onEditItem: ((com.slideindex.app.widget.WidgetPanelItem) -> Unit)? = null,
 ) {
   val settingsDesc = stringResource(R.string.widget_panel_settings_desc)
   val previewTitle = stringResource(R.string.widget_panel_preview_title)
@@ -377,6 +380,7 @@ fun WidgetPanelSettingsContent(
                 gridScrollEnabled = !uiState.isGridInteractionActive,
                 onPagesChange = onSavePages,
                 onGridInteractionActiveChange = onGridInteractionActiveChange,
+                onEditItem = onEditItem,
               )
             }
           }
@@ -397,6 +401,7 @@ private fun WidgetPanelGridEditor(
   gridScrollEnabled: Boolean,
   onPagesChange: (List<WidgetPanelPage>) -> Unit,
   onGridInteractionActiveChange: (Boolean) -> Unit,
+  onEditItem: ((com.slideindex.app.widget.WidgetPanelItem) -> Unit)? = null,
 ) {
   val context = LocalContext.current
   val density = LocalDensity.current
@@ -750,34 +755,6 @@ private fun WidgetPanelGridEditor(
       }
       val gridScrollState = rememberScrollState()
 
-      // 编辑模式点按「应用 / 动作 / 快捷方式」格子 → 打开该格子的长按二级菜单编辑器。
-      var subActionEditorItem by remember { mutableStateOf<com.slideindex.app.widget.WidgetPanelItem?>(null) }
-      subActionEditorItem?.let { editingItem ->
-        com.slideindex.app.ui.WidgetPanelSubActionsEditorDialog(
-          item = editingItem,
-          onDismiss = { subActionEditorItem = null },
-          onSave = { result ->
-            onPagesChange(
-              latestPages.map { page ->
-                page.copy(
-                  items = page.items.map { item ->
-                    if (item.appWidgetId == editingItem.appWidgetId && item.x == editingItem.x && item.y == editingItem.y) {
-                      item.copy(
-                        subActions = result.subActions,
-                        subMenu = result.subMenu,
-                        iconKey = result.iconKey,
-                      )
-                    } else {
-                      item
-                    }
-                  },
-                )
-              },
-            )
-          },
-        )
-      }
-
       Box(
         modifier = Modifier
           .width(panelWidthDp)
@@ -819,7 +796,8 @@ private fun WidgetPanelGridEditor(
                   runCatching { ctx.startActivity(intent) }
                 }
                 onAddWidgetRequested = { launchWidgetPicker() }
-                onEditSubActions = { tapped -> subActionEditorItem = tapped }
+                onEditSubActions = { tapped -> onEditItem?.invoke(tapped) }
+                onItemEditRequested = { tapped -> onEditItem?.invoke(tapped) }
                 onInteractionActiveChange = onGridInteractionActiveChange
                 appLabelsVisible = showLabels
                 appIconPaddingDp = page.iconPaddingDp
@@ -842,7 +820,8 @@ private fun WidgetPanelGridEditor(
                 runCatching { view.context.startActivity(intent) }
               }
               view.onAddWidgetRequested = { launchWidgetPicker() }
-              view.onEditSubActions = { tapped -> subActionEditorItem = tapped }
+              view.onEditSubActions = { tapped -> onEditItem?.invoke(tapped) }
+              view.onItemEditRequested = { tapped -> onEditItem?.invoke(tapped) }
               view.onInteractionActiveChange = onGridInteractionActiveChange
               view.appLabelsVisible = showLabels
               view.appIconPaddingDp = page.iconPaddingDp

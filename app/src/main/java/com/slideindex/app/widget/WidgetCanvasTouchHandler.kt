@@ -721,8 +721,16 @@ internal class WidgetCanvasTouchHandler(
                     cancelBrowseLongPress()
                     cancelSubMenuLongPress()
                     cancelNoMenuLongPress()
+                } else if (child.item.supportsSubActions && child.item.subActions.isNotEmpty()) {
+                    // 有二级菜单时先弹菜单：长按动作改为“松手没移动/没选中项”的兜底动作。
+                    // （即使同时配置了 longPressActionPayload，也不再抢占长按入口。）
+                    cancelBrowseLongPress()
+                    cancelNoMenuLongPress()
+                    scheduleSubMenuLongPress(child, event.x, event.y)
+                    // 按下即亮 HUD（格子名称 + 长按进度），菜单弹出后再切成菜单项的 HUD。
+                    layout.pushCellLongPressHud(child)
                 } else if (child.item.longPressActionPayload.isNotBlank()) {
-                    // 明确配置的长按动作优先于旧二级菜单和默认小窗行为。
+                    // 没有二级菜单时，明确配置的长按动作优先于默认小窗行为。
                     cancelSubMenuLongPress()
                     cancelNoMenuLongPress()
                     scheduleBrowseLongPress(child, event.x, event.y)
@@ -730,15 +738,8 @@ internal class WidgetCanvasTouchHandler(
                     // 内容卡（小组件 / 内置组件）：长按边框仍进编辑（要能拖动 / 调跨度）。
                     cancelSubMenuLongPress()
                     scheduleBrowseLongPress(child, event.x, event.y)
-                } else if (child.item.subActions.isNotEmpty()) {
-                    // 应用 / 动作 / 快捷方式：长按弹二级菜单，不再进编辑。
-                    cancelBrowseLongPress()
-                    cancelNoMenuLongPress()
-                    scheduleSubMenuLongPress(child, event.x, event.y)
-                    // 按下即亮 HUD（格子名称 + 长按进度），菜单弹出后再切成菜单项的 HUD。
-                    layout.pushCellLongPressHud(child)
                 } else {
-                    // 没配二级菜单：长按 = 小窗打开（应用）/ 按原方式执行。
+                    // 没配二级菜单也没配长按动作：长按 = 小窗打开（应用）/ 按原方式执行。
                     cancelBrowseLongPress()
                     cancelSubMenuLongPress()
                     scheduleNoMenuLongPress(child, event.x, event.y)
@@ -850,9 +851,14 @@ internal class WidgetCanvasTouchHandler(
                             // 长按已"上膛"：松手执行小窗
                             longPressFired && action != null -> openSubActionInFreeWindow(action)
                             action != null -> runSubAction(action, upX, upY)
-                            // 空白处：没移动过 = 只是长按了这个格子，按原方式打开；
+                            // 空白处：没移动过 = 只是长按了这个格子，执行长按动作；
+                            // 没配置长按动作时保留原来的“上膛 → 小窗/默认”行为；
                             // 移动过 = 用户在找菜单项没找到 → 只收菜单，什么都不做。
-                            !state.moved -> openCellDefault(child)
+                            !state.moved -> {
+                                if (!child.performLongPressAction()) {
+                                    openCellDefault(child)
+                                }
+                            }
                             else -> Unit
                         }
                     }

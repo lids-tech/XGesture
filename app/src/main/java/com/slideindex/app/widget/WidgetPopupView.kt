@@ -919,7 +919,11 @@ class WidgetPopupCardLayout(
             hostContext,
             com.slideindex.app.MainActivity::class.java,
         ).apply {
-            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            addFlags(
+                android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                    android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            )
             putExtra(
                 com.slideindex.app.MainActivity.EXTRA_NAV_ROUTE,
                 "${com.slideindex.app.MainActivity.NAV_ROUTE_WIDGET_PANEL_ITEM_EDIT_PREFIX}${page.id}:${editedItem.appWidgetId}",
@@ -1924,35 +1928,11 @@ class WidgetPopupCardLayout(
                 openWidgetConfigure(widgetId)
             }
             canvas.onAddWidgetRequested = { launchWidgetPicker(position) }
-            // 编辑模式点按「应用 / 动作 / 快捷方式」格子 → 打开二级菜单编辑器。
+            // 编辑模式点按 / 小铅笔 → 统一的“格子配置”页（二级菜单配置已内联在长按动作下方）。
             // 编辑器是普通应用窗口，会被 TYPE_APPLICATION_OVERLAY 的面板压住，
             // 所以先收面板再进（同 onConfigureWidget 的做法）。
             canvas.onEditSubActions = { tapped ->
-                android.util.Log.i(
-                    "WidgetPanelSubActions",
-                    "tap item: type=${tapped.itemType} id=${tapped.appWidgetId} " +
-                        "label=${tapped.label} page=${page.id}",
-                )
-                val intent = com.slideindex.app.ui.WidgetPanelSubActionsEditorActivity.createIntent(
-                    hostContext,
-                    pageId = page.id,
-                    widgetId = tapped.appWidgetId,
-                )
-                val started = runCatching { hostContext.startActivity(intent) }
-                    .onFailure {
-                        android.util.Log.e("WidgetPanelSubActions", "startActivity failed", it)
-                    }
-                    .isSuccess
-                if (!started) {
-                    runCatching {
-                        android.widget.Toast.makeText(
-                            hostContext,
-                            "无法打开二级菜单配置页",
-                            android.widget.Toast.LENGTH_SHORT,
-                        ).show()
-                    }
-                }
-                onDismiss()
+                openItemEditor(position, tapped)
             }
             canvas.appLabelsVisible = page.showLabels
             canvas.appIconPaddingDp = page.iconPaddingDp

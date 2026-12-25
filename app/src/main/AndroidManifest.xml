@@ -149,11 +149,6 @@
             android:theme="@style/Theme.SlideIndex" />
 
         <activity
-            android:name=".ui.WidgetPanelSubActionsEditorActivity"
-            android:exported="false"
-            android:theme="@style/Theme.SlideIndex" />
-            
-        <activity
             android:name="com.slideindex.app.longshot.port.ui.EditActivity"
             android:excludeFromRecents="true"
             android:exported="false"

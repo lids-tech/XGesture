@@ -29,7 +29,7 @@
     <string name="widget_item_exit_save">Save and exit</string>
     <string name="widget_item_exit_title">Confirm exit</string>
     <string name="widget_item_long_action">Long-press action</string>
-    <string name="widget_item_long_empty_hint">When cleared, long-press follows the tap action</string>
+    <string name="widget_item_long_empty_hint">When cleared, long-press does not run an extra action; submenu/default behavior applies</string>
     <string name="widget_item_not_found">Matching item configuration not found</string>
     <string name="widget_item_saved_toast">Saved</string>
     <string name="widget_item_swap">Swap</string>

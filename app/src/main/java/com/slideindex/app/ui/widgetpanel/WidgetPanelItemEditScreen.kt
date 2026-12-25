@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,9 @@ import com.slideindex.app.launcher.QuickLauncherItemCodec
 import com.slideindex.app.ui.SegmentedControl
 import com.slideindex.app.ui.SymbolsIcon
 import com.slideindex.app.ui.WidgetPanelGlassBottomBar
+import com.slideindex.app.ui.WidgetPanelSubActionPickerDialog
+import com.slideindex.app.ui.WidgetPanelSubMenuDraft
+import com.slideindex.app.ui.WidgetPanelSubMenuInlineSection
 import com.slideindex.app.ui.miuix.CardSegment
 import com.slideindex.app.ui.miuix.MiuixAdaptiveDialog
 import com.slideindex.app.ui.miuix.MiuixDialogAction
@@ -70,8 +74,11 @@ import com.slideindex.app.util.GestureActionIconBitmap
 import com.slideindex.app.util.GestureActionPlateShape
 import com.slideindex.app.widget.ITEM_TYPE_ACTION
 import com.slideindex.app.widget.ITEM_TYPE_APP
+import com.slideindex.app.widget.MAX_SUB_ACTIONS
 import com.slideindex.app.widget.WidgetPanelItem
 import com.slideindex.app.widget.WidgetPanelMutator
+import com.slideindex.app.widget.WidgetPanelSubActions
+import com.slideindex.app.widget.supportsSubActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Surface
@@ -161,6 +168,27 @@ fun WidgetPanelItemEditScreen(
     var savedLongPressMode by remember(pageId, appWidgetId) { mutableIntStateOf(WidgetPanelItem.LAUNCH_MODE_FOLLOW_GLOBAL) }
 
     var showExitDialog by remember { mutableStateOf(false) }
+    var showSubActionPicker by remember { mutableStateOf(false) }
+    val subMenuDraft = rememberSaveable(
+        pageId,
+        appWidgetId,
+        saver = WidgetPanelSubMenuDraft.Saver,
+    ) { WidgetPanelSubMenuDraft(initialItem) }
+
+    LaunchedEffect(
+        initialItem?.appWidgetId,
+        initialItem?.subActions,
+        initialItem?.subMenu,
+        initialItem?.iconKey,
+        initialItem?.containerColorArgb,
+        initialItem?.iconColorArgb,
+        initialItem?.labelColorArgb,
+    ) {
+        // 只同步外部真正变了的二级菜单字段；用户正在编辑的草稿不能被覆盖。
+        if (initialItem != null && !subMenuDraft.isDirtyAgainst(initialItem)) {
+            subMenuDraft.syncFrom(initialItem)
+        }
+    }
 
     LaunchedEffect(
         initialItem?.appWidgetId,
@@ -198,7 +226,8 @@ fun WidgetPanelItemEditScreen(
         clickPayload != savedClickPayload ||
             longPressPayload != savedLongPressPayload ||
             clickMode != savedClickMode ||
-            longPressMode != savedLongPressMode
+            longPressMode != savedLongPressMode ||
+            subMenuDraft.isDirtyAgainst(initialItem)
         )
 
     fun saveAndExit() {
@@ -208,7 +237,7 @@ fun WidgetPanelItemEditScreen(
             longPressActionPayload = longPressPayload,
             clickLaunchMode = clickMode,
             longPressLaunchMode = longPressMode,
-        )
+        ).let { if (targetItem.supportsSubActions) subMenuDraft.applyTo(it) else it }
         onSaveItem(updatedItem)
         Toast.makeText(context, resources.getString(R.string.widget_item_saved_toast), Toast.LENGTH_SHORT).show()
         onBack()
@@ -331,6 +360,15 @@ fun WidgetPanelItemEditScreen(
                 onWindowModeChange = { longPressMode = it },
             )
         }
+        if (initialItem.supportsSubActions) {
+            item(key = "submenu-section") {
+                WidgetPanelSubMenuInlineSection(
+                    item = initialItem,
+                    draft = subMenuDraft,
+                    onAddAction = { showSubActionPicker = true },
+                )
+            }
+        }
         item(key = "bottom-safe-spacer") { Spacer(modifier = Modifier.height(84.dp)) }
     }
 
@@ -359,6 +397,19 @@ fun WidgetPanelItemEditScreen(
                     },
                 ),
             ),
+        )
+    }
+
+    if (showSubActionPicker) {
+        WidgetPanelSubActionPickerDialog(
+            onDismiss = { showSubActionPicker = false },
+            onPicked = { action ->
+                if (subMenuDraft.subActions.size < MAX_SUB_ACTIONS) {
+                    subMenuDraft.subActions = subMenuDraft.subActions +
+                        WidgetPanelSubActions.encode(action, customName = "", iconKey = "")
+                }
+                showSubActionPicker = false
+            },
         )
     }
 }

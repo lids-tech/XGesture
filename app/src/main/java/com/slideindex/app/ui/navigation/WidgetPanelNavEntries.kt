@@ -69,6 +69,9 @@ fun NavEntryBuilder.widgetPanelNavEntries(ctx: MainNavContext) {
                 ctx.showWidgetPanelPreview(pageId.takeIf { it != 0L }?.toString())
             },
             initialPageId = key.pageId,
+            onEditItem = { item ->
+                ctx.navigate(AppNavKey.WidgetPanelItemEdit(key.pageId, item.appWidgetId))
+            },
         )
     }
 

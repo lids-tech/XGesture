@@ -704,7 +704,11 @@ object WidgetPopupOverlayWindow {
 
   private fun openPageSettings(context: Context, pageId: Long) {
     val intent = Intent(context, com.slideindex.app.MainActivity::class.java).apply {
-      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+      addFlags(
+        Intent.FLAG_ACTIVITY_NEW_TASK or
+          Intent.FLAG_ACTIVITY_CLEAR_TOP or
+          Intent.FLAG_ACTIVITY_SINGLE_TOP,
+      )
       putExtra(
         com.slideindex.app.MainActivity.EXTRA_NAV_ROUTE,
         "${com.slideindex.app.MainActivity.NAV_ROUTE_WIDGET_PANEL_EDIT_PREFIX}$pageId",

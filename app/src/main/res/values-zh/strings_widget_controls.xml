@@ -29,7 +29,7 @@
     <string name="widget_item_exit_save">保存并退出</string>
     <string name="widget_item_exit_title">确认退出</string>
     <string name="widget_item_long_action">长按动作</string>
-    <string name="widget_item_long_empty_hint">清除后长按跟随单击动作</string>
+    <string name="widget_item_long_empty_hint">清除后不额外执行长按动作；有二级菜单时按二级菜单或原小窗/默认行为处理</string>
     <string name="widget_item_not_found">未找到对应的项目配置</string>
     <string name="widget_item_saved_toast">保存成功</string>
     <string name="widget_item_swap">交换</string>

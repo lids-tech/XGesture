@@ -349,6 +349,7 @@ fun CustomWidgetEditorScreen(
                                             onItemEditRequested = { editedItem ->
                                                 onEditItem(editedItem)
                                             }
+                                            onEditSubActions = { tapped -> onEditItem(tapped) }
                                             onAddWidgetRequested = { showAddMenu = true }
                                             onInteractionActiveChange = { active -> gridScrollEnabled = !active }
                                             appLabelsVisible = config.showAppLabels
@@ -383,6 +384,7 @@ fun CustomWidgetEditorScreen(
                                         view.onItemEditRequested = { editedItem ->
                                             onEditItem(editedItem)
                                         }
+                                        view.onEditSubActions = { tapped -> onEditItem(tapped) }
                                         view.onAddWidgetRequested = { showAddMenu = true }
                                         view.onInteractionActiveChange = { active -> gridScrollEnabled = !active }
                                         view.appLabelsVisible = config.showAppLabels
