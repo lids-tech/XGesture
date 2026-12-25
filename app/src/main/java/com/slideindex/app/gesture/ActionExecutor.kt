@@ -60,6 +60,7 @@ import com.slideindex.app.shell.ShellCommandModeResolver
 import com.slideindex.app.shell.ShellCommandResultDelivery
 import com.slideindex.app.shell.ShellResultDisplay
 import com.slideindex.app.util.ShellCommandRunner
+import com.slideindex.app.util.ShellCommandWindowMode
 import com.slideindex.app.util.AssistantLauncher
 import com.slideindex.app.util.VoiceActionHelper
 import com.slideindex.app.util.ContinuousAdjustController
@@ -264,7 +265,7 @@ class ActionExecutor(
                 overlayPanels.showEdgeHostedPanel(action, overlayAnchorY, resolvedSide)
             }
             GestureAction.ShellCommandPanel -> overlayPanels.openShellCommandPanelStandalone()
-            is GestureAction.ExecuteShellCommand -> executeShellCommand(action, settings)
+            is GestureAction.ExecuteShellCommand -> executeShellCommand(action, settings, longPressArmed)
             // 「运行宏」：宏的执行是"拉目标 App → 逐步骤注入手势"，整条流程在宏自己的工作线程上跑，
             // 这里只负责受理（返回 true 表示已接手，避免上层再走别的兜底分支）。
             is GestureAction.RunMacro -> MacroActionRunner.run(context, action)
@@ -1280,9 +1281,17 @@ class ActionExecutor(
     private fun executeShellCommand(
         action: GestureAction.ExecuteShellCommand,
         settings: AppSettings,
+        longPressArmed: Boolean = false,
     ): Boolean {
-        val commandLine = action.command.trim()
-        if (commandLine.isEmpty()) return false
+        val rawCommandLine = action.command.trim()
+        if (rawCommandLine.isEmpty()) return false
+        // 「继续长按二级菜单项 = 小窗」：shell 动作里如果是 `am start ...`，
+        // 只有补 `--windowingMode` 才能真的按小窗启动（否则会全屏）。
+        val commandLine = if (longPressArmed) {
+            ShellCommandWindowMode.forLongPressFreeWindow(rawCommandLine, settings)
+        } else {
+            rawCommandLine
+        }
         val saved = ShellCommandDisplayResolver.resolve(
             commandLine = commandLine,
             savedCommands = settings.shellCommands,

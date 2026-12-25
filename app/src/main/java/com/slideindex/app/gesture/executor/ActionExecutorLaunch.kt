@@ -494,8 +494,16 @@ internal class ActionExecutorLaunch(
                 continue
             }
             if (ActivityShortcutShellSupport.isShellUri(uri)) {
-                val command = ActivityShortcutShellSupport.decodeCommand(uri)
-                if (command.isNotBlank()) {
+                val rawCommand = ActivityShortcutShellSupport.decodeCommand(uri)
+                if (rawCommand.isNotBlank()) {
+                    // 「继续长按二级菜单项 = 小窗」：shell 快捷方式里的 am start 也要
+                    // 补上当前小窗模式的 windowingMode，否则会按全屏启动。
+                    val command = if (longPressArmed) {
+                        com.slideindex.app.util.ShellCommandWindowMode
+                            .forLongPressFreeWindow(rawCommand, settings)
+                    } else {
+                        rawCommand
+                    }
                     val mode = ShellCommandModeResolver.forShortcut(
                         shortcutId = null,
                         command = command,
