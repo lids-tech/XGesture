@@ -71,7 +71,6 @@ class WidgetCardContainer(
    *
    * 只对应用 / 动作 / 快捷方式生效（小组件卡没有二级菜单）。
    */
-  var onEditSubActions: (() -> Unit)? = null
   var onEditItem: (() -> Unit)? = null
   var onStackManage: ((stackId: String) -> Unit)? = null
   var onCycleStack: (() -> Unit)? = null
@@ -83,7 +82,6 @@ class WidgetCardContainer(
   private val resizeHandle: ResizeHandleView
   private val configureButton: View
   /** 编辑模式下的「⋯」：配置该格子的长按二级菜单（仅应用 / 动作 / 快捷方式可见）。 */
-  private val subActionsButton: android.widget.TextView
   private val editPencilButton: View
   private val editPencilDrawable by lazy {
     androidx.core.content.ContextCompat.getDrawable(context, com.slideindex.app.R.drawable.ic_iconoir_edit_pencil)
@@ -915,27 +913,6 @@ class WidgetCardContainer(
       },
     )
 
-    // 「⋯」二级菜单配置按钮：应用 / 动作 / 快捷方式格子在编辑模式下的入口。
-    // 与删除按钮对称放右上（应用格子顶部右侧原本只有删除），避免和小部件卡的配置键冲突。
-    subActionsButton = android.widget.TextView(context).apply {
-      text = "⋯"
-      setTextColor(Color.WHITE)
-      gravity = Gravity.CENTER
-      setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
-      background = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(0xCC3478F6.toInt())
-      }
-      setOnClickListener { onEditSubActions?.invoke() }
-    }
-    addView(
-      subActionsButton,
-      LayoutParams(chromeBtnSize, chromeBtnSize).apply {
-        gravity = Gravity.TOP or Gravity.END
-        topMargin = chromeMargin
-        marginEnd = chromeMargin + chromeBtnSize + chromeMargin
-      },
-    )
 
     // 12.3 中央铅笔编辑钮：24dp 可见黑 60% 圆 + 12dp ic_iconoir_edit_pencil，短按打开配置、长按仍可拖动。
     val pencilSize = (24 * density).roundToInt()
@@ -1290,9 +1267,6 @@ class WidgetCardContainer(
       val hasConfigure = info?.configure != null
       configureButton.visibility = if (enabled && hasConfigure && stackCount <= 1) VISIBLE else GONE
     }
-    // 二级菜单入口：只有应用 / 动作 / 快捷方式有（小组件卡与内置组件卡都没有二级菜单）。
-    subActionsButton.visibility =
-      if (enabled && item.supportsSubActions) VISIBLE else GONE
     invalidate()
   }
 
@@ -1431,7 +1405,6 @@ class WidgetCardContainer(
     if (deleteButton.isVisible && isPointInView(deleteButton, localX, localY)) return true
     if (resizeHandle.isVisible && isPointInView(resizeHandle, localX, localY)) return true
     if (configureButton.isVisible && isPointInView(configureButton, localX, localY)) return true
-    if (subActionsButton.isVisible && isPointInView(subActionsButton, localX, localY)) return true
     if (stackManageButton.isVisible && isPointInView(stackManageButton, localX, localY)) return true
     if (stackIndexButton.isVisible && isPointInView(stackIndexButton, localX, localY)) return true
     return false

@@ -66,7 +66,6 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
   var onAddWidgetRequested: (() -> Unit)? = null
   var onInteractionActiveChange: ((Boolean) -> Unit)? = null
   /** 编辑模式点按「应用 / 动作 / 快捷方式」格子 → 打开该格子的二级菜单编辑器。 */
-  var onEditSubActions: ((WidgetPanelItem) -> Unit)? = null
   private val activeStackIndexMap = mutableMapOf<String, Int>()
   private val animatingStackViews = mutableSetOf<Int>()
   private val lastLiveTargetTranslations = mutableMapOf<Int, Pair<Float, Float>>()
@@ -1064,16 +1063,6 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
         }
       }
       onConfigure = { onConfigureWidget?.invoke(item.appWidgetId) }
-      // 编辑模式下「应用 / 动作 / 快捷方式」格子左上角的「⋯」按钮 → 二级菜单配置。
-      // 走 chrome 按钮这条成熟通道（与小部件卡的「配置」按钮同一套命中逻辑），
-      // 不再依赖画布的点击判定——那条路在 RecyclerView + 卡片点击视图下不可靠。
-      val canvas = this@WidgetCanvasLayout
-      onEditSubActions = {
-        val target = this
-        if (target.item.supportsSubActions) {
-          canvas.onEditSubActions?.invoke(target.item)
-        }
-      }
       onEditItem = { onItemEditRequested?.invoke(this.item) }
       onStackManage = { stackId -> onStackManageRequested?.invoke(stackId) }
       onCycleStack = { if (this.item.isStacked) cycleStack(this.item.stackId, 1) }

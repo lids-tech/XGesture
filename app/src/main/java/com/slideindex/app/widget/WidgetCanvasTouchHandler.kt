@@ -1038,7 +1038,7 @@ internal class WidgetCanvasTouchHandler(
                     tapTarget != null &&
                     tapTarget.item.supportsSubActions
                 ) {
-                    layout.onEditSubActions?.invoke(tapTarget.item)
+                    layout.onItemEditRequested?.invoke(tapTarget.item)
                 }
                 return true
             }

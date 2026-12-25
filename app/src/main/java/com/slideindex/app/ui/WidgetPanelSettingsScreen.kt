@@ -796,7 +796,6 @@ private fun WidgetPanelGridEditor(
                   runCatching { ctx.startActivity(intent) }
                 }
                 onAddWidgetRequested = { launchWidgetPicker() }
-                onEditSubActions = { tapped -> onEditItem?.invoke(tapped) }
                 onItemEditRequested = { tapped -> onEditItem?.invoke(tapped) }
                 onInteractionActiveChange = onGridInteractionActiveChange
                 appLabelsVisible = showLabels
@@ -820,7 +819,6 @@ private fun WidgetPanelGridEditor(
                 runCatching { view.context.startActivity(intent) }
               }
               view.onAddWidgetRequested = { launchWidgetPicker() }
-              view.onEditSubActions = { tapped -> onEditItem?.invoke(tapped) }
               view.onItemEditRequested = { tapped -> onEditItem?.invoke(tapped) }
               view.onInteractionActiveChange = onGridInteractionActiveChange
               view.appLabelsVisible = showLabels

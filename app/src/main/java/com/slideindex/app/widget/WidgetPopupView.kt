@@ -919,10 +919,11 @@ class WidgetPopupCardLayout(
             hostContext,
             com.slideindex.app.MainActivity::class.java,
         ).apply {
+            // 从浮层（无障碍服务）拉起设置页：清空旧任务后以新 Intent 重建 MainActivity，
+            // 保证 EXTRA_NAV_ROUTE 走 onCreate 的初始路由（旧实例 onNewIntent 在部分场景不触发）。
             addFlags(
                 android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
-                    android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                    android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK,
             )
             putExtra(
                 com.slideindex.app.MainActivity.EXTRA_NAV_ROUTE,
@@ -1928,12 +1929,6 @@ class WidgetPopupCardLayout(
                 openWidgetConfigure(widgetId)
             }
             canvas.onAddWidgetRequested = { launchWidgetPicker(position) }
-            // 编辑模式点按 / 小铅笔 → 统一的“格子配置”页（二级菜单配置已内联在长按动作下方）。
-            // 编辑器是普通应用窗口，会被 TYPE_APPLICATION_OVERLAY 的面板压住，
-            // 所以先收面板再进（同 onConfigureWidget 的做法）。
-            canvas.onEditSubActions = { tapped ->
-                openItemEditor(position, tapped)
-            }
             canvas.appLabelsVisible = page.showLabels
             canvas.appIconPaddingDp = page.iconPaddingDp
             canvas.hostViewScope = WidgetPopupHost.OVERLAY_SCOPE
