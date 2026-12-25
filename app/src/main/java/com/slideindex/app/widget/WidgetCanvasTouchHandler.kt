@@ -2,6 +2,10 @@ package com.slideindex.app.widget
 
 import android.view.MotionEvent
 import androidx.core.view.ViewCompat
+import com.slideindex.app.gesture.GestureAction
+import com.slideindex.app.gesture.LaunchWindowMode
+import com.slideindex.app.settings.QuickWheelLaunchMode
+import com.slideindex.app.settings.withQuickWheelLaunchMode
 import kotlin.math.abs
 
 /**
@@ -539,17 +543,50 @@ internal class WidgetCanvasTouchHandler(
      * 这条链对**应用和快捷方式**都做过各家 ROM 的适配（这正是长按呼出轮盘的"长按=小窗"
      * 行为本身），自己再拼 ActivityOptions 只会在部分机型上失效。
      */
-    private fun openSubActionInFreeWindow(action: com.slideindex.app.gesture.GestureAction) {
+    private fun openSubActionInFreeWindow(action: GestureAction) {
         val context = layout.canvasHostContext ?: layout.context
         val settings = com.slideindex.app.overlay.panels.PanelRuntimeHooks.settingsSnapshot?.invoke(context)
         val runner = com.slideindex.app.overlay.panels.PanelRuntimeHooks.gestureActionRunner
             ?: com.slideindex.app.overlay.panels.PanelRuntimeHooks.defaultGestureRunner
-        // 先收面板再执行：执行器拉起 Activity 时需要前台窗口上下文。
-        com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
-        if (settings != null && runner != null) {
-            runCatching { runner.run(action, settings, true, null, null, null) }
-                .onFailure { android.util.Log.e("WidgetPanelSubActions", "free-window run failed", it) }
+        // 与 openCellDefault 一样：先起小窗再收面板。先收面板会让这次启动变成
+        // 「无可见窗口」的后台启动，MIUI 上 CloneAppLauncher 的自由小窗直调会失败并回落全屏。
+        if (action is GestureAction.LaunchApp && action.cloneUserId == 0 && action.packageName.isNotBlank()) {
+            val launchFreeWindow = com.slideindex.app.overlay.panels.PanelRuntimeHooks.launchFreeWindow
+            if (settings != null && launchFreeWindow != null) {
+                val launched = runCatching {
+                    launchFreeWindow(context, action.packageName, settings, null)
+                    true
+                }.getOrDefault(false)
+                if (launched) {
+                    com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
+                    return
+                }
+            }
+        }
+        if (settings != null) {
+            // 「继续长按某项 = 小窗」必须压过动作自带的 ALWAYS_FULLSCREEN / 全局长按策略：
+            // 否则 HUD 显示小窗、松手却按动作自身形态全屏打开。
+            val freeWindowSettings = settings.withQuickWheelLaunchMode(QuickWheelLaunchMode.FREE_WINDOW)
+            val freeWindowAction = if (action is GestureAction.LaunchApp) {
+                action.copy(windowMode = LaunchWindowMode.ALWAYS_FREE_WINDOW)
+            } else {
+                action
+            }
+            if (runner != null) {
+                val ran = runCatching {
+                    runner.run(freeWindowAction, freeWindowSettings, true, null, null, null)
+                    true
+                }.onFailure { android.util.Log.e("WidgetPanelSubActions", "free-window run failed", it) }
+                    .getOrDefault(false)
+                com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
+                if (ran) return
+            } else {
+                com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
+            }
         } else {
+            com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
+        }
+        if (settings == null || runner == null) {
             runSubAction(action)
         }
     }

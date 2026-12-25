@@ -407,6 +407,17 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
           .actionBitmapFor(context, action, 132)
           ?.asAndroidBitmap()
       }.getOrNull()?.let { return it }
+      // 动作类格子（返回/主页/开关等）没有应用图标，QuickWheel 的 actionBitmapFor
+      // 可能返回 null（轮盘里这类图标是矢量/文字字形）；退回到面板格子同款的动作图标位图。
+      runCatching {
+        com.slideindex.app.util.GestureActionIconBitmap.get(
+          action = action,
+          sizePx = 132,
+          tintArgb = android.graphics.Color.WHITE,
+          outlined = true,
+          withPlate = true,
+        )
+      }.getOrNull()?.let { return it }
     }
     return noMenuIconFor(child)
   }
