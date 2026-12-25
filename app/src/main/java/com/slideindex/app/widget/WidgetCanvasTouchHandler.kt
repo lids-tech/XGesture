@@ -381,6 +381,8 @@ internal class WidgetCanvasTouchHandler(
         layout.browseTouchChild = null
         layout.browseTouchTracking = false
         layout.browseLongPressConsumed = false
+        layout.browseLongPressArmedChild = null
+        WidgetPanelHud.clear()
     }
 
     /** 取消「长按弹二级菜单」的待触发计时（手指一移动就取消，避免误弹）。 */
@@ -422,6 +424,7 @@ internal class WidgetCanvasTouchHandler(
         layout.noMenuPendingRunnable = null
         layout.noMenuTracking = false
         layout.noMenuArmedChild = null
+        WidgetPanelHud.clear()
     }
 
     /**
@@ -672,6 +675,10 @@ internal class WidgetCanvasTouchHandler(
         if (child.shouldReceiveTouchAtPoint(x - child.left - child.translationX, y - child.top - child.translationY)) {
             return
         }
+        if (child.item.longPressActionPayload.isNotBlank()) {
+            // 长按过程中先显示“当前单击动作”；到点后再切成长按动作（见下方计时器）。
+            layout.pushCellLongPressHud(child)
+        }
         layout.browseTouchChild = child
         layout.browseTouchDownX = x
         layout.browseTouchDownY = y
@@ -692,7 +699,12 @@ internal class WidgetCanvasTouchHandler(
             layout.deliverTouchToChild(target, cancel)
             cancel.recycle()
             layout.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-            if (!target.performLongPressAction()) {
+            if (target.item.longPressActionPayload.isNotBlank()) {
+                // 有长按动作：到点只“上膛”，松手才执行（避免按住时直接执行）。
+                layout.browseLongPressArmedChild = target
+                layout.pushArmedHud(target)
+            } else if (!target.performLongPressAction()) {
+                // 内容卡：长按进编辑（保持原逻辑）。
                 layout.onLongPressBlank?.invoke()
             }
         }
@@ -705,6 +717,7 @@ internal class WidgetCanvasTouchHandler(
             MotionEvent.ACTION_DOWN -> {
                 // 上一次手势若在别的容器里结束，这个标记可能残留；新手势开始先清账。
                 layout.browseLongPressConsumed = false
+                layout.browseLongPressArmedChild = null
                 layout.subMenuLongPressFired = false
                 layout.dismissSubMenu()
                 stackSwipeConsumed = false
@@ -761,7 +774,6 @@ internal class WidgetCanvasTouchHandler(
                         layout.hoverToken++
                         layout.invalidate()
                     }
-                    layout.pushSubMenuHud()
                     // 菜单弹出后手指移动过（超过 touchSlop）→ 松手在空白处只收菜单。
                     if (!state.moved) {
                         val dx = event.x - layout.subMenuTouchDownX
@@ -770,6 +782,8 @@ internal class WidgetCanvasTouchHandler(
                             state.moved = true
                         }
                     }
+                    // moved 更新后再推 HUD：未悬停时要区分「松手执行 fallback」和「松手取消」。
+                    layout.pushSubMenuHud()
                     // 「停在某一项上不动 → 该项以小窗打开」，移动离开就取消计时。
                     if (hit >= 0 && !state.longPressConsumed) {
                         if (layout.subMenuLongPressIndex != hit) {
@@ -867,9 +881,16 @@ internal class WidgetCanvasTouchHandler(
                     layout.subMenuTouchChild = null
                     return true
                 }
-                if (layout.browseLongPressConsumed) {
+                val armedActionChild = layout.browseLongPressArmedChild
+                if (layout.browseLongPressConsumed || armedActionChild != null) {
+                    layout.browseLongPressArmedChild = null
                     layout.browseLongPressConsumed = false
                     cancelBrowseLongPress()
+                    if (event.actionMasked == MotionEvent.ACTION_UP && armedActionChild != null) {
+                        if (!armedActionChild.performLongPressAction()) {
+                            openCellDefault(armedActionChild)
+                        }
+                    }
                     return true
                 }
                 // 没配菜单的格子：长按已"上膛" → 松手按原方式打开（应用 = 小窗）。

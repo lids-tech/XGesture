@@ -11,9 +11,17 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.view.NestedScrollingChildHelper
 import androidx.core.view.ViewCompat
 import com.slideindex.app.R
+import com.slideindex.app.gesture.GestureAction
+import com.slideindex.app.gesture.GestureActionType
+import com.slideindex.app.gesture.LaunchWindowMode
+import com.slideindex.app.launcher.QuickLauncherItemCodec
+import com.slideindex.app.settings.AppSettings
+import com.slideindex.app.settings.shouldLaunchFullscreen
+import com.slideindex.app.ui.gesturepicker.gestureActionLabelText
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -331,19 +339,208 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
    */
   internal var hoverToken: Int = 0
 
+  private fun currentSettings(): AppSettings =
+    runCatching {
+      com.slideindex.app.overlay.panels.PanelRuntimeHooks.settingsSnapshot?.invoke(context)
+    }.getOrNull() ?: AppSettings()
+
+  private fun parseHudAction(raw: String?): GestureAction? {
+    if (raw.isNullOrBlank()) return null
+    QuickLauncherItemCodec.parseActionPayload(raw)?.let { return it }
+    return raw.toIntOrNull()?.let { id ->
+      runCatching { GestureAction.from(GestureActionType.fromId(id), "") }.getOrNull()
+    }
+  }
+
+  /** 当前格子的单击动作：显式配置优先，否则是格子自带的默认目标。 */
+  private fun clickActionFor(item: WidgetPanelItem): GestureAction? {
+    parseHudAction(item.clickActionPayload)?.let { return it }
+    return when (item.itemType) {
+      ITEM_TYPE_APP ->
+        if (item.packageName.isNotBlank()) {
+          GestureAction.LaunchApp(packageName = item.packageName, cloneUserId = item.cloneUserId)
+        } else null
+      ITEM_TYPE_ACTION -> parseHudAction(item.intentUri)
+      ITEM_TYPE_SHORTCUT -> runCatching { WidgetPanelShortcutAction.fromItem(item) }.getOrNull()
+      else -> null
+    }
+  }
+
+  private fun longPressActionFor(item: WidgetPanelItem): GestureAction? =
+    parseHudAction(item.longPressActionPayload)
+
+  private fun hudCellLabel(child: WidgetCardContainer): String =
+    child.item.label.ifBlank { child.item.packageName.substringAfterLast('.') }.ifBlank { "打开" }
+
+  private fun hudActionLabel(action: GestureAction): String = runCatching {
+    when (action) {
+      is GestureAction.LaunchApp -> {
+        if (action.packageName.isBlank()) {
+          "打开应用"
+        } else {
+          val pm = context.packageManager
+          runCatching {
+            pm.getApplicationLabel(pm.getApplicationInfo(action.packageName, 0)).toString()
+          }.getOrDefault(action.packageName)
+        }
+      }
+      is GestureAction.LaunchShortcut ->
+        (com.slideindex.app.overlay.panels.PanelRuntimeHooks.launchShortcutLabel
+          ?.invoke(action).orEmpty())
+          .ifBlank { action.label.ifBlank { gestureActionLabelText(context, action) } }
+      is GestureAction.ExecuteShellCommand ->
+        com.slideindex.app.shell.ShellCommandLabelResolver
+          .customLabelFor(action.command, currentShellCommands())
+          ?.takeIf { it.isNotBlank() }
+          ?: gestureActionLabelText(context, action)
+      else -> gestureActionLabelText(context, action)
+    }
+  }.getOrNull().orEmpty().trim()
+
+  private fun hudIconFor(
+    child: WidgetCardContainer,
+    action: GestureAction?,
+  ): android.graphics.Bitmap? {
+    if (action != null) {
+      runCatching {
+        com.slideindex.app.overlay.quickwheel.QuickWheelIconResolver
+          .actionBitmapFor(context, action, 132)
+          ?.asAndroidBitmap()
+      }.getOrNull()?.let { return it }
+    }
+    return noMenuIconFor(child)
+  }
+
+  /**
+   * 实际窗口模式（全屏 / 小窗），跟随设置时按当前策略解析；
+   * 只有「启动应用」类动作有窗口形态，其它动作返回 null。
+   */
+  private fun hudLaunchModeLabel(
+    action: GestureAction,
+    panelLaunchMode: Int,
+    isLongPress: Boolean,
+  ): String? {
+    val fullscreen = runCatching {
+      val settings = currentSettings()
+      when (action) {
+        is GestureAction.LaunchApp -> {
+          val windowMode = when (panelLaunchMode) {
+            WidgetPanelItem.LAUNCH_MODE_FULLSCREEN -> LaunchWindowMode.ALWAYS_FULLSCREEN
+            WidgetPanelItem.LAUNCH_MODE_FREEFORM -> LaunchWindowMode.ALWAYS_FREE_WINDOW
+            else -> action.windowMode
+          }
+          settings.shouldLaunchFullscreen(windowMode, isLongPress)
+        }
+        // 快捷方式没有面板级的强制窗口形态；按实际执行器的「长按上膛」规则解析。
+        is GestureAction.LaunchShortcut -> {
+          val longPressTriggered = isLongPress &&
+            panelLaunchMode != WidgetPanelItem.LAUNCH_MODE_FULLSCREEN
+          settings.shouldLaunchFullscreen(longPressTriggered)
+        }
+        else -> return null
+      }
+    }.getOrDefault(true)
+    return if (fullscreen) "全屏" else "小窗"
+  }
+
+  private fun clickPanelLaunchMode(item: WidgetPanelItem): Int =
+    if (item.clickActionPayload.isNotBlank() || item.itemType == ITEM_TYPE_APP) {
+      item.clickLaunchMode
+    } else {
+      WidgetPanelItem.LAUNCH_MODE_FOLLOW_GLOBAL
+    }
+
+  /** 按住未满长按：显示单击动作与窗口模式（松手就会执行它）。 */
+  private fun hudHoldState(child: WidgetCardContainer): WidgetPanelHudState {
+    val item = child.item
+    val action = clickActionFor(item)
+    val title = action?.let { hudActionLabel(it) }?.takeIf { it.isNotBlank() } ?: hudCellLabel(child)
+    val mode = action?.let { hudLaunchModeLabel(it, clickPanelLaunchMode(item), false) }
+    val subtitle = when {
+      action == null -> "松手打开"
+      mode != null -> "松手${mode}打开"
+      else -> "松手执行"
+    }
+    return WidgetPanelHudState(
+      title = title,
+      subtitle = subtitle,
+      icon = hudIconFor(child, action),
+      progressKey = "hold:${item.appWidgetId}:${item.clickActionPayload.hashCode()}:" +
+        "${item.longPressActionPayload.hashCode()}:${item.subActions.size}",
+      longPressMs = longPressTimeout.toInt(),
+      showProgress = true,
+    )
+  }
+
+  /**
+   * 长按已达阈值：有长按动作显示长按动作；没有则展示单击动作 + 小窗兜底。
+   * 也用于二级菜单已弹出但没有悬停项的 fallback（此时不移动松手会走这套）。
+   */
+  private fun hudArmedState(child: WidgetCardContainer): WidgetPanelHudState {
+    val item = child.item
+    val action = longPressActionFor(item)
+    if (action != null) {
+      val title = action.let { hudActionLabel(it) }.takeIf { it.isNotBlank() } ?: hudCellLabel(child)
+      val mode = hudLaunchModeLabel(action, item.longPressLaunchMode, true)
+      return WidgetPanelHudState(
+        title = title,
+        subtitle = if (mode != null) "松手${mode}打开" else "松手执行",
+        icon = hudIconFor(child, action),
+        progressKey = "armed:${item.appWidgetId}:${item.longPressActionPayload.hashCode()}:" +
+          "${item.longPressLaunchMode}",
+        longPressMs = longPressTimeout.toInt(),
+        showProgress = false,
+      )
+    }
+    val click = clickActionFor(item)
+    val title = click?.let { hudActionLabel(it) }?.takeIf { it.isNotBlank() } ?: hudCellLabel(child)
+    return WidgetPanelHudState(
+      title = title,
+      subtitle = "松手小窗打开",
+      icon = hudIconFor(child, click),
+      progressKey = "armed-fallback:${item.appWidgetId}",
+      longPressMs = longPressTimeout.toInt(),
+      showProgress = false,
+    )
+  }
+
+  private fun hudSubMenuCancelState(child: WidgetCardContainer): WidgetPanelHudState =
+    WidgetPanelHudState(
+      title = "松手取消",
+      subtitle = null,
+      icon = hudIconFor(child, clickActionFor(child.item)),
+      progressKey = "sub-cancel:${child.item.appWidgetId}:$hoverToken",
+      longPressMs = longPressTimeout.toInt(),
+      showProgress = false,
+    )
+
+  internal fun pushArmedHud(child: WidgetCardContainer) {
+    WidgetPanelHud.show(hudArmedState(child))
+  }
+
   internal fun pushSubMenuHud() {
     val state = subMenu ?: return WidgetPanelHud.clear()
     val hovered = state.hovered
     if (hovered < 0) {
-      // 没指着任何项：只显示提示条标题（面板行为），不画进度。
-      WidgetPanelHud.clear()
+      // 没移动过：松手仍会执行长按动作 / 小窗兜底，HUD 要显示这个「此时的动作」；
+      // 已经移动过但落在空白处：松手只会取消，明确提示。
+      val child = subMenuTouchChild ?: return WidgetPanelHud.clear()
+      WidgetPanelHud.show(
+        if (state.moved) hudSubMenuCancelState(child) else hudArmedState(child),
+      )
       return
     }
     val item = state.items.getOrNull(hovered) ?: return WidgetPanelHud.clear()
+    val clickMode = hudLaunchModeLabel(item.action, WidgetPanelItem.LAUNCH_MODE_FOLLOW_GLOBAL, false)
+    val base = if (clickMode != null) "松手${clickMode}打开" else "松手执行"
     WidgetPanelHud.show(
       WidgetPanelHudState(
         title = WidgetPanelSubActions.displayName(context, item, currentShellCommands()),
-        subtitle = if (state.longPressConsumed) "长按已就绪，松手以小窗打开" else "松手执行 · 停住不放转小窗",
+        subtitle = if (state.longPressConsumed) {
+          "长按已就绪，松手以小窗打开"
+        } else {
+          "$base · 停住不放转小窗"
+        },
         icon = state.icons.getOrNull(hovered),
         progressKey = "sub:$hoverToken:$hovered",
         longPressMs = longPressTimeout.toInt(),
@@ -352,36 +549,15 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
     )
   }
 
-  /** 未配二级菜单的格子：长按 HUD（格子名称 + 进度 ← 轮盘同款）。 */
+  /** 未配二级菜单的格子：长按 HUD（按住显示单击动作；上膛后显示长按动作/小窗兜底）。 */
   internal fun pushNoMenuHud(child: WidgetCardContainer, tracking: Boolean = false) {
-    val label = child.item.label.ifBlank { child.item.packageName.substringAfterLast('.') }
     val armed = !tracking && noMenuArmedChild === child
-    val icon = noMenuIconFor(child)
-    WidgetPanelHud.show(
-      WidgetPanelHudState(
-        title = label.ifBlank { "打开" },
-        subtitle = if (armed) "长按已就绪，松手以小窗打开" else "松手打开 · 长按转小窗",
-        icon = icon,
-        progressKey = "cell:${child.item.appWidgetId}:$armed",
-        longPressMs = longPressTimeout.toInt(),
-        showProgress = !armed,
-      ),
-    )
+    WidgetPanelHud.show(if (armed) hudArmedState(child) else hudHoldState(child))
   }
 
-  /** 有二级菜单的格子：长按前先显示「格子名称 + 长按进度」。 */
+  /** 有二级菜单的格子：长按前先显示单击动作与长按进度。 */
   internal fun pushCellLongPressHud(child: WidgetCardContainer) {
-    val label = child.item.label.ifBlank { child.item.packageName.substringAfterLast('.') }
-    WidgetPanelHud.show(
-      WidgetPanelHudState(
-        title = label.ifBlank { "打开" },
-        subtitle = "长按弹出二级菜单",
-        icon = noMenuIconFor(child),
-        progressKey = "menu:${child.item.appWidgetId}:$hoverToken",
-        longPressMs = longPressTimeout.toInt(),
-        showProgress = true,
-      ),
-    )
+    WidgetPanelHud.show(hudHoldState(child))
   }
 
   /** 格子 HUD 图标：优先缓存里已解析好的（和应用/快捷方式格子同一份缓存）。 */
@@ -636,6 +812,11 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
   internal var browseTouchDownY = 0f
   internal var browseTouchTracking = false
   internal var browseLongPressConsumed = false
+  /**
+   * 长按动作已上膛、等待松手执行（与“内容卡长按进编辑”的 [browseLongPressConsumed] 区分）。
+   * null = 本次手势没有待执行的长按动作。
+   */
+  internal var browseLongPressArmedChild: WidgetCardContainer? = null
   internal var pendingBrowseLongPress: Runnable? = null
 
   internal val nestedScrollChildHelper = NestedScrollingChildHelper(this)
