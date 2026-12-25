@@ -511,6 +511,9 @@ object WidgetPanelCodec {
             item.itemType,
             sanitizeField(item.packageName),
             sanitizeField(item.className),
+            // 动作格子（ITEM_TYPE_ACTION）把 encodeActionPayload 的负载存在 intentUri 里，
+            // 其中的 \u001C 是动作 typeId 与正文的分隔符；不能交给 sanitizeField 直接删掉，
+            // 必须和 clickActionPayload / longPressActionPayload 一样走可逆转义（否则动作解析失败）。
             escapeActionPayload(item.intentUri),
             sanitizeField(item.shortcutId),
             item.cloneUserId.toString(),
@@ -550,7 +553,7 @@ object WidgetPanelCodec {
         // 合并格式在旧 fork 字段后追加 7 段，避免旧备份的字段被错读。
         val mergedFormat = parts.size >= 26
         val upstreamFormat = parts.size == 20
-        val intentUri = parts.getOrNull(9).orEmpty().let { if (mergedFormat) unescapeActionPayload(it) else it }
+        val intentUri = unescapeActionPayload(parts.getOrNull(9).orEmpty())
         val shortcutId = parts.getOrNull(10).orEmpty()
         val cloneUserId = parts.getOrNull(11)?.toIntOrNull()?.coerceAtLeast(0) ?: 0
         val hasCustomFields = mergedFormat || parts.size == 19
