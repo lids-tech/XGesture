@@ -662,7 +662,9 @@ internal class WidgetCanvasTouchHandler(
         // 「内容卡」（小组件 / 内置组件）用长按进入编辑（要拖动 / 调跨度）；
         // 应用 / 动作 / 快捷方式格子不进编辑——真机反馈"长按应用也进编辑了，很容易误触"，
         // 这类格子要动它们只能长按**空白处**进编辑后再拖。
-        if (!child.item.isContentCard) {
+        // 但应用/动作/快捷方式如果明确配置了长按动作，必须允许走这条长按动作分支；
+        // 否则会被下面的非内容卡判断提前 return，表现就是“配置了长按动作反而长按失效”。
+        if (!child.item.isContentCard && child.item.longPressActionPayload.isBlank()) {
             return
         }
         // 点在小组件自己的可交互内容上时，不抢长按：那会把这次点击取消掉
